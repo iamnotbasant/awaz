@@ -266,6 +266,7 @@ define_features! {
     AirPodsDirectCapture => labs(airpods_direct_capture), "airpods-direct-capture", Dictation, Everyone, LINUX, 20261203;
     AirpodsStereo => labs(airpods_stereo), "airpods-stereo", Dictation, Everyone, MACOS, 20261204;
     MeetingLifecycleEvents => labs(meeting_lifecycle_events), "meeting-lifecycle-events", Meetings, Everyone, EVERY, 20261204;
+    ServerMode => labs(server_mode), "server-mode", Dictation, Everyone, WINDOWS, 20261205;
 }
 
 impl Feature {

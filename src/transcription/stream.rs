@@ -182,7 +182,13 @@ pub(crate) type EngineSource =
 /// The running app's shared dictation engine and its loaded GGUF model.
 pub(crate) fn shared_engine() -> Result<(Box<dyn Engine>, TranscriptionSelection), &'static str> {
     let engine = TranscriptionEngine::shared().ok_or("engine-unavailable")?;
-    let selection = engine.held_selection().ok_or("model-not-loaded")?;
+    // Labs › Server mode runs without a held model: the saved language
+    // selection is the stream's selection instead.
+    let selection = match engine.held_selection() {
+        Some(selection) => selection,
+        None if crate::labs::server_mode() => crate::app_settings::transcription_selection().1,
+        None => return Err("model-not-loaded"),
+    };
     Ok((
         Box::new(SharedEngine::new(&engine, selection.clone())),
         selection,
@@ -234,6 +240,16 @@ impl Engine for SharedEngine {
                 return Err("the stream ended".into());
             }
             thread::sleep(POLL);
+        }
+        // Labs › Server mode: the window goes to the remote Awaz server
+        // instead of the held model, which a server stream never has. When
+        // the fields are empty the server call itself refuses with "Server
+        // not configured", so dictation never falls back to local.
+        if crate::labs::server_mode() {
+            return crate::server_transcription::transcribe_clip_samples(
+                &window,
+                &self.selection.language,
+            );
         }
         let selection = self.selection.clone();
         let engine = self

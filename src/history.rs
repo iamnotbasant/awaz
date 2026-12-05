@@ -241,6 +241,11 @@ pub struct HistoryDraft {
 /// The name of the speech model dictation runs: the one the engine holds,
 /// else the saved one (Apple Speech, which the engine never holds).
 pub fn dictation_model() -> Option<String> {
+    // Labs › Server mode: History names the server, not the local model
+    // that was never loaded.
+    if crate::labs::server_mode() && crate::server_transcription::is_configured() {
+        return Some(crate::server_transcription::MODEL_LABEL.to_string());
+    }
     let selection = crate::transcription::engine::TranscriptionEngine::shared()
         .and_then(|engine| engine.held_selection())
         .unwrap_or_else(|| crate::app_settings::transcription_selection().1);

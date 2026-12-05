@@ -139,6 +139,7 @@ fn every_choice_key_matches_its_enum_serde_names() {
                 .filter_map(|(code, _)| code.map(str::to_owned))
                 .collect(),
             "chinese_script" => serde_names(&ChineseScript::ALL),
+            "server.script" => serde_names(&crate::app_settings::ServerScript::ALL),
             "transcription_device" => serde_names(&TranscriptionDevice::ALL),
             "indicator_position" => serde_names(&IndicatorPosition::ALL),
             "updates.channel" => serde_names(&UpdateChannel::ALL),

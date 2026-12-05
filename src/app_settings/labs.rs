@@ -461,6 +461,8 @@ pub struct LabsSettings {
     /// The Modes editor joins the sidebar: every mode's apps, corrections,
     /// OpenCode rewrite, and transformations.
     pub modes_editor: bool,
+    /// Transcribe dictation with your Awaz server instead of a local speech model.
+    pub server_mode: bool,
     /// Settings › Labs' groups opened or closed by hand, by `labs::Group`
     /// id; a group not here is open while it holds a lab that's on.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -709,6 +711,7 @@ impl Default for LabsSettings {
             meeting_notes_file: None,
             expire_meeting_audio: None,
             yearly_stats: None,
+            server_mode: false,
         }
     }
 }

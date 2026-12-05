@@ -546,6 +546,8 @@ pub(crate) struct Ui {
     paste_preview: paste_picker::Preview,
     capture: Capture,
     vocabulary: vocabulary::VocabularyEditor,
+    /// General › Server's address and keys (Labs › Server mode).
+    server: general::server::ServerPane,
     /// The model the service was last seen preparing, and since when.
     preparing: Option<(TranscriptionModelId, Instant)>,
     /// When a text field last changed without being saved.
@@ -663,6 +665,7 @@ impl Ui {
     fn with(settings: AppSettings, service: Service) -> Self {
         let modes = modes::ModesPane::new(&settings);
         let vocabulary = vocabulary::VocabularyEditor::new(&settings.vocabulary);
+        let server = general::server::ServerPane::new(&settings);
         let mut meetings = meetings::MeetingsPane::default();
         meetings
             .radar_terms
@@ -696,6 +699,7 @@ impl Ui {
             paste_preview: paste_picker::Preview::default(),
             capture: Capture::Idle,
             vocabulary,
+            server,
             preparing: None,
             draft_since: None,
             duck_volume_drag: None,
@@ -757,6 +761,7 @@ impl Ui {
         let live_pane = live_pane || self.pane == Pane::Annotate;
         self.preparing.is_some()
             || self.microphones_listing.is_some()
+            || self.server.checking()
             || self.platform.login_item.is_none()
             || !matches!(self.capture, Capture::Idle)
             || self.draft_since.is_some()
@@ -826,6 +831,7 @@ impl Ui {
         self.settings = candidate;
         self.modes.committed(&self.settings);
         self.vocabulary.committed();
+        self.server.committed();
         self.draft_since = None;
         self.settings_changed();
         true
@@ -855,6 +861,11 @@ impl Ui {
         self.lab_store.project(&mut candidate);
         if let Some(terms) = self.meetings.radar_terms.project() {
             candidate.labs.meeting_radar_terms = terms;
+        }
+        if (check_all || self.server.address_dirty())
+            && !self.server.matches_saved(&self.settings.server.address)
+        {
+            candidate.server.address = self.server.project_address();
         }
         candidate
     }
@@ -889,8 +900,10 @@ impl Ui {
     /// Saves pending text-field edits now (leaving a pane or a mode). False
     /// when a save failed, with `error` saying why.
     fn flush_drafts(&mut self) -> bool {
+        let keys = general::server::flush_keys(self);
         let candidate = self.drafted_inner(true);
-        candidate == self.settings || self.commit(candidate)
+        let settings = candidate == self.settings || self.commit(candidate);
+        keys && settings
     }
 
     /// Asks the OS host for something only it can do.
@@ -1052,6 +1065,14 @@ impl Ui {
             }
             if !drafts.vocabulary && service.vocabulary != self.settings.vocabulary {
                 self.vocabulary.reload(&service.vocabulary);
+            }
+            // A server address follows its saved text: only a saved text
+            // that actually changed may reset the field, so an external save
+            // leaves its focus and caret alone.
+            if !self.server.address_dirty()
+                && service.server.address != self.settings.server.address
+            {
+                self.server.rebase_address(&service.server.address);
             }
             // A lab field follows its lab and its saved text: only a saved
             // text that actually changed may reset the field, so any other
@@ -1336,6 +1357,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed |= meetings::poll_import(ui);
     changed |= meetings::audio_source::poll(ui, clock);
     changed |= vocabulary::poll(ui);
+    changed |= general::server::poll(ui);
     // Labs › Screenshots' folder chooser, on macOS.
     #[cfg(all(target_os = "macos", hex_capture))]
     {

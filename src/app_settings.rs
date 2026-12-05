@@ -28,6 +28,7 @@ mod meetings;
 mod microphone_key;
 mod persistence;
 mod screenshots;
+mod server;
 #[cfg(target_os = "linux")]
 pub(crate) use persistence::LaunchLoad;
 pub(crate) use persistence::LaunchNote;
@@ -61,6 +62,7 @@ pub use screenshots::{
 pub use screenshots::{
     pending_screenshot_choices, queue_screenshot_choice, settle_screenshot_choices,
 };
+pub use server::{ServerScript, ServerSettings};
 pub use slots::{HotkeySlot, ShortcutRefusal, ShortcutValidationError, validate_shortcut};
 pub use typing_speed::{
     DEFAULT_TYPING_WPM, MAX_TYPING_WPM, MIN_TYPING_WPM, clamp as clamp_typing_wpm,
@@ -389,6 +391,7 @@ pub struct AppSettings {
     pub experimental: ExperimentalSettings,
     /// The Labs features' own switches (`crate::labs`).
     pub labs: LabsSettings,
+    pub server: ServerSettings,
     /// Labs › Screenshots' shortcut and folder (macOS).
     pub screenshots: ScreenshotSettings,
     /// Start listening when Hex opens (Windows and Linux, where the
@@ -535,6 +538,7 @@ impl Default for AppSettings {
             capture_from_other_build: None,
             experimental: ExperimentalSettings::default(),
             labs: LabsSettings::default(),
+            server: ServerSettings::default(),
             screenshots: ScreenshotSettings::default(),
             enable_on_launch: true,
             paste_with_shift: false,
@@ -957,6 +961,7 @@ impl AppSettings {
             self.labs.voice_prompt,
         );
         chinese::apply_chinese_output(self.chinese_script, self.cjk_spacing);
+        crate::server_transcription::apply_settings(&self.server);
         dictation_defaults::apply_dictation_defaults(self);
         crate::dictation::vocabulary::apply(&self.vocabulary, self.vocabulary_boost);
     }

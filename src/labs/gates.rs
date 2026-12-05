@@ -799,3 +799,10 @@ pub fn microphone_linger() -> Option<std::time::Duration> {
         seconds => Some(std::time::Duration::from_secs(seconds)),
     }
 }
+
+/// Labs › Server mode: send dictation clips to the configured remote Awaz
+/// server instead of running a local speech model (Windows).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn server_mode() -> bool {
+    feature_on(Feature::ServerMode)
+}

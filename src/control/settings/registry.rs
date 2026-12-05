@@ -1005,6 +1005,26 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: awaz status and /control also name a transcribing meeting's id, and GET /meetings/events?events=lifecycle also streams meeting.starting, started, stopping, transcribing, discarded, and failed (ids only)",
     ),
     key(
+        "labs.server_mode",
+        Kind::Bool,
+        "Labs: transcribe dictation with your remote Awaz server instead of loading a local speech model (Windows)",
+    ),
+    key(
+        "server.address",
+        Kind::Text,
+        "Base HTTPS URL of your remote Awaz server (Windows, with Labs › Server mode on)",
+    ),
+    key(
+        "server.script",
+        Kind::Choice(&["latin", "mixed", "native"]),
+        "Script mode for remote Sarvam transcription: latin, mixed, or native (Windows)",
+    ),
+    key(
+        "server.tidy_with_gemini",
+        Kind::Bool,
+        "Polish remote server transcripts with Gemini when a Gemini API key is saved in Windows Credential Manager (Windows)",
+    ),
+    key(
         "meetings.enabled",
         Kind::Bool,
         "Meetings: call detection, recording, and transcripts",

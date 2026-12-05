@@ -48,6 +48,7 @@ mod rise_and_fall;
 mod routing;
 mod russian;
 mod screenshots;
+mod server;
 mod shortcut_paste;
 mod signature;
 mod speaker_names;
@@ -445,6 +446,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(signature::TRANSLATIONS)
         .chain(clipboard_phrase::TRANSLATIONS)
         .chain(agents::TRANSLATIONS)
+        .chain(server::TRANSLATIONS)
         .chain(failures::TRANSLATIONS)
         .chain(onboarding::TRANSLATIONS)
         .chain(menu::TRANSLATIONS)
@@ -760,6 +762,7 @@ mod tests {
         include_str!("../rune_ui/general/chinese.rs"),
         include_str!("../rune_ui/general/extra_shortcuts.rs"),
         include_str!("../rune_ui/general/page.rs"),
+        include_str!("../rune_ui/general/server.rs"),
         include_str!("../rune_ui/find_popover.rs"),
         include_str!("../rune_ui/find_popover/catalog.rs"),
         include_str!("../rune_ui/history.rs"),

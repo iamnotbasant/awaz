@@ -1032,6 +1032,13 @@ pub(crate) fn transcribe_clip(model: &mut HeldModel, samples: Vec<f32>) -> Resul
     model.transcribe_clip(samples)
 }
 
+/// Joins Server-mode chunk transcripts with the local chunked path's rules.
+pub(crate) fn join_chunk_transcripts(parts: &[String], terms: &[String]) -> String {
+    let (prefix, tail) = parts.split_at(parts.len().saturating_sub(1));
+    let tail = tail.first().map(String::as_str).unwrap_or("");
+    pause_chunks::join_transcripts(prefix.to_vec(), tail, terms)
+}
+
 /// Transcribes a complete 16 kHz clip with a held model and its own native
 /// timings, never estimated ones.
 pub(crate) fn transcribe_clip_timed(
@@ -1132,6 +1139,8 @@ impl Worker {
                 } => {
                     self.chunk_cache = None;
                     self.dictating.store(true, Ordering::Release);
+                    // Warms the Worker's Gemini connection while speaking.
+                    crate::server_transcription::warm_polish_if_enabled();
                     crate::dictation::vocabulary::for_dictation(|| {
                         self.stream(
                             stream,
@@ -1515,6 +1524,20 @@ impl Worker {
         job: Job,
     ) {
         self.running.enter(&job.cancel);
+        // Labs › Server mode: the clip goes to the remote Awaz server
+        // instead of a local model (empty fields refuse, never fall back).
+        if crate::labs::server_mode() {
+            let language = crate::app_settings::transcription_selection().1.language;
+            let result = crate::server_transcription::transcribe_clip_samples(&clip, &language)
+                .map(|text| Transcribed {
+                    model: None,
+                    text: text.trim().to_string(),
+                    source,
+                    finish_ms: started.elapsed().as_millis() as u64,
+                });
+            job.finish(result);
+            return;
+        }
         let Some(model) = self.model() else {
             let reason = match self.slot.reload_error() {
                 Some(error) => format!("the speech model could not be reloaded: {error}"),

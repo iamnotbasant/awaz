@@ -117,6 +117,7 @@ impl Feature {
             Self::AirPodsDirectCapture => "AirPods direct microphone",
             Self::AirpodsStereo => "Keep AirPods in stereo",
             Self::MeetingLifecycleEvents => "Meeting events for other apps",
+            Self::ServerMode => "Server mode",
         }
     }
 
@@ -444,6 +445,9 @@ impl Feature {
             }
             Self::MeetingLifecycleEvents => {
                 "Let apps on this computer see which meeting Awaz is recording and when it starts, stops, or fails"
+            }
+            Self::ServerMode => {
+                "Send dictation to your remote Awaz server instead of running a speech model on this PC"
             }
         }
     }

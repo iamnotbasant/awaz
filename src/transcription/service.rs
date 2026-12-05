@@ -505,6 +505,20 @@ fn transcribe(
     if heard_nothing(selection, &samples, timings) {
         return Ok(Transcript::default());
     }
+    // Labs › Server mode: an untimed clip goes to the remote Awaz server
+    // instead of loading a local speech model. A timed request keeps the
+    // local path, which refuses a level the model cannot produce. When the
+    // fields are empty the server call itself refuses with "Server not
+    // configured", so dictation never falls back to local.
+    if timings == TimestampLevel::None && crate::labs::server_mode() {
+        check_canceled(canceled)?;
+        return crate::server_transcription::transcribe_clip_samples(&samples, &selection.language)
+            .map(|text| Transcript {
+                text,
+                ..Default::default()
+            })
+            .map_err(TranscriptionServiceError::Inference);
+    }
     let engine_has_model = if samples.len() <= SHARED_MAX_SAMPLES {
         let audio = Arc::new(samples);
         let shared = {

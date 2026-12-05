@@ -1118,6 +1118,17 @@
       ],
       "summary": "Let apps on this computer see which meeting Hex is recording and when it starts, stops, or fails",
       "title": "Meeting events for other apps"
+    },
+    {
+      "added": "2026-12-05",
+      "group": "dictation",
+      "groupTitle": "Dictation",
+      "id": "server-mode",
+      "oses": [
+        "windows"
+      ],
+      "summary": "Send dictation to your remote Awaz server instead of running a speech model on this PC",
+      "title": "Server mode"
     }
   ]
 }
