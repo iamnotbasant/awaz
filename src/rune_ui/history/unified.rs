@@ -12,6 +12,7 @@ use crate::rune_ui::{
 use rune::el;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::sync::mpsc::channel;
 use std::time::{Duration, Instant, SystemTime};
 
 /// A capture's picture in the detail: as wide as the card, and this tall at

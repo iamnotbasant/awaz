@@ -370,10 +370,19 @@ fn a_record_click_keeps_its_corner_until_the_worker_is_live() {
                     // 0.03 slack left nothing for cross-platform text
                     // measurement: Windows failed here while Linux passed.
                     // 1.0 still catches any real leak out of the pill.
-                    assert!(rt.hit_regions().iter().all(|[l, t, r, b]| *l >= x - 1.0
-                        && *r <= x + w + 1.0
-                        && *t >= y - 1.0
-                        && *b <= y + h + 1.0));
+                    // The message prints the offending geometry so the
+                    // Windows overshoot can be measured from CI instead of
+                    // guessed.
+                    assert!(
+                        rt.hit_regions().iter().all(|[l, t, r, b]| *l >= x - 1.0
+                            && *r <= x + w + 1.0
+                            && *t >= y - 1.0
+                            && *b <= y + h + 1.0),
+                        "corner {corner:?} reduced {reduced} started_frame \
+                         {started_frame} frame {frame}: pill [{x}, {y}, {w}, {h}] \
+                         hits {:?}",
+                        rt.hit_regions()
+                    );
                     if reduced {
                         assert!(near(h, 44.) || near(h, 36.));
                     }

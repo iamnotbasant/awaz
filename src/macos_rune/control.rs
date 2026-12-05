@@ -16,7 +16,7 @@ use crate::control::{
     ControlReply, ControlResponse, FeatureReport, ListenerReport, MeetingReport, ModelReport, Pane,
     PermissionReport, StatusReport, WindowReport, settings,
 };
-use crate::desktop::host::{DesktopAction, DesktopUpdateStatus};
+use crate::desktop::host::DesktopAction;
 use crate::desktop::onboarding::PermissionState;
 use crate::meeting::watcher::{ControllerEvent, MeetingMenuState};
 use crate::recognition::RecognitionControl;
