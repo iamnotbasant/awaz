@@ -116,9 +116,11 @@ pub(super) fn feed(ui: &Ui, p: Paint) -> El {
     let about = controls::section(
         p,
         "about",
-        &tr("About"),
-        [controls::card(p, "about-card").child(
-            rune::col().p(16.0).gap(6.0).child(
+        tr("About"),
+        vec![controls::card(p, "about-card", vec![rune::col()
+            .padding(16.0)
+            .gap(6.0)
+            .child(
                 text(
                     "Awaz 1.0.0 is built from Hex 3.6.1 (MIT, github.com/anomalyco/hex), commit 912edffc0302bb66b0586d3e9161f62504b08adc.",
                 )
@@ -126,8 +128,7 @@ pub(super) fn feed(ui: &Ui, p: Paint) -> El {
                 .font(controls::DESCRIPTION)
                 .color(p.muted())
                 .wrap(),
-            ),
-        )],
+            )])],
     );
     let feed = controls::page("whats-new-feed")
         .children(sections(p, today, highlights))

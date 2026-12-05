@@ -1051,6 +1051,7 @@ fn poll(s: &mut Editor, now: f64, tx: &mut Tx) -> bool {
 // ─── Opening, exporting, sending ─────────────────────────────────────────────
 
 static EDITOR: OnceLock<OverlayHandle<Editor>> = OnceLock::new();
+#[allow(dead_code)]
 static EDITOR_WINDOW: AtomicU32 = AtomicU32::new(0);
 static ANNOTATING_SELF: AtomicBool = AtomicBool::new(false);
 

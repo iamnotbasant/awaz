@@ -13,9 +13,7 @@ use super::controls::{
 use super::host;
 use super::{Menu, Request, Service, ShortcutTarget, Ui};
 use crate::app_settings::{AppSettings, HotkeyBinding, HotkeyKey, HotkeyModifiers, ModifierSide};
-use crate::desktop::host::{
-    DesktopAction, DesktopGrantedShortcut, DesktopShortcut, DesktopUpdateStatus,
-};
+use crate::desktop::host::{DesktopAction, DesktopGrantedShortcut, DesktopShortcut};
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::dictation::ShortcutMode;
 use crate::transcription::models::{self as transcription_models, ModelPreparationStage};

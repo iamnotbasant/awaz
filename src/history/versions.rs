@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{HistoryEntry, HistoryProcessing, MAX_LABEL_BYTES, MAX_TEXT_BYTES, truncated};
+use crate::history::HistoryKind;
 
 /// How many earlier transcripts an entry keeps.
 pub const MAX_VERSIONS: usize = 5;

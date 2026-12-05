@@ -32,7 +32,7 @@ use crate::transcription::models as transcription_models;
 pub(in crate::rune_ui) mod chinese;
 mod model_switch;
 mod page;
-mod server;
+pub(in crate::rune_ui) mod server;
 mod shortcuts;
 
 /// Labs › More dictation shortcuts (macOS): General's extra shortcut rows.

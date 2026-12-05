@@ -43,6 +43,7 @@ impl Recording {
     /// while Labs › Keep recordings is off: the failed recording must never
     /// be lost. Only the failed entry's WAV is written to disk, bounded by
     /// the same caps and retention as kept recordings, and deleted with it.
+    #[allow(dead_code)]
     pub(crate) fn keep_for_failed_server_retry(samples: &[f32]) -> Option<Self> {
         (!samples.is_empty()).then(|| Self(samples.to_vec()))
     }

@@ -38,6 +38,7 @@ impl UpdateOffer {
 }
 
 /// The control that confirms a channel switch, e.g. `"Switch to Stable 2.3.1"`.
+#[allow(dead_code)]
 fn switch_label(channel: &str, version: &str) -> String {
     let channel = match channel {
         "dev" => UpdateChannel::Dev.label(),
@@ -73,6 +74,7 @@ const fn held_by_meeting(status: &DesktopUpdateStatus) -> bool {
 /// The actionable update offer for `status`, if one is waiting for the user.
 /// Exhaustive over [`DesktopUpdateStatus`] so new variants cannot silently
 /// drift across surfaces.
+#[allow(dead_code)]
 pub(crate) fn offer(status: &DesktopUpdateStatus) -> Option<UpdateOffer> {
     let held_by_meeting = held_by_meeting(status);
     match status {

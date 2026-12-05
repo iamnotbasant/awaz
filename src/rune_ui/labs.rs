@@ -1182,6 +1182,7 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::AirPodsDirectCapture => "lab-airpods-direct-capture",
         Feature::AirpodsStereo => "lab-airpods-stereo",
         Feature::MeetingLifecycleEvents => "lab-meeting-lifecycle-events",
+        Feature::ServerMode => "lab-server-mode",
     }
 }
 

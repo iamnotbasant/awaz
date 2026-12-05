@@ -98,11 +98,12 @@ pub(super) fn transcribe_again_server(ui: &mut Ui, id: u64) {
     let language = ui.settings.transcription.language.clone();
     let (sender, receiver) = channel();
     let waker = ui.modes.waker.clone();
+    let value = language.clone();
     let started = std::thread::Builder::new()
         .name("awaz-transcribe-again-server".into())
         .spawn(move || {
             let _ = sender.send(crate::history::recordings::retranscribe_server(
-                &path, &language,
+                &path, &value,
             ));
             if let Some(waker) = &waker {
                 waker();

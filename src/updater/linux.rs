@@ -61,12 +61,14 @@ fn verify_with(key: &[u8; 32], sha256: &str, signature: &[u8]) -> Result<()> {
 /// and `.rpm` packages: their update commands download this architecture's
 /// package.
 #[cfg(target_arch = "x86_64")]
+#[allow(dead_code)]
 const PACKAGES: [(&str, &[&str], &str); 3] = [
     ("pacman", &["-Qqo"], "aur"),
     ("dpkg-query", &["-S"], "deb-x64"),
     ("rpm", &["-qf"], "rpm-x64"),
 ];
 #[cfg(target_arch = "aarch64")]
+#[allow(dead_code)]
 const PACKAGES: [(&str, &[&str], &str); 3] = [
     ("pacman", &["-Qqo"], "aur"),
     ("dpkg-query", &["-S"], "deb-arm64"),
@@ -75,6 +77,7 @@ const PACKAGES: [(&str, &[&str], &str); 3] = [
 
 /// The marker `scripts/install-linux.sh` leaves beside an executable it
 /// built from a checkout: that install updates from its checkout.
+#[allow(dead_code)]
 const SOURCE_MARKER: &str = "source-build";
 
 /// The activated executable, behind the switched `current` link.
@@ -89,10 +92,12 @@ impl Staged {
 }
 
 /// Only Windows explains beside Download update why it can't update itself.
+#[allow(dead_code)]
 pub fn blocked() -> Option<&'static str> {
     None
 }
 
+#[allow(dead_code)]
 pub fn method() -> Method {
     // geteuid has no preconditions and does not mutate process state.
     let user = unsafe { libc::geteuid() };
@@ -128,6 +133,7 @@ pub fn method() -> Method {
     Method::Unknown
 }
 
+#[allow(dead_code)]
 pub fn updates_disabled_by_policy() -> bool {
     false
 }
@@ -140,6 +146,7 @@ pub fn running_sha256() -> Option<String> {
 
 /// The support directory and this executable's version directory, when it
 /// runs from the user-local version layout and no other user can write it.
+#[allow(dead_code)]
 fn installed_layout(executable: &Path, user: u32) -> Option<(PathBuf, PathBuf)> {
     if user == 0 {
         return None;
@@ -154,6 +161,7 @@ fn installed_layout(executable: &Path, user: u32) -> Option<(PathBuf, PathBuf)> 
     .then(|| (support.clone(), parent.to_path_buf()))
 }
 
+#[allow(dead_code)]
 fn safe_owned_directory(path: &Path, user: u32) -> bool {
     fs::metadata(path).is_ok_and(|metadata| metadata.uid() == user && metadata.mode() & 0o022 == 0)
 }

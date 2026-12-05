@@ -44,8 +44,6 @@ fn legacy_root(executable: &Path, data: &Path) -> Option<PathBuf> {
         .then_some(legacy)
 }
 
-#[cfg(target_os = "linux")]
-use linux::{adopt, relaunch};
 #[cfg(target_os = "windows")]
 use windows::{adopt, relaunch};
 

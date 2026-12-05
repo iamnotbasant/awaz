@@ -44,7 +44,7 @@ pub use platform::finish_on_launch;
 #[cfg(target_os = "macos")]
 pub(crate) use presentation::menu_title;
 #[cfg_attr(target_os = "macos", allow(unused_imports))]
-pub(crate) use presentation::{UpdateOffer, offer, offer_hold};
+pub(crate) use presentation::{UpdateOffer, offer_hold};
 
 const APP: &str = "awaz";
 const ARTIFACT: &str = "desktop";
@@ -56,6 +56,7 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Dev builds land on every push to dev, so the Dev channel checks often.
 const DEV_CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
 /// Opening or focusing the window checks the Dev channel at most this often.
+#[allow(dead_code)]
 const FOCUS_CHECK_GAP: Duration = Duration::from_secs(60);
 /// Failed checks back off, but never past hourly: the release service counts
 /// a running install from at least one check an hour.
@@ -71,15 +72,17 @@ const RESTART_MANIFEST_TIMEOUT: Duration = Duration::from_secs(15);
 pub enum Method {
     /// Our installer's receipt (or, on macOS, a writable `Hex.app`): Hex
     /// downloads and stages updates itself on this channel.
+    #[allow(dead_code)]
     Direct { channel: String },
     /// A direct install Hex cannot replace (macOS: a read-only or translocated
     /// location); updates link to the download.
     DownloadOnly,
     /// A package manager (`aur`, `deb-x64`, `rpm-arm64`, `nix`, `brew`, …) updates
     /// it; Hex shows its command once it serves a newer version.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[allow(dead_code)]
     Package(&'static str),
     /// Built from a checkout, which updates it.
+    #[allow(dead_code)]
     Source,
     /// Anything else, such as a downloaded executable run in place.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
@@ -273,6 +276,7 @@ impl Core {
     /// Requests an immediate check. Mid-download requests record
     /// `check_requested` without clobbering `Phase::Downloading`, so the
     /// worker runs the check as soon as the download completes.
+    #[allow(dead_code)]
     fn request_check(&mut self) -> bool {
         match &self.phase {
             Phase::Disabled(_) | Phase::Applied => return false,
@@ -666,6 +670,7 @@ fn updates_off_by_env() -> bool {
 
 /// Whether an administrator turned updates off (`DisableUpdates`), read
 /// once per launch so a managed value applies at the next one.
+#[allow(dead_code)]
 pub fn managed_by_policy() -> bool {
     static MANAGED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *MANAGED.get_or_init(platform::updates_disabled_by_policy)
@@ -1068,7 +1073,7 @@ fn rollout_bucket(support: &Path) -> Result<u64> {
 
 /// The channel in our installer's receipt at `root`, when it names this app
 /// and root and no other user can write the root.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[allow(dead_code)]
 fn receipt_channel(root: &Path) -> Option<String> {
     #[derive(serde::Deserialize)]
     struct Receipt {

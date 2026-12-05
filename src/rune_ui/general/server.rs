@@ -114,6 +114,7 @@ pub(in crate::rune_ui) fn flush_keys(ui: &mut Ui) -> bool {
 }
 
 /// The Server card, or nothing while Labs › Server mode is off.
+#[allow(clippy::vec_init_then_push)]
 pub(super) fn card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
     if !Feature::ServerMode.on(&ui.settings) {
         return None;
@@ -190,7 +191,7 @@ fn address_row(ui: &Ui, p: Paint) -> El {
 /// A key field, nested under the address row: the secret is masked, and a
 /// change is written to Windows Credential Manager once typing pauses.
 fn key_row(
-    ui: &Ui,
+    _ui: &Ui,
     p: Paint,
     key: &'static str,
     label: &'static str,
@@ -320,11 +321,11 @@ pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
             Err(std::sync::mpsc::TryRecvError::Empty) => {}
         }
     }
-    if let Some(since) = ui.server.keys_since {
-        if Instant::now().duration_since(since) >= KEY_SAVE_DELAY {
-            ui.server.keys_since = None;
-            changed |= save_changed_keys(ui).0;
-        }
+    if let Some(since) = ui.server.keys_since
+        && Instant::now().duration_since(since) >= KEY_SAVE_DELAY
+    {
+        ui.server.keys_since = None;
+        changed |= save_changed_keys(ui).0;
     }
     changed
 }
