@@ -219,8 +219,8 @@ interface Console {
 declare var console: Console
 
 // Host APIs. `fetch` and `node:child_process` work only after the person
-// allows this exact config in Hex's Output pane; Hex asks again whenever a
-// file changes. Docs: https://anoma.ly/hex/docs/transforms
+// allows this exact config in Awaz's Output pane; Awaz asks again whenever a
+// file changes. Docs: https://github.com/iamnotbasant/awaz/blob/awaz-1.0.0/site/public/docs/transforms.md
 
 type HeadersInit = Headers | readonly (readonly [string, string])[] | Readonly<Record<string, string>>
 

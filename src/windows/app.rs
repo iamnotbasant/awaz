@@ -107,15 +107,19 @@ pub(crate) struct WindowsDesktopHost {
     dictations: crate::dictation::service::DictationQueue,
 }
 
-/// Names the event that marks the running Hex app in this login session.
-const APP_INSTANCE_EVENT: &str = r"Local\anomaly.hex.app";
+/// Names the event that marks the running Awaz app in this login session.
+const APP_INSTANCE_EVENT: &str = r"Local\awaz.app";
 
-/// The data root `HEX_APPLICATION_SUPPORT_DIR` names, unless it is the
-/// default one, which keeps the default event.
+/// The data root `AWAZ_APPLICATION_SUPPORT_DIR` / `HEX_APPLICATION_SUPPORT_DIR`
+/// names, unless it is the default one, which keeps the default event.
 fn custom_root() -> Option<std::path::PathBuf> {
     let canonical = |path: std::path::PathBuf| path.canonicalize().unwrap_or(path);
-    let root = canonical(std::env::var_os("HEX_APPLICATION_SUPPORT_DIR")?.into());
-    let default = dirs::data_dir().map(|data| canonical(data.join("hex")));
+    let root = canonical(
+        std::env::var_os("AWAZ_APPLICATION_SUPPORT_DIR")
+            .or_else(|| std::env::var_os("HEX_APPLICATION_SUPPORT_DIR"))?
+            .into(),
+    );
+    let default = dirs::data_dir().map(|data| canonical(data.join("awaz")));
     (default.as_ref() != Some(&root)).then_some(root)
 }
 
@@ -171,7 +175,7 @@ impl AppInstance {
         let event = unsafe { CreateEventW(std::ptr::null(), 0, 0, name.as_ptr()) };
         if event.is_null() {
             return Err(eyre!(
-                "could not create the Hex instance event: {}",
+                "could not create the Awaz instance event: {}",
                 std::io::Error::last_os_error()
             ));
         }
@@ -180,7 +184,7 @@ impl AppInstance {
             return Ok(Some(Self(event)));
         }
         if !start_hidden {
-            tracing::info!("Hex is already running; showing its window");
+            tracing::info!("Awaz is already running; showing its window");
             // SAFETY: `event` is a valid handle owned by this function. A
             // launched app may take the foreground; pass that right on so
             // the running app can activate its window.
@@ -189,10 +193,10 @@ impl AppInstance {
                 SetEvent(event);
             }
         } else {
-            // A hidden launch (`hex start`, `hex restart`, a login launch)
+            // A hidden launch (`awaz start`, `awaz restart`, a login launch)
             // only yields, so nothing else records that it came and went:
             // say why here, or a lost relaunch leaves no trace at all.
-            tracing::info!("Hex is already running; this hidden launch exits");
+            tracing::info!("Awaz is already running; this hidden launch exits");
         }
         // SAFETY: `event` is a valid handle owned by this function.
         unsafe { CloseHandle(event) };
@@ -207,7 +211,7 @@ impl AppInstance {
         // Ownership transfers to the long-lived relaunch thread.
         self.0 = std::ptr::null_mut();
         let spawned = std::thread::Builder::new()
-            .name("hex-relaunch".into())
+            .name("awaz-relaunch".into())
             .spawn(move || {
                 // SAFETY: the handle is never closed while the process runs.
                 while unsafe { WaitForSingleObject(event as HANDLE, INFINITE) } == WAIT_OBJECT_0 {
@@ -217,7 +221,7 @@ impl AppInstance {
                 }
             });
         if let Err(error) = spawned {
-            tracing::warn!(%error, "relaunching Hex will not show the running window");
+            tracing::warn!(%error, "relaunching Awaz will not show the running window");
         }
     }
 }
@@ -403,7 +407,7 @@ impl WindowsDesktopHost {
             | DesktopAction::ConfirmUpdateSwitch
             | DesktopAction::WindowFocused => {
                 if let Err(error) = self.updater.act(&action) {
-                    self.error = Some(tr_fill("Could not restart Hex: {}", &format!("{error:#}")));
+                    self.error = Some(tr_fill("Could not restart Awaz: {}", &format!("{error:#}")));
                 }
             }
             // Windows saves shortcuts from the window.
@@ -855,7 +859,7 @@ impl WindowsDesktopHost {
                 true
             }
             Some(Err(error)) => {
-                self.error = Some(tr_fill("Could not restart Hex: {}", &format!("{error:#}")));
+                self.error = Some(tr_fill("Could not restart Awaz: {}", &format!("{error:#}")));
                 false
             }
             None => false,
@@ -1163,16 +1167,16 @@ mod tests {
     #[test]
     fn an_isolated_data_root_has_its_own_instance_event() {
         assert_eq!(instance_event_name(None), APP_INSTANCE_EVENT);
-        let isolated = instance_event_name(Some(std::path::Path::new(r"C:\bench\home\hex")));
-        assert!(isolated.starts_with(r"Local\anomaly.hex.app."));
+        let isolated = instance_event_name(Some(std::path::Path::new(r"C:\bench\home\awaz")));
+        assert!(isolated.starts_with(r"Local\awaz.app."));
         assert_eq!(isolated.len(), APP_INSTANCE_EVENT.len() + 17);
         assert_eq!(
             isolated,
-            instance_event_name(Some(std::path::Path::new(r"c:\Bench\Home\HEX")))
+            instance_event_name(Some(std::path::Path::new(r"c:\Bench\Home\AWAZ")))
         );
         assert_ne!(
             isolated,
-            instance_event_name(Some(std::path::Path::new(r"C:\bench\other\hex")))
+            instance_event_name(Some(std::path::Path::new(r"C:\bench\other\awaz")))
         );
     }
 }

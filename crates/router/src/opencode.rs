@@ -1015,7 +1015,7 @@ pub fn send_bundle(bundle_dir: &Path, session: &str) -> Result<Posted> {
         vec![serde_json::json!({
             "uri": file_uri(&directory.join(&bundle.contact_sheet)),
             "name": "contact-sheet.png",
-            "description": "Hex contact sheet: the capture's keyframes in order",
+            "description": "Awaz contact sheet: the capture's keyframes in order",
         })]
     } else {
         inline_contact_sheet(&directory, &bundle)
@@ -1108,7 +1108,7 @@ fn inline_contact_sheet(directory: &Path, bundle: &ScrawlBundle) -> Vec<serde_js
     vec![serde_json::json!({
         "uri": format!("data:image/png;base64,{encoded}"),
         "name": "contact-sheet.png",
-        "description": "Hex contact sheet: the capture's keyframes in order",
+        "description": "Awaz contact sheet: the capture's keyframes in order",
     })]
 }
 
@@ -1868,7 +1868,7 @@ mod host_transport {
         let files = inline_contact_sheet(&bundle, &with_sheet);
         assert_eq!(
             files[0]["description"],
-            "Hex contact sheet: the capture's keyframes in order"
+            "Awaz contact sheet: the capture's keyframes in order"
         );
         std::fs::remove_dir_all(root).unwrap();
     }

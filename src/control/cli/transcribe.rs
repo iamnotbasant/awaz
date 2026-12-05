@@ -57,7 +57,7 @@ fn transcribe(
         Err(error) => {
             return ControlReply::error(
                 "failed",
-                format!("couldn't read Hex's settings: {error:#}"),
+                format!("couldn't read Awaz's settings: {error:#}"),
             );
         }
     };
@@ -107,7 +107,7 @@ fn refused(file: &Path, error: PieceError) -> ControlReply {
         PieceError::Damaged { at_ms } => ControlReply::error(
             "unsupported",
             format!(
-                "{name} is damaged at {}; Hex couldn't decode its audio past there",
+                "{name} is damaged at {}; Awaz couldn't decode its audio past there",
                 minute_second(at_ms)
             ),
         ),
@@ -117,26 +117,26 @@ fn refused(file: &Path, error: PieceError) -> ControlReply {
         ),
         PieceError::Incomplete => ControlReply::error(
             "unsupported",
-            format!("{name} is truncated or corrupt; Hex couldn't read all of its audio"),
+            format!("{name} is truncated or corrupt; Awaz couldn't read all of its audio"),
         ),
         PieceError::NotMedia => ControlReply::error(
             "unsupported",
-            format!("{name} isn't an audio or video file Hex can read"),
+            format!("{name} isn't an audio or video file Awaz can read"),
         ),
         PieceError::NoAudioTrack => {
             ControlReply::error("unsupported", format!("{name} has no audio track"))
         }
         PieceError::UnsupportedCodec(codec) => ControlReply::error(
             "unsupported",
-            format!("{name}'s audio is {codec}, which Hex can't decode"),
+            format!("{name}'s audio is {codec}, which Awaz can't decode"),
         ),
         PieceError::Audio(AudioError::Unsupported) => ControlReply::error(
             "unsupported",
-            format!("{name} is a WAV whose sample rate or channels Hex can't decode"),
+            format!("{name} is a WAV whose sample rate or channels Awaz can't decode"),
         ),
         PieceError::Audio(_) => ControlReply::error(
             "unsupported",
-            format!("{name} isn't a WAV file Hex can read"),
+            format!("{name} isn't a WAV file Awaz can read"),
         ),
     }
 }
@@ -215,7 +215,7 @@ fn run_pieces(
             if length > MAX_TRANSCRIPT {
                 return ControlReply::error(
                     "resource-exhausted",
-                    format!("{name}'s transcript is longer than Hex prints"),
+                    format!("{name}'s transcript is longer than Awaz prints"),
                 );
             }
             texts.push(text);
@@ -239,7 +239,7 @@ fn transcript(body: &[u8]) -> std::result::Result<String, ControlReply> {
         Ok(Transcript { transcript }) => Ok(transcript.trim().to_owned()),
         Err(_) => Err(ControlReply::error(
             "failed",
-            "Hex sent an unreadable transcript",
+            "Awaz sent an unreadable transcript",
         )),
     }
 }
@@ -263,65 +263,67 @@ fn refusal(status: u16, code: &str, model: &str) -> ControlReply {
     match code {
         "unknown-model" => ControlReply::error(
             "unknown-model",
-            format!("Hex doesn't know `{model}`; run `hex model list`"),
+            format!("Awaz doesn't know `{model}`; run `awaz model list`"),
         ),
         "unsupported-model" => ControlReply::error(
             "model-unavailable",
-            format!("Hex can't use `{model}`; run `hex model list` to see what it has"),
+            format!("Awaz can't use `{model}`; run `awaz model list` to see what it has"),
         ),
-        "invalid-request" => ControlReply::error("failed", "Hex refused the request; update Hex"),
+        "invalid-request" => ControlReply::error("failed", "Awaz refused the request; update Awaz"),
         "unsupported-audio" | "invalid-audio" => ControlReply::error(
             "failed",
-            "Hex couldn't read the audio it was sent; update Hex",
+            "Awaz couldn't read the audio it was sent; update Awaz",
         ),
-        "length-required" => ControlReply::error("failed", "Hex refused the upload; update Hex"),
+        "length-required" => ControlReply::error("failed", "Awaz refused the upload; update Awaz"),
         "resource-exhausted" => ControlReply::error(
             "resource-exhausted",
-            "Hex says the audio is too large or too long to transcribe",
+            "Awaz says the audio is too large or too long to transcribe",
         ),
         "model-not-ready" => ControlReply::error("model-unavailable", not_ready(model)),
         "queue-full" => {
-            ControlReply::error("busy", "Hex is busy with another transcription; try again")
+            ControlReply::error("busy", "Awaz is busy with another transcription; try again")
         }
         "upload-timeout" => {
-            ControlReply::error("failed", "Hex timed out reading the audio; try again")
+            ControlReply::error("failed", "Awaz timed out reading the audio; try again")
         }
-        "cancelled" => ControlReply::error("failed", "Hex cancelled the transcription; try again"),
+        "cancelled" => ControlReply::error("failed", "Awaz cancelled the transcription; try again"),
         "service-gone" => ControlReply::error(
             "unavailable",
-            "Hex's transcription service stopped; try again",
+            "Awaz's transcription service stopped; try again",
         ),
         "model-load-failed" => ControlReply::error(
             "failed",
-            format!("Hex couldn't load `{model}`; try again or pick another model"),
+            format!("Awaz couldn't load `{model}`; try again or pick another model"),
         ),
         "transcription-failed" => {
-            ControlReply::error("failed", "Hex couldn't transcribe it; try again")
+            ControlReply::error("failed", "Awaz couldn't transcribe it; try again")
         }
         _ => match status {
-            401 => ControlReply::error("failed", "Hex rejected the request; restart Hex"),
-            408 => ControlReply::error("failed", "Hex timed out reading the audio; try again"),
+            401 => ControlReply::error("failed", "Awaz rejected the request; restart Awaz"),
+            408 => ControlReply::error("failed", "Awaz timed out reading the audio; try again"),
             409 => ControlReply::error("model-unavailable", not_ready(model)),
             413 => ControlReply::error(
                 "resource-exhausted",
-                "Hex says the audio is too large to transcribe",
+                "Awaz says the audio is too large to transcribe",
             ),
-            429 => ControlReply::error("busy", "Hex is busy with another transcription; try again"),
-            _ if code.is_empty() || code.starts_with("http-") => {
-                ControlReply::error("failed", format!("Hex answered HTTP {status}"))
+            429 => {
+                ControlReply::error("busy", "Awaz is busy with another transcription; try again")
             }
-            _ => ControlReply::error("failed", format!("Hex answered HTTP {status} ({code})")),
+            _ if code.is_empty() || code.starts_with("http-") => {
+                ControlReply::error("failed", format!("Awaz answered HTTP {status}"))
+            }
+            _ => ControlReply::error("failed", format!("Awaz answered HTTP {status} ({code})")),
         },
     }
 }
 
-/// An imported model has no `hex model install` id, so it is checked where it
+/// An imported model has no `awaz model install` id, so it is checked where it
 /// was imported instead.
 fn not_ready(model: &str) -> String {
     if model.starts_with("custom-") {
-        format!("`{model}` isn't ready; check it in Hex's model picker")
+        format!("`{model}` isn't ready; check it in Awaz's model picker")
     } else {
-        format!("`{model}` isn't downloaded; run `hex model install {model}`")
+        format!("`{model}` isn't downloaded; run `awaz model install {model}`")
     }
 }
 
@@ -480,22 +482,22 @@ mod tests {
     fn a_refusal_follows_hexs_code_rather_than_its_status() {
         let (code, message) = error(refusal(415, "unsupported-audio", "parakeet_v2"));
         assert_eq!(code, "failed");
-        assert!(message.contains("update Hex"), "{message}");
+        assert!(message.contains("update Awaz"), "{message}");
 
         let (code, message) = error(refusal(400, "unknown-model", "parakeet_v2"));
         assert_eq!(code, "unknown-model");
-        assert!(message.contains("hex model list"), "{message}");
+        assert!(message.contains("awaz model list"), "{message}");
 
         let (code, message) = error(refusal(409, "model-not-ready", "parakeet_v2"));
         assert_eq!(code, "model-unavailable");
         assert!(
-            message.contains("hex model install parakeet_v2"),
+            message.contains("awaz model install parakeet_v2"),
             "{message}"
         );
 
         let (code, message) = error(refusal(409, "model-not-ready", "custom-ab12ab12ab12ab12"));
         assert_eq!(code, "model-unavailable");
-        assert!(!message.contains("hex model install"), "{message}");
+        assert!(!message.contains("awaz model install"), "{message}");
 
         let (code, message) = error(refusal(429, "queue-full", "parakeet_v2"));
         assert_eq!(code, "busy");
@@ -568,7 +570,7 @@ mod tests {
         ));
         assert_eq!(code, "unsupported");
         assert!(
-            message.contains("isn't a WAV file Hex can read"),
+            message.contains("isn't a WAV file Awaz can read"),
             "{message}"
         );
     }
@@ -580,7 +582,7 @@ mod tests {
             (PieceError::NoAudioTrack, "has no audio track"),
             (
                 PieceError::UnsupportedCodec("Apple Lossless".into()),
-                "audio is Apple Lossless, which Hex can't decode",
+                "audio is Apple Lossless, which Awaz can't decode",
             ),
             (PieceError::Damaged { at_ms: 61_000 }, "damaged at 1:01"),
             (

@@ -1379,8 +1379,8 @@ pub(super) fn fixture(ui: &mut Ui) {
             output: "OpenCode".into(),
         },
         TextReplacement {
-            matched_phrase: "hex app".into(),
-            output: "Hex".into(),
+            matched_phrase: "awaz app".into(),
+            output: "Awaz".into(),
         },
     ];
     chat.transformations = vec!["smart-punctuation".into()];

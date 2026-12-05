@@ -292,13 +292,13 @@ impl PortalBus {
                 // /proc entry, which setgid wrappers such as newgrp make unreadable.
                 let fix = match written {
                     Some(entry) => format!(
-                        "Hex wrote {}; restart xdg-desktop-portal (systemctl --user restart xdg-desktop-portal) so it reads it",
+                        "Awaz wrote {}; restart xdg-desktop-portal (systemctl --user restart xdg-desktop-portal) so it reads it",
                         entry.display()
                     ),
-                    None => "run Hex without setuid or setgid wrappers such as newgrp".into(),
+                    None => "run Awaz without setuid or setgid wrappers such as newgrp".into(),
                 };
                 return Err(eyre!(
-                    "the desktop portal could not identify Hex ({error}); {fix}"
+                    "the desktop portal could not identify Awaz ({error}); {fix}"
                 ));
             }
         } else {
@@ -539,7 +539,7 @@ fn executable() -> Result<String> {
     executable
         .to_str()
         .map(str::to_owned)
-        .ok_or_else(|| eyre!("Hex's executable path is not UTF-8"))
+        .ok_or_else(|| eyre!("Awaz's executable path is not UTF-8"))
 }
 
 fn ensure_desktop_entry() -> Result<Option<PathBuf>> {
@@ -786,7 +786,7 @@ fn moved_entry(old: &str) -> String {
 /// `NoDisplay`, not `Hidden`: the portal refuses an app whose entry is Hidden.
 fn desktop_entry(executable: &str, hidden: bool) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=Hex\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\n{}{MANAGED_MARK}\n",
+        "[Desktop Entry]\nType=Application\nName=Awaz\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\n{}{MANAGED_MARK}\n",
         exec_argument(executable),
         if hidden { "NoDisplay=true\n" } else { "" }
     )

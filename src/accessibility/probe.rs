@@ -182,7 +182,7 @@ pub(crate) fn answer(request: &Request) -> Reply {
         }
     };
     if pid == std::process::id() as i32 {
-        return Reply::error("own-process", "Hex never reads its own window's tree");
+        return Reply::error("own-process", "Awaz never reads its own window's tree");
     }
     // SAFETY: signal 0 sends nothing; it only asks whether the process is there.
     if pid <= 0 || (unsafe { libc::kill(pid, 0) } != 0 && last_error_is_no_process()) {
@@ -191,7 +191,7 @@ pub(crate) fn answer(request: &Request) -> Reply {
     if !live::trusted() {
         return Reply::error(
             "not-trusted",
-            "the running Hex isn't allowed to use Accessibility \
+            "the running Awaz isn't allowed to use Accessibility \
              (System Settings › Privacy & Security › Accessibility)",
         );
     }

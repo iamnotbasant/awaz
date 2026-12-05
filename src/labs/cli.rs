@@ -26,12 +26,12 @@ pub enum LabsCommand {
     On { feature: String },
     /// Turn a Labs feature off.
     Off { feature: String },
-    /// Print the link that opens Hex's Labs page at a feature's row (macOS).
+    /// Print the link that opens Awaz's Labs page at a feature's row (macOS).
     #[cfg(target_os = "macos")]
     Link { feature: String },
 }
 
-/// `hex labs`: edits `settings.json`; a running Hex applies most changes
+/// `awaz labs`: edits `settings.json`; a running Awaz applies most changes
 /// when it next starts.
 pub fn run(command: Option<&LabsCommand>) -> Result<()> {
     #[cfg(target_os = "macos")]
@@ -70,7 +70,7 @@ pub fn run(command: Option<&LabsCommand>) -> Result<()> {
         && crate::audio::hex_microphone::driver_bundle_installed()
     {
         return Err(eyre!(
-            "voice-filter stays on while the Hex Microphone driver is installed; uninstall the driver in its pane to turn it off"
+            "voice-filter stays on while the Awaz Microphone driver is installed; uninstall the driver in its pane to turn it off"
         ));
     }
     if !on && let Some(why) = feature.off_refusal(&settings) {
@@ -136,11 +136,11 @@ fn live_typing_note() -> Option<&'static str> {
 }
 
 /// The feature `name` names, if this OS has it and `reaches` admits it.
-/// Features that left Labs: `hex labs` still knows their names.
+/// Features that left Labs: `awaz labs` still knows their names.
 const GRADUATED: [(&str, &str); 35] = [
     (
         "meetings",
-        "meetings graduated: turn on Meetings in the Meetings pane, or hex settings set meetings.enabled true",
+        "meetings graduated: turn on Meetings in the Meetings pane, or awaz settings set meetings.enabled true",
     ),
     (
         "custom-models",
@@ -152,7 +152,7 @@ const GRADUATED: [(&str, &str); 35] = [
     ),
     (
         "transcribe-files",
-        "transcribe-files graduated: hex transcribe <file> is always available now",
+        "transcribe-files graduated: awaz transcribe <file> is always available now",
     ),
     (
         "restore-shortcut-default",
@@ -164,7 +164,7 @@ const GRADUATED: [(&str, &str); 35] = [
     ),
     (
         "more-call-apps",
-        "more-call-apps graduated: Hex always offers to record calls in every call app and website it knows now",
+        "more-call-apps graduated: Awaz always offers to record calls in every call app and website it knows now",
     ),
     (
         "meeting-notes-vocabulary",
@@ -176,7 +176,7 @@ const GRADUATED: [(&str, &str); 35] = [
     ),
     (
         "subtitle-export",
-        "subtitle-export graduated: hex meetings show --srt and --vtt are always available now",
+        "subtitle-export graduated: awaz meetings show --srt and --vtt are always available now",
     ),
     (
         "movable-meeting-capsules",
@@ -184,31 +184,31 @@ const GRADUATED: [(&str, &str); 35] = [
     ),
     (
         "expire-meeting-audio",
-        "expire-meeting-audio moved: set Keep audio in Meetings › Settings › After a meeting, or hex settings set meetings.audio_retention",
+        "expire-meeting-audio moved: set Keep audio in Meetings › Settings › After a meeting, or awaz settings set meetings.audio_retention",
     ),
     (
         "stop-when-call-ends",
-        "stop-when-call-ends moved: turn on Stop when the call ends in Meetings › Settings › Calls, or hex settings set meetings.stop_when_call_ends true",
+        "stop-when-call-ends moved: turn on Stop when the call ends in Meetings › Settings › Calls, or awaz settings set meetings.stop_when_call_ends true",
     ),
     (
         "meeting-descriptive-filenames",
-        "meeting-descriptive-filenames moved: turn on Descriptive meeting file names in Meetings › Settings › Export, or hex settings set meetings.export.descriptive_filenames true",
+        "meeting-descriptive-filenames moved: turn on Descriptive meeting file names in Meetings › Settings › Export, or awaz settings set meetings.export.descriptive_filenames true",
     ),
     (
         "meeting-notes-file",
-        "meeting-notes-file moved: turn on Separate notes file in Meetings › Settings › Export, or hex settings set meetings.export.notes_file true",
+        "meeting-notes-file moved: turn on Separate notes file in Meetings › Settings › Export, or awaz settings set meetings.export.notes_file true",
     ),
     (
         "yearly-stats",
-        "yearly-stats moved: turn on Dictation stats in Settings › Labs, or hex labs on history-stats (it includes the year heatmap and all-time totals now)",
+        "yearly-stats moved: turn on Dictation stats in Settings › Labs, or awaz labs on history-stats (it includes the year heatmap and all-time totals now)",
     ),
     (
         "shell-completions",
-        "shell-completions graduated: hex completions <shell> always prints a completion script",
+        "shell-completions graduated: awaz completions <shell> always prints a completion script",
     ),
     (
         "print-start",
-        "print-start graduated: hex dictation start --print works on macOS without a switch",
+        "print-start graduated: awaz dictation start --print works on macOS without a switch",
     ),
     (
         "vocabulary-biasing",
@@ -232,7 +232,7 @@ const GRADUATED: [(&str, &str); 35] = [
     ),
     (
         "quit-closes-window",
-        "quit-closes-window was removed: ⌘Q quits Hex",
+        "quit-closes-window was removed: ⌘Q quits Awaz",
     ),
     (
         "api-browser-access",
@@ -244,31 +244,31 @@ const GRADUATED: [(&str, &str); 35] = [
     ),
     (
         "playground",
-        "playground was removed: use `hex app -- --list-scenes` and `--snap` for headless scene renders",
+        "playground was removed: use `awaz app -- --list-scenes` and `--snap` for headless scene renders",
     ),
     (
         "clean-up-what-i-say",
-        "clean-up-what-i-say graduated: Clean up what I say is on by default in Output, or hex settings set clean_up_what_i_say false",
+        "clean-up-what-i-say graduated: Clean up what I say is on by default in Output, or awaz settings set clean_up_what_i_say false",
     ),
     (
         "clean-up-what-i-say-v2",
-        "clean-up-what-i-say-v2 graduated: Clean up what I say is on by default in Output, or hex settings set clean_up_what_i_say false",
+        "clean-up-what-i-say-v2 graduated: Clean up what I say is on by default in Output, or awaz settings set clean_up_what_i_say false",
     ),
     (
         "screen-vocabulary",
-        "screen-vocabulary graduated: Words on screen is on by default in General › Advanced › Dictation on macOS, or hex settings set screen_vocabulary false",
+        "screen-vocabulary graduated: Words on screen is on by default in General › Advanced › Dictation on macOS, or awaz settings set screen_vocabulary false",
     ),
     (
         "learn-from-corrections",
-        "learn-from-corrections graduated: Learn from corrections is on by default in General › Advanced › Dictation on macOS, or hex settings set learn_from_corrections false",
+        "learn-from-corrections graduated: Learn from corrections is on by default in General › Advanced › Dictation on macOS, or awaz settings set learn_from_corrections false",
     ),
     (
         "speaker-names",
-        "speaker-names graduated: Speaker names is on by default in Meetings › Settings on macOS and Windows, or hex settings set meetings.speaker_names false",
+        "speaker-names graduated: Speaker names is on by default in Meetings › Settings on macOS and Windows, or awaz settings set meetings.speaker_names false",
     ),
     (
         "live-chapters",
-        "live-chapters graduated: Live chapters is on by default in Meetings › Settings, or hex settings set meetings.live_chapters false",
+        "live-chapters graduated: Live chapters is on by default in Meetings › Settings, or awaz settings set meetings.live_chapters false",
     ),
     (
         "transcript-edits",
@@ -288,7 +288,7 @@ pub(super) fn resolve(name: &str, reaches: impl Fn(Feature) -> bool + Copy) -> R
         .filter(|feature| feature.on_this_os() && reaches(*feature))
         .ok_or_else(|| {
             eyre!(
-                "unknown Labs feature {name:?}; this Hex has: {}",
+                "unknown Labs feature {name:?}; this Awaz has: {}",
                 Feature::available_where(reaches)
                     .map(Feature::name)
                     .collect::<Vec<_>>()
@@ -313,7 +313,7 @@ fn list(settings: &AppSettings) -> String {
             .map(|note| format!(" ({note})"))
             .unwrap_or_default();
         out.push_str(&format!(
-            "{:<width$}  {:<7}  {:<8}  {}{note} (hex settings {})\n",
+            "{:<width$}  {:<7}  {:<8}  {}{note} (awaz settings {})\n",
             feature.name(),
             if feature.managed().is_some() {
                 "managed"
@@ -330,8 +330,8 @@ fn list(settings: &AppSettings) -> String {
     out
 }
 
-/// `hex experiments …`, from before Labs.
+/// `awaz experiments …`, from before Labs.
 pub fn run_retired_experiments() -> Result<()> {
-    println!("Experiments are now Labs: hex labs, hex labs on|off <feature>");
+    println!("Experiments are now Labs: awaz labs, awaz labs on|off <feature>");
     Ok(())
 }

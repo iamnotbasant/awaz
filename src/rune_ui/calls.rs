@@ -456,7 +456,7 @@ pub(super) fn modal(ui: &Ui, p: Paint) -> Vec<El> {
     let list = if table.is_empty() {
         note(
             "calls-empty",
-            tr("Apps and websites show up here after Hex sees a call in them."),
+            tr("Apps and websites show up here after Awaz sees a call in them."),
             p.muted(),
         )
     } else {

@@ -85,7 +85,7 @@ pub(super) fn toggle(ui: &mut Ui) {
 
 fn transcriber_description(transcriber: CaptureTranscriber) -> &'static str {
     match transcriber {
-        CaptureTranscriber::Parakeet => tr("Uses Hex's dictation model"),
+        CaptureTranscriber::Parakeet => tr("Uses Awaz's dictation model"),
         CaptureTranscriber::Apple => tr("Apple's speech recognizer"),
     }
 }
@@ -226,7 +226,7 @@ fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
     let description = if view.quitting_scrawl {
         tr("Waiting for Scrawl to quit…")
     } else {
-        tr("Hex leaves the Annotate shortcut to Scrawl until you switch")
+        tr("Awaz leaves the Annotate shortcut to Scrawl until you switch")
     };
     card(
         p,
@@ -239,7 +239,7 @@ fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
             button(
                 p,
                 "use-hex-for-captures",
-                tr("Use Hex for annotations"),
+                tr("Use Awaz for annotations"),
                 ButtonKind::Primary,
                 |ui: &mut Ui, _| scrawl_request(ui, ScrawlRequest::QuitScrawl),
             ),
@@ -332,11 +332,11 @@ fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlView) -> Option<El> {
             p,
             "screen-recording",
             tr("Screen Recording"),
-            Some(tr("Turns on when Hex restarts")),
+            Some(tr("Turns on when Awaz restarts")),
             button(
                 p,
                 "screen-recording-restart",
-                tr("Restart Hex"),
+                tr("Restart Awaz"),
                 ButtonKind::Secondary,
                 |ui: &mut Ui, _| ui.ask(PlatformRequest::Permission(PermissionAction::Restart)),
             ),
@@ -351,9 +351,9 @@ fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlView) -> Option<El> {
         "screen-recording",
         tr("Screen Recording"),
         Some(if stale {
-            tr("An older Hex entry can keep this off")
+            tr("An older Awaz entry can keep this off")
         } else {
-            tr("Hex can't see your screen yet")
+            tr("Awaz can't see your screen yet")
         }),
         permission_control(
             p,
@@ -497,7 +497,7 @@ fn recordings_row(ui: &Ui, p: Paint) -> El {
         p,
         "capture-show-in-recordings",
         &rune_kit::glyphs::EYE,
-        tr("Show Hex in screen recordings"),
+        tr("Show Awaz in screen recordings"),
         tr("Include the capsule, ink, and HUD"),
         ui.settings.capture.show_overlays_in_recordings,
         |ui: &mut Ui| {
@@ -535,7 +535,7 @@ fn transcriber_row(ui: &Ui, p: Paint) -> El {
 }
 
 /// The command the copy row hands to people who manage skills themselves.
-const SKILLS_COMMAND: &str = "npx skills add anomalyco/hex --skill hex-annotate";
+const SKILLS_COMMAND: &str = "npx skills add iamnotbasant/awaz --skill hex-annotate";
 
 /// The Annotate pane's Agents section (Labs › Install agent skill from
 /// Annotate): each coding agent's skill folder and, on macOS, the hex link.
@@ -631,7 +631,7 @@ impl Agents {
         match agent_install::cli::install(&agent_install::cli::Environment::current()) {
             Ok(status) => self.cli = Some(status),
             Err(LinkError::Translocation) => {
-                self.cli_error = Some(tr("Move Hex to Applications first").to_string());
+                self.cli_error = Some(tr("Move Awaz to Applications first").to_string());
             }
             Err(LinkError::Io(error)) => self.cli_error = Some(error),
         }

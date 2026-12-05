@@ -659,7 +659,7 @@ mod tests {
             None,
             &mut adapter,
             None,
-            "Sent from Hex",
+            "Sent from Awaz",
             true,
             false,
             |_, _| true,
@@ -684,7 +684,7 @@ mod tests {
             Some(&history),
             &mut adapter,
             None,
-            "Sent from Hex",
+            "Sent from Awaz",
             true,
             false,
             |_, _| true,
@@ -704,7 +704,7 @@ mod tests {
         for (target, expected_text, expected_signed, expected_plan) in [
             (
                 OutputTarget::Paste,
-                "ship it\nSent from Hex",
+                "ship it\nSent from Awaz",
                 true,
                 Some(InsertPlan::Paste {
                     send: false,
@@ -713,7 +713,7 @@ mod tests {
             ),
             (
                 OutputTarget::CopyOnlyPaste,
-                "ship it\nSent from Hex",
+                "ship it\nSent from Awaz",
                 true,
                 Some(InsertPlan::CopyOnly),
             ),
@@ -734,7 +734,7 @@ mod tests {
                 None,
                 &mut adapter,
                 None,
-                "Sent from Hex",
+                "Sent from Awaz",
                 true,
                 false,
                 |_, _| false,
@@ -774,12 +774,12 @@ mod tests {
         for (target, expected_text, reads) in [
             (
                 OutputTarget::Paste,
-                "fix \"panic at main.rs:4\" now\nSent from Hex",
+                "fix \"panic at main.rs:4\" now\nSent from Awaz",
                 1,
             ),
             (
                 OutputTarget::CopyOnlyPaste,
-                "fix \"panic at main.rs:4\" now\nSent from Hex",
+                "fix \"panic at main.rs:4\" now\nSent from Awaz",
                 1,
             ),
             (OutputTarget::Print, "fix \"panic at main.rs:4\" now", 1),
@@ -795,7 +795,7 @@ mod tests {
                 None,
                 &mut adapter,
                 Some(crate::dictation::clipboard_phrase::DEFAULT_PHRASE),
-                "Sent from Hex",
+                "Sent from Awaz",
                 true,
                 false,
                 |_, _| false,
@@ -878,7 +878,7 @@ mod tests {
             Some(&history),
             &mut adapter,
             None,
-            "Sent from Hex",
+            "Sent from Awaz",
             true,
             false,
             |_, _| false,
@@ -889,7 +889,7 @@ mod tests {
         assert_eq!(
             adapter.remembered,
             vec![(
-                LastDictation::new("keep this\nSent from Hex".into(), true),
+                LastDictation::new("keep this\nSent from Awaz".into(), true),
                 false
             )]
         );

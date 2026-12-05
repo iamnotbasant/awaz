@@ -522,36 +522,40 @@ mod tests {
 
     #[test]
     fn target_urls_resolve_against_the_manifest() {
-        let manifest = "https://anoma.ly/release/hex/desktop/stable.json";
+        let manifest = "https://updates.example.com/release/awaz/desktop/stable.json";
         assert_eq!(
-            resolve_url(manifest, "/release/hex/files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/files/abc/Hex.zip")
+            resolve_url(manifest, "/release/awaz/files/abc/Awaz.zip").as_deref(),
+            Some("https://updates.example.com/release/awaz/files/abc/Awaz.zip")
         );
         assert_eq!(
             resolve_url(
-                "https://dev.anoma.ly/release/hex/desktop/dev.json",
-                "/release/hex/files/abc/Hex.zip"
+                "https://dev.updates.example.com/release/awaz/desktop/dev.json",
+                "/release/awaz/files/abc/Awaz.zip"
             )
             .as_deref(),
-            Some("https://dev.anoma.ly/release/hex/files/abc/Hex.zip")
+            Some("https://dev.updates.example.com/release/awaz/files/abc/Awaz.zip")
         );
         assert_eq!(
-            resolve_url(manifest, "../files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/files/abc/Hex.zip")
+            resolve_url(manifest, "../files/abc/Awaz.zip").as_deref(),
+            Some("https://updates.example.com/release/awaz/files/abc/Awaz.zip")
         );
         assert_eq!(
-            resolve_url(manifest, "files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/desktop/files/abc/Hex.zip")
+            resolve_url(manifest, "files/abc/Awaz.zip").as_deref(),
+            Some("https://updates.example.com/release/awaz/desktop/files/abc/Awaz.zip")
         );
         assert_eq!(
-            resolve_url(manifest, "https://anoma.ly/release/hex/files/abc/Hex.zip").as_deref(),
-            Some("https://anoma.ly/release/hex/files/abc/Hex.zip")
+            resolve_url(
+                manifest,
+                "https://updates.example.com/release/awaz/files/abc/Awaz.zip"
+            )
+            .as_deref(),
+            Some("https://updates.example.com/release/awaz/files/abc/Awaz.zip")
         );
         for elsewhere in [
             "https://example.com/a",
-            "https://anoma.ly.example.com/a",
-            "https://anoma.ly@example.com/a",
-            "https://anoma.ly/../x",
+            "https://updates.example.com.evil.com/a",
+            "https://updates.example.com@evil.com/a",
+            "https://updates.example.com/../x",
         ] {
             assert_eq!(resolve_url(manifest, elsewhere), None, "{elsewhere}");
         }

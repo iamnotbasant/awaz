@@ -635,7 +635,7 @@ impl ChunkModel {
         // Quitting drops the dictation engine; a model loaded now would
         // outlast the drain.
         if crate::desktop::process_exit::quitting() {
-            return Ok(Chunked::Unavailable(eyre!("Hex is quitting")));
+            return Ok(Chunked::Unavailable(eyre!("Awaz is quitting")));
         }
         let speech_bounds = match speech_bounds(samples) {
             ChunkSpeech::Silent => return Ok(Chunked::Done(SpokenTranscript::default())),
@@ -669,7 +669,7 @@ impl ChunkModel {
             )));
         }
         if crate::desktop::process_exit::quitting() {
-            return Ok(Chunked::Unavailable(eyre!("Hex is quitting")));
+            return Ok(Chunked::Unavailable(eyre!("Awaz is quitting")));
         }
         let model = match load_model(&mut self.owned, &selection) {
             Ok(model) => model,

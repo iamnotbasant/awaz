@@ -46,7 +46,7 @@ impl Highlight {
                 20261029,
                 "sounds",
                 tr("Sounds"),
-                tr("Preview the tones Hex plays when you dictate."),
+                tr("Preview the tones Awaz plays when you dictate."),
                 "open-sounds".to_owned(),
                 tr("Sounds"),
             ),
@@ -113,7 +113,25 @@ pub(super) fn feed(ui: &Ui, p: Paint) -> El {
         .map(|(feature, icon)| (Highlight::Lab(feature), icon))
         .chain([(Highlight::Sounds, &icons::VOLUME)])
         .map(|(entry, symbol)| entry.row(p, symbol));
-    let feed = controls::page("whats-new-feed").children(sections(p, today, highlights));
+    let about = controls::section(
+        p,
+        "about",
+        &tr("About"),
+        [controls::card(p, "about-card").child(
+            rune::col().p(16.0).gap(6.0).child(
+                text(
+                    "Awaz 1.0.0 is built from Hex 3.6.1 (MIT, github.com/anomalyco/hex), commit 912edffc0302bb66b0586d3e9161f62504b08adc.",
+                )
+                .key("about-attribution")
+                .font(controls::DESCRIPTION)
+                .color(p.muted())
+                .wrap(),
+            ),
+        )],
+    );
+    let feed = controls::page("whats-new-feed")
+        .children(sections(p, today, highlights))
+        .child(about);
     super::scroll_body(p.k, "whats-new-scroll", feed)
 }
 

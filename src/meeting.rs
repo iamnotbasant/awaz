@@ -185,7 +185,7 @@ pub fn toggle_from_shortcut() {
     }
     #[cfg(target_os = "macos")]
     let result = crate::macos_rune::runtime()
-        .ok_or_else(|| "Hex's runtime is not running".to_owned())
+        .ok_or_else(|| "Awaz's runtime is not running".to_owned())
         .and_then(|runtime| runtime.meeting(MeetingRequest::Toggle));
     #[cfg(not(target_os = "macos"))]
     let result = runtime::request(MeetingRequest::Toggle);
@@ -451,7 +451,7 @@ pub fn record(
     updates: Option<SyncSender<RecordingUpdate>>,
 ) -> Result<MeetingManifest> {
     if crate::desktop::process_exit::quitting() {
-        return Err(eyre!("Hex is quitting"));
+        return Err(eyre!("Awaz is quitting"));
     }
     let (_, transcription_selection) = crate::app_settings::transcription_selection();
     let transcription_model = crate::transcription::models::validate(&transcription_selection)?;
@@ -474,7 +474,7 @@ pub fn record(
     if crate::desktop::process_exit::quitting() {
         drop(_active);
         recovery::discard_refused_start(&meeting_dir);
-        return Err(eyre!("Hex is quitting"));
+        return Err(eyre!("Awaz is quitting"));
     }
     // Held until this recording returns: a quit or a restart to update can
     // see it and wait for the audio to be finalised.
@@ -668,7 +668,7 @@ pub fn record(
             write_manifest(&meeting_dir, &manifest)?;
             tracing::info!(
                 meeting = manifest.id,
-                "Hex quit while recording; the transcript finishes at the next launch"
+                "Awaz quit while recording; the transcript finishes at the next launch"
             );
             return Ok(manifest);
         }
@@ -702,7 +702,7 @@ pub fn record(
                 tracing::info!(
                     meeting = manifest.id,
                     %error,
-                    "Hex quit during final transcription; the transcript finishes at the next launch"
+                    "Awaz quit during final transcription; the transcript finishes at the next launch"
                 );
                 return Ok(manifest);
             }

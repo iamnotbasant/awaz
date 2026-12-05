@@ -518,7 +518,7 @@ pub(super) fn reveal(ui: &mut Ui, link: &LabsLink, tx: &mut Tx) {
             tx.scroll_into_view(format!("lab-card-{id}"));
             tx.wake_after(FLASH);
         }
-        None => tracing::warn!(feature = %id, "a Labs link named no feature this Hex has"),
+        None => tracing::warn!(feature = %id, "a Labs link named no feature this Awaz has"),
     }
 }
 
@@ -647,7 +647,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
             on: super::fun::running(ui),
             locked,
             about: if locked {
-                tr("On while the Hex Microphone driver is installed. Uninstall the driver in Voice Filter to turn it off.").into()
+                tr("On while the Awaz Microphone driver is installed. Uninstall the driver in Voice Filter to turn it off.").into()
             } else {
                 voice_filter.about.clone()
             },
@@ -932,7 +932,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
         Some(_) => drop,
         None => Row {
             about: tr_fill(
-                "Drop a {} file on the Hex window to save its transcript as a text file next to it",
+                "Drop a {} file on the Awaz window to save its transcript as a text file next to it",
                 super::drop_transcribe::formats(),
             )
             .into(),

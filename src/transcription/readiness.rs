@@ -79,7 +79,7 @@ fn model_source_with(model: &ModelDefinition, installed: bool) -> String {
         .filter(|_| installed)
         .and_then(|path| found_models::describe(&path));
     match (model.id.is_custom(), here) {
-        (true, Some(origin)) => format!("found: {origin} (not tested by Hex)"),
+        (true, Some(origin)) => format!("found: {origin} (not tested by Awaz)"),
         (false, Some(origin)) => format!("found: {origin}"),
         (true, None) => "imported".into(),
         (false, None) if installed => "hex".into(),

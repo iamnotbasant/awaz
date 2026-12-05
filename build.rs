@@ -300,7 +300,7 @@ fn build_commit(version: &str) {
     }
 }
 
-/// Gives the executable its icon and the "Hex" name Explorer and Task
+/// Gives the executable its icon and the "Awaz" name Explorer and Task
 /// Manager show, whatever the file is called.
 #[cfg(windows)]
 fn embed_windows_resources() {
@@ -330,12 +330,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Hex"
-      VALUE "ProductName", "Hex"
+      VALUE "FileDescription", "Awaz"
+      VALUE "ProductName", "Awaz"
       VALUE "FileVersion", "{version}"
       VALUE "ProductVersion", "{version}"
-      VALUE "OriginalFilename", "hex.exe"
-      VALUE "InternalName", "hex"
+      VALUE "OriginalFilename", "awaz.exe"
+      VALUE "InternalName", "awaz"
     END
   END
   BLOCK "VarFileInfo"
@@ -346,12 +346,12 @@ END
 "#,
         icon = icon.display().to_string().replace('\\', "/"),
     );
-    let manifest = output_dir.join("hex.exe.manifest");
+    let manifest = output_dir.join("awaz.exe.manifest");
     std::fs::write(
         &manifest,
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Anomaly.Hex" version="1.0.0.0" processorArchitecture="*"/>
+  <assemblyIdentity type="win32" name="Awaz.App" version="1.0.0.0" processorArchitecture="*"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -379,7 +379,7 @@ END
         "{script}1 24 \"{manifest}\"\n",
         manifest = manifest.display().to_string().replace('\\', "/"),
     );
-    let resource = output_dir.join("hex.rc");
+    let resource = output_dir.join("awaz.rc");
     std::fs::write(&resource, script).expect("write the Windows resource script");
     embed_resource::compile(&resource, embed_resource::NONE)
         .manifest_optional()

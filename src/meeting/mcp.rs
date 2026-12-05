@@ -305,7 +305,7 @@ impl ServerHandler for MeetingServer {
                 .build(),
         )
         .with_server_info(
-            Implementation::new("hex-meetings", crate::VERSION).with_title("Hex Meetings"),
+            Implementation::new("awaz-meetings", crate::VERSION).with_title("Awaz Meetings"),
         )
         .with_instructions(INSTRUCTIONS)
     }

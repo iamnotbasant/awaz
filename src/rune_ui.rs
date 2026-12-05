@@ -232,12 +232,12 @@ fn managed_note() -> &'static str {
 #[cfg(target_os = "macos")]
 fn on_open_url(ui: &mut Ui, link: &str, tx: &mut Tx) {
     let Some(target) = deep_link::parse(link, deep_link::scheme()) else {
-        tracing::warn!("ignored a link opened with Hex");
+        tracing::warn!("ignored a link opened with Awaz");
         return;
     };
     match target {
         Ok(target) => deep_link::open(ui, target, tx),
-        Err(why) => tracing::warn!(%why, "ignored a link opened with Hex"),
+        Err(why) => tracing::warn!(%why, "ignored a link opened with Awaz"),
     }
     crate::macos_rune::bring_window_forward();
 }
@@ -446,7 +446,7 @@ pub(crate) fn fixed_window() -> rune::WindowOptions {
 
 fn spec() -> AppSpec<Ui> {
     AppSpec {
-        title: "Hex",
+        title: "Awaz",
         size: WINDOW_SIZE,
         min_size: Some(MIN_WINDOW_SIZE),
         init: Ui::fixture_base,
@@ -592,8 +592,8 @@ pub(crate) struct Ui {
     /// Settings saves and Quit Hex a fixture recorded.
     saved: usize,
     quit_requested: bool,
-    /// The person asked for an update check (the footer or the menu bar),
-    /// so the footer says how it went.
+    /// The person asked for an update check (unused when updater is disabled).
+    #[allow(dead_code)]
     update_asked: bool,
 }
 

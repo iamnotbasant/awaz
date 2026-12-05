@@ -120,7 +120,7 @@ fn placement(spot: Spot) -> OverlayPlacement {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn install<S: 'static>(app: &mut rune::App<S>, place: Place) {
     let spec = OverlaySpec {
-        name: "Hex voice remote echo",
+        name: "Awaz voice remote echo",
         size: SIZE,
         edge: ScreenEdge::Top,
         margin: 0.0,

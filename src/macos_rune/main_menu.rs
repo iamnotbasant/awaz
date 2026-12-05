@@ -15,10 +15,6 @@ pub(super) fn install_main_menu(target: &MenuTarget, mtm: MainThreadMarker) {
     let name = crate::app_paths::app_name();
     let (hide, quit) = (format!("Hide {name}"), format!("Quit {name}"));
     let mut application = vec![];
-    if !crate::updater::managed_by_policy() {
-        application.push(Some(("Check for Updates…", sel!(checkForUpdates:), "")));
-        application.push(None);
-    }
     application.extend([
         Some(("Settings…", sel!(showSettings:), ",")),
         None,

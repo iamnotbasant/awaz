@@ -80,7 +80,7 @@ impl Pump {
                         if restart && !crate::desktop::onboarding::spawn_relaunch() {
                             return Err(ControlError::new(
                                 "unsupported",
-                                "only an installed Hex.app can restart itself; quit it and open \
+                                "only an installed Awaz.app can restart itself; quit it and open \
                                  it again",
                             ));
                         }
@@ -89,8 +89,8 @@ impl Pump {
                     let quitting = answer.is_ok();
                     let _ = reply.send(
                         match answer {
-                            Ok(()) if restart => ControlReply::done("Restarting Hex"),
-                            Ok(()) => ControlReply::done("Quitting Hex"),
+                            Ok(()) if restart => ControlReply::done("Restarting Awaz"),
+                            Ok(()) => ControlReply::done("Quitting Awaz"),
                             Err(error) => error.into(),
                         }
                         .into(),
@@ -221,7 +221,7 @@ impl Pump {
                     return Some(ControlReply::error(
                         "not-installed",
                         format!(
-                            "{} isn't installed; `hex model install {}` downloads it ({})",
+                            "{} isn't installed; `awaz model install {}` downloads it ({})",
                             definition.name,
                             selection.model.as_str(),
                             definition.size_label()
@@ -252,8 +252,8 @@ impl Pump {
                         .map_err(|error| ControlError::new("unavailable", error.to_string()))
                         .map(|()| {
                             ControlReply::done(format!(
-                                "Downloading {} ({}); Hex switches to it once it's ready. \
-                                 `hex status` shows progress, `hex model cancel` stops it",
+                                "Downloading {} ({}); Awaz switches to it once it's ready. \
+                                 `awaz status` shows progress, `awaz model cancel` stops it",
                                 definition.name,
                                 definition.size_label()
                             ))
@@ -273,7 +273,7 @@ impl Pump {
                 if capture.recording.is_some() || capture.pending_jobs > 0 {
                     return Some(ControlReply::error(
                         "busy",
-                        "Hex is dictating; try again once it finishes",
+                        "Awaz is dictating; try again once it finishes",
                     ));
                 }
                 let plan = match other_model::planned(&settings) {
@@ -295,7 +295,7 @@ impl Pump {
                 }
                 match runtime.send(Request::SwapModel) {
                     Ok(()) => Some(ControlReply::done(format!(
-                        "Switching to {} · {}; Hex keeps the current model if it fails",
+                        "Switching to {} · {}; Awaz keeps the current model if it fails",
                         crate::transcription::models::definition(plan.to.model).name,
                         crate::transcription::models::language_name(&plan.to.language)
                     ))),
@@ -335,18 +335,10 @@ impl Pump {
                 background(reply, move || launch_at_login(enabled));
                 None
             }
-            ControlCommand::CheckForUpdates => Some(match crate::macos_rune::update_status() {
-                DesktopUpdateStatus::Managed => {
-                    ControlReply::error("unsupported", "updates are managed by your organization")
-                }
-                DesktopUpdateStatus::Unavailable | DesktopUpdateStatus::SourceBuild => {
-                    ControlReply::error("unavailable", "this Hex build doesn't update itself")
-                }
-                _ => match crate::macos_rune::update_action(&DesktopAction::CheckForUpdates) {
-                    Ok(()) => ControlReply::done("Checking for updates; Hex shows what it finds"),
-                    Err(error) => ControlReply::error("unavailable", format!("{error:#}")),
-                },
-            }),
+            ControlCommand::CheckForUpdates => Some(ControlReply::error(
+                "unavailable",
+                "this Awaz build doesn't update itself",
+            )),
             ControlCommand::VocabularyList => Some(reply_with(load().map(|settings| {
                 ControlReply::Vocabulary {
                     entries: settings.vocabulary,
@@ -409,11 +401,11 @@ impl Pump {
             let answer = match (event, waiter.stop) {
                 (Some(ControllerEvent::RecordingStarted { title, .. }), false) => {
                     ControlReply::done(format!(
-                        "Recording “{title}”; `hex meetings stop` stops and transcribes it"
+                        "Recording “{title}”; `awaz meetings stop` stops and transcribes it"
                     ))
                 }
                 // A stop replies once the recorder has begun transcribing,
-                // as `hex meetings stop` documents, or once it discarded a
+                // as `awaz meetings stop` documents, or once it discarded a
                 // recording with no speech; Stopping only says it is on its
                 // way there.
                 (Some(ControllerEvent::Discarded(_)), true) => {
@@ -426,9 +418,9 @@ impl Pump {
                     ControlReply::error("failed", format!("{title}: {error}"))
                 }
                 _ if now >= waiter.deadline => ControlReply::done(if waiter.stop {
-                    "Asked the meeting to stop; `hex status` shows when it's transcribing"
+                    "Asked the meeting to stop; `awaz status` shows when it's transcribing"
                 } else {
-                    "Hex is starting the recording; `hex status` shows when it's recording"
+                    "Awaz is starting the recording; `awaz status` shows when it's recording"
                 }),
                 _ => return true,
             };
@@ -602,7 +594,7 @@ fn screenshot(pick: bool, reply: &SyncSender<ControlResponse>) -> Option<Control
         if !crate::labs::screenshots() {
             return Some(ControlReply::error(
                 "disabled",
-                "Labs › Screenshots is off; turn it on with `hex settings set labs.screenshots on`",
+                "Labs › Screenshots is off; turn it on with `awaz settings set labs.screenshots on`",
             ));
         }
         if pick {
@@ -667,12 +659,12 @@ fn listener_ready(runtime: &RuntimeHandle) -> Result<(), ControlError> {
     if let Some(failure) = listener.and_then(|listener| listener.warning.as_ref()) {
         return Err(ControlError::new(
             "listener-stopped",
-            format!("the listener stopped ({failure}); restart Hex"),
+            format!("the listener stopped ({failure}); restart Awaz"),
         ));
     }
     Err(ControlError::new(
         "not-ready",
-        "Hex is waiting for setup (permissions or the dictation model); run `hex status`",
+        "Awaz is waiting for setup (permissions or the dictation model); run `awaz status`",
     ))
 }
 
@@ -688,7 +680,7 @@ fn ask<T: Send + 'static>(
     receiver.recv_timeout(LISTENER_TIMEOUT).map_err(|_| {
         ControlError::new(
             "unavailable",
-            "the listener didn't answer in time; check `hex status`",
+            "the listener didn't answer in time; check `awaz status`",
         )
     })
 }
@@ -757,7 +749,7 @@ fn launch_at_login(enabled: Option<bool>) -> Result<ControlReply, ControlError> 
     if !bundled {
         return Err(ControlError::new(
             "unsupported",
-            "only an installed Hex.app can launch at login",
+            "only an installed Awaz.app can launch at login",
         ));
     }
     let after = crate::desktop::login_item::set_now(Some(enabled)).map_err(|error| {

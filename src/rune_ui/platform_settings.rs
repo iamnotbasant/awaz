@@ -37,12 +37,12 @@ fn permission_copy(
         PermissionKind::Microphone => (
             "permission-microphone",
             tr("Microphone"),
-            tr("Hex cannot record dictation until microphone access is restored."),
+            tr("Awaz cannot record dictation until microphone access is restored."),
         ),
         PermissionKind::Accessibility => (
             "permission-accessibility",
             accessibility_name(accessibility_renamed, accessibility_drag),
-            tr("Hex cannot recognize the dictation shortcut or paste into other apps."),
+            tr("Awaz cannot recognize the dictation shortcut or paste into other apps."),
         ),
         PermissionKind::SystemAudio => (
             "permission-system-audio",
@@ -103,11 +103,11 @@ pub(super) fn permissions_section(ui: &Ui, p: Paint) -> Option<El> {
                     p,
                     key,
                     name,
-                    Some(tr("Turns on when Hex restarts")),
+                    Some(tr("Turns on when Awaz restarts")),
                     button(
                         p,
                         &format!("{key}-restart"),
-                        tr("Restart Hex"),
+                        tr("Restart Awaz"),
                         ButtonKind::Secondary,
                         |ui: &mut Ui, _| {
                             ui.ask(PlatformRequest::Permission(PermissionAction::Restart))
@@ -117,15 +117,15 @@ pub(super) fn permissions_section(ui: &Ui, p: Paint) -> Option<El> {
             }
             let stale =
                 warning.kind == PermissionKind::Accessibility && ui.platform.stale(warning.kind);
-            // macOS 27.3's post-event preflight reads stale until Hex restarts,
+            // macOS 27.3's post-event preflight reads stale until Awaz restarts,
             // so a TCC reset there would drop a grant that is already on: only
             // a restart can settle the row.
             let restart =
                 stale && ui.platform.accessibility_split && !ui.platform.accessibility_restart_done;
             let description = if restart {
-                tr("Turns on when Hex restarts")
+                tr("Turns on when Awaz restarts")
             } else if stale {
-                tr("An older Hex entry can keep this off")
+                tr("An older Awaz entry can keep this off")
             } else {
                 description
             };
@@ -165,9 +165,9 @@ fn paste_permission(ui: &Ui, p: Paint) -> Option<El> {
         .paste
         .filter(|paste| *paste != PasteAccess::Allowed)?;
     let description = if paste == PasteAccess::Declined {
-        tr("Without it, Hex copies your words and you press Ctrl+V.")
+        tr("Without it, Awaz copies your words and you press Ctrl+V.")
     } else {
-        tr("Hex only sends the paste keystroke. It never sees your screen.")
+        tr("Awaz only sends the paste keystroke. It never sees your screen.")
     };
     let control = permission_control(
         p,
@@ -494,7 +494,7 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
             Some(if permitted {
                 tr("Captures the other participants' audio")
             } else if stale {
-                tr("An older Hex entry can keep this off")
+                tr("An older Awaz entry can keep this off")
             } else {
                 tr("Required to hear the other participants")
             }),
@@ -706,11 +706,11 @@ fn retention_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         tr("Keep meetings"),
         match chosen {
             None => Some(tr(
-                "Moves new meetings in Hex to the Trash; exported Markdown stays",
+                "Moves new meetings in Awaz to the Trash; exported Markdown stays",
             )),
             Some(MeetingRetention::Forever) => None,
             Some(_) => Some(tr(
-                "Moves meetings in Hex to the Trash; exported Markdown stays",
+                "Moves meetings in Awaz to the Trash; exported Markdown stays",
             )),
         },
         control,
@@ -840,7 +840,7 @@ pub(super) fn summary_model_shown(ui: &Ui) -> bool {
 /// use, such as one typed with `hex settings`; `None` when it can.
 pub(super) fn summary_model_problem(saved: &str) -> Option<&'static str> {
     (!saved.trim().is_empty() && crate::meeting::generator::parse_model(saved).is_none()).then(|| {
-        tr("Write it as provider/model, such as openai/gpt-5.4-mini. Until then, Hex uses OpenCode's default model")
+        tr("Write it as provider/model, such as openai/gpt-5.4-mini. Until then, Awaz uses OpenCode's default model")
     })
 }
 
@@ -914,7 +914,7 @@ fn calendar_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>, rows: &mut Vec<El>) {
             &icons::CALENDAR,
             tr("Calendar access is off"),
             Some(tr(
-                "Allow Hex under Privacy & Security › Calendars to get meeting reminders",
+                "Allow Awaz under Privacy & Security › Calendars to get meeting reminders",
             )),
             button(
                 p,
@@ -1145,7 +1145,7 @@ fn bulk_select_on(ui: &Ui) -> bool {
 
 /// The virtual microphone driver's row: install, update, or uninstall it.
 pub(super) fn driver_row(ui: &Ui, p: Paint) -> El {
-    let title = tr("Hex Microphone");
+    let title = tr("Awaz Microphone");
     let Some(status) = &ui.platform.hex_microphone else {
         return setting_row(
             p,
@@ -1171,9 +1171,9 @@ pub(super) fn driver_row(ui: &Ui, p: Paint) -> El {
     } else if in_use {
         tr("In use").into()
     } else if status.driver_loaded {
-        tr("Select Hex Microphone as the input in your call app").into()
+        tr("Select Awaz Microphone as the input in your call app").into()
     } else if status.driver_bundle_installed {
-        tr("Hex Microphone is installed but unavailable").into()
+        tr("Awaz Microphone is installed but unavailable").into()
     } else {
         tr("Installation briefly restarts system audio").into()
     };
@@ -1211,7 +1211,7 @@ pub(super) fn driver_row(ui: &Ui, p: Paint) -> El {
             } else {
                 controls = controls.child(action(
                     "install",
-                    tr("Install Hex Microphone"),
+                    tr("Install Awaz Microphone"),
                     PlatformRequest::InstallHexMicrophone,
                 ));
             }

@@ -1,12 +1,6 @@
-//! Linux and Windows installs from 2.3.1 and earlier keep their executables
-//! in `<data>/voice-control/versions/<version>`, and their updater still
-//! takes whatever its signed feed names, so that feed hands them a current
-//! build. Launched from there (as the app, or as the old systemd unit's
-//! `service`), the build moves itself into the layout our installers make
-//! (`<data>/hex`, receipted, with the Start Menu shortcut, Launch at login,
-//! systemd unit, and desktop entries pointed at it), then relaunches from
-//! there so the release service updates it from then on. A failed move is
-//! logged and Hex runs in place; the next launch tries again.
+#![allow(dead_code)]
+//! Legacy install migration (disabled in Awaz 1.0.0: Awaz starts fresh and
+//! never migrates or reads old `hex` or `voice-control` data).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,28 +16,13 @@ const LEGACY_FOLDER: &str = "voice-control";
 /// caller exits; on Linux a successful relaunch replaces this process and
 /// never returns.
 pub fn take_over() -> bool {
-    let Some((legacy, root)) = legacy_install() else {
-        return false;
-    };
-    tracing::info!(legacy = %legacy.display(), root = %root.display(), "moving a 2.3.1 install into the managed layout");
-    let relaunched =
-        adopt(&legacy, &root).and_then(|executable| relaunch(&executable, &legacy, &root));
-    match relaunched {
-        Ok(()) => true,
-        Err(error) => {
-            tracing::warn!(error = %format!("{error:#}"), "could not move the 2.3.1 install; running in place");
-            false
-        }
-    }
+    false
 }
 
-/// Whether this executable runs from a 2.3.1 install's layout, where a
-/// Windows launch moves itself into the managed one, starts that copy and
-/// exits instead of becoming Hex ([`take_over`]). A move that fails runs in
-/// place.
+/// Legacy migration is disabled in Awaz 1.0.0.
 #[cfg(target_os = "windows")]
 pub fn will_take_over() -> bool {
-    legacy_install().is_some()
+    false
 }
 
 /// The legacy data folder and the managed one, when this executable runs
@@ -52,7 +31,7 @@ fn legacy_install() -> Option<(PathBuf, PathBuf)> {
     let data = dirs::data_dir()?;
     let executable = std::env::current_exe().ok()?;
     let legacy = legacy_root(&executable, &data)?;
-    Some((legacy, data.join("hex")))
+    Some((legacy, data.join("awaz")))
 }
 
 fn legacy_root(executable: &Path, data: &Path) -> Option<PathBuf> {

@@ -59,11 +59,11 @@ pub fn call_developer(
     let (status, body) = post_json("/dev/control", &body, DEVELOPER_CONTROL_TIMEOUT, 64 * 1024)?;
     if status != 200 {
         bail!(
-            "Hex developer control failed: {}",
+            "Awaz developer control failed: {}",
             error_code(status, &body)
         );
     }
-    serde_json::from_slice(&body).wrap_err("Hex developer response is invalid")
+    serde_json::from_slice(&body).wrap_err("Awaz developer response is invalid")
 }
 
 /// Sends one `hex` control request to the running app.
@@ -83,17 +83,17 @@ pub fn call_control(
         let code = error_code(status, &body);
         bail!(match code.as_str() {
             "control-unavailable" => {
-                "the running Hex doesn't accept control commands; update Hex".to_string()
+                "the running Awaz doesn't accept control commands; update Awaz".to_string()
             }
-            "control-busy" => "Hex is busy with other control commands; try again".into(),
-            "control-timeout" => "Hex didn't answer in time; check `hex status`".into(),
+            "control-busy" => "Awaz is busy with other control commands; try again".into(),
+            "control-timeout" => "Awaz didn't answer in time; check `awaz status`".into(),
             "invalid-control-command" => {
-                "the running Hex doesn't know this command; update Hex".into()
+                "the running Awaz doesn't know this command; update Awaz".into()
             }
-            _ => format!("Hex refused the request ({code})"),
+            _ => format!("Awaz refused the request ({code})"),
         });
     }
-    serde_json::from_slice(&body).wrap_err("Hex sent an invalid control reply")
+    serde_json::from_slice(&body).wrap_err("Awaz sent an invalid control reply")
 }
 
 /// The running app's process id, if its local API is live.
@@ -184,10 +184,10 @@ impl std::fmt::Display for CompatibilityError {
         match self {
             Self::Version(version) => write!(
                 f,
-                "the running Hex speaks local API version {version}, not {API_VERSION}; update Hex or quit it"
+                "the running Awaz speaks local API version {version}, not {API_VERSION}; update Awaz or quit it"
             ),
             Self::Token => {
-                f.write_str("the running Hex's local API token is malformed; restart Hex")
+                f.write_str("the running Awaz's local API token is malformed; restart Awaz")
             }
         }
     }
@@ -211,7 +211,7 @@ fn discover_at(path: &Path, live: impl FnOnce(&DiscoveryDocument) -> bool) -> Re
         }
     };
     let document: DiscoveryDocument =
-        serde_json::from_slice(&bytes).wrap_err("Hex's local API discovery file is invalid")?;
+        serde_json::from_slice(&bytes).wrap_err("Awaz's local API discovery file is invalid")?;
     Ok(classify(&document, live(&document)))
 }
 
@@ -251,7 +251,7 @@ fn select_endpoint(discovery: Discovery) -> Result<Discovered> {
 fn control_endpoint(discovery: Discovery) -> Result<Endpoint> {
     match select_endpoint(discovery)? {
         Discovered::Live(endpoint) => Ok(endpoint),
-        Discovered::Absent => bail!("Hex is not running"),
+        Discovered::Absent => bail!("Awaz is not running"),
     }
 }
 
@@ -343,7 +343,7 @@ impl Endpoint {
         use std::io::BufRead as _;
 
         let mut stream = TcpStream::connect_timeout(&self.address, CONNECTION_TIMEOUT)
-            .wrap_err("could not connect to Hex's local API")?;
+            .wrap_err("could not connect to Awaz's local API")?;
         stream.set_read_timeout(Some(idle))?;
         stream.set_write_timeout(Some(CONNECTION_TIMEOUT))?;
         write!(
@@ -361,21 +361,21 @@ impl Endpoint {
                 .take(max_event as u64 + 1)
                 .read_until(b'\n', line)?;
             if line.len() > max_event {
-                bail!("Hex sent an event that is too large");
+                bail!("Awaz sent an event that is too large");
             }
             Ok::<_, color_eyre::Report>(read)
         };
         if next_line(&mut reader, &mut line)? == 0 {
-            bail!("Hex didn't answer");
+            bail!("Awaz didn't answer");
         }
         let status = std::str::from_utf8(&line)
             .ok()
             .and_then(|line| line.split_ascii_whitespace().nth(1))
             .and_then(|status| status.parse::<u16>().ok())
-            .ok_or_else(|| eyre!("Hex's response has no HTTP status"))?;
+            .ok_or_else(|| eyre!("Awaz's response has no HTTP status"))?;
         loop {
             if next_line(&mut reader, &mut line)? == 0 {
-                bail!("Hex's response is malformed");
+                bail!("Awaz's response is malformed");
             }
             if line == b"\r\n" || line == b"\n" {
                 break;
@@ -386,7 +386,7 @@ impl Endpoint {
             reader
                 .take(max_event as u64 + 1)
                 .read_to_end(&mut body)
-                .wrap_err("Hex didn't finish answering")?;
+                .wrap_err("Awaz didn't finish answering")?;
             body.truncate(max_event);
             return Ok((status, body));
         }
@@ -395,7 +395,7 @@ impl Endpoint {
                 continue;
             };
             let value = serde_json::from_slice::<serde_json::Value>(data.trim_ascii())
-                .wrap_err("Hex sent an unreadable event")?;
+                .wrap_err("Awaz sent an unreadable event")?;
             if event(&value) {
                 break;
             }
@@ -414,7 +414,7 @@ fn send(
     max_response: usize,
 ) -> Result<(u16, Vec<u8>)> {
     let mut stream = TcpStream::connect_timeout(&address, CONNECTION_TIMEOUT)
-        .wrap_err("could not connect to Hex's local API")?;
+        .wrap_err("could not connect to Awaz's local API")?;
     stream.set_read_timeout(Some(read_timeout))?;
     stream.set_write_timeout(Some(CONNECTION_TIMEOUT))?;
     write!(
@@ -422,7 +422,7 @@ fn send(
         "POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {token}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len(),
     )?;
-    // Hex answers before reading a body it rejects (an unknown model, a full
+    // Awaz answers before reading a body it rejects (an unknown model, a full
     // queue); keep that answer when the connection then resets.
     let upload = stream.write_all(body).and_then(|()| stream.flush());
     let mut response = Vec::new();
@@ -430,15 +430,15 @@ fn send(
         .take(max_response as u64 + 1)
         .read_to_end(&mut response);
     if response.is_empty() {
-        read.wrap_err("Hex didn't answer")?;
-        upload.wrap_err("Hex didn't take the upload")?;
-        bail!("Hex didn't answer");
+        read.wrap_err("Awaz didn't answer")?;
+        upload.wrap_err("Awaz didn't take the upload")?;
+        bail!("Awaz didn't answer");
     }
     if response.len() > max_response {
-        bail!("Hex's response is too large");
+        bail!("Awaz's response is too large");
     }
     let Some(header_end) = response.windows(4).position(|window| window == b"\r\n\r\n") else {
-        bail!("Hex's response is malformed");
+        bail!("Awaz's response is malformed");
     };
     let headers = std::str::from_utf8(&response[..header_end])?;
     let status = headers
@@ -446,7 +446,7 @@ fn send(
         .next()
         .and_then(|line| line.split_ascii_whitespace().nth(1))
         .and_then(|status| status.parse::<u16>().ok())
-        .ok_or_else(|| eyre!("Hex's response has no HTTP status"))?;
+        .ok_or_else(|| eyre!("Awaz's response has no HTTP status"))?;
     Ok((status, response.split_off(header_end + 4)))
 }
 
@@ -769,7 +769,7 @@ mod tests {
             Discovery::Compatible { pid: 42, .. }
         ));
         let other = super::select_endpoint(classify(&document("1", TOKEN), true)).unwrap_err();
-        assert!(format!("{other}").contains("update Hex"), "{other}");
+        assert!(format!("{other}").contains("update Awaz"), "{other}");
         assert!(
             super::select_endpoint(classify(&document(super::API_VERSION, "hex_x"), true)).is_err()
         );
@@ -827,7 +827,7 @@ mod tests {
                 assert_eq!(control.unwrap(), endpoint);
             } else {
                 assert_eq!(embedded.unwrap(), Discovered::Absent);
-                assert_eq!(control.unwrap_err().to_string(), "Hex is not running");
+                assert_eq!(control.unwrap_err().to_string(), "Awaz is not running");
             }
         }
         std::fs::write(&path, b"not json").unwrap();

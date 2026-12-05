@@ -105,7 +105,7 @@ jobs:
             if ($engine) { $arguments.SignedEngineDir = $engine }
             scripts/build-windows-installer.ps1 @arguments
           }
-          Get-ChildItem $out | Where-Object { $_.Name -notlike 'hex-setup-*.exe' } | Remove-Item -Recurse -Force
+          Get-ChildItem $out | Where-Object { $_.Name -ne 'AwazSetup.exe' } | Remove-Item -Recurse -Force
       - id: upload
         uses: ./.github/release/upload
         with:
@@ -141,9 +141,9 @@ jobs:
       - name: Install, reinstall, install over another version, and uninstall silently
         shell: pwsh
         run: |
-          $exe = @(Get-ChildItem "$env:RUNNER_TEMP/in" -Recurse -Filter "hex-$env:HEX_VERSION-windows-${{ matrix.label }}.exe")[0].FullName
-          $console = @(Get-ChildItem "$env:RUNNER_TEMP/in" -Recurse -Filter "hex-$env:HEX_VERSION-windows-${{ matrix.label }}.com")[0].FullName
-          $setup = @(Get-ChildItem "$env:RUNNER_TEMP/in" -Recurse -Filter "hex-setup-$env:HEX_VERSION-windows-${{ matrix.label }}.exe")[0].FullName
+          $exe = @(Get-ChildItem "$env:RUNNER_TEMP/in" -Recurse -Filter "awaz-$env:HEX_VERSION-windows-${{ matrix.label }}.exe")[0].FullName
+          $console = @(Get-ChildItem "$env:RUNNER_TEMP/in" -Recurse -Filter "awaz-$env:HEX_VERSION-windows-${{ matrix.label }}.com")[0].FullName
+          $setup = @(Get-ChildItem "$env:RUNNER_TEMP/in" -Recurse -Filter "AwazSetup.exe")[0].FullName
           $arguments = @{ Installer = $setup; Executable = $exe; Console = $console; Version = $env:HEX_VERSION }
           if ($env:SIGNED_ENGINE -eq 'true') { $arguments.SignedEngine = $true }
           scripts/test-windows-installer.ps1 @arguments

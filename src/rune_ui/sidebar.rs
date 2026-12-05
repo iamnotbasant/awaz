@@ -278,79 +278,8 @@ fn footer(ui: &Ui, p: Paint) -> El {
             )
     };
     let build = ui.build_preview.unwrap_or_else(build_kind);
-    let status = ui.view.as_ref().map(|view| &view.update_status);
-    let status = match status {
-        None
-        | Some(
-            DesktopUpdateStatus::Unavailable
-            | DesktopUpdateStatus::Available
-            | DesktopUpdateStatus::ReadyToRestart
-            | DesktopUpdateStatus::SwitchAvailable { .. },
-        ) => None,
-        // After a check the person asked for, the line says how it went
-        // (#1120); the hourly check alone never changes its words.
-        Some(status @ (DesktopUpdateStatus::Current | DesktopUpdateStatus::Failed)) => {
-            let words = match status {
-                DesktopUpdateStatus::Current if ui.update_asked => tr("Hex is up to date"),
-                DesktopUpdateStatus::Failed if ui.update_asked => tr("Couldn't check for updates"),
-                _ => tr("Check for updates"),
-            };
-            Some(
-                line("update-status", words, c.text_muted)
-                    .role("button")
-                    .label(tr("Check for updates"))
-                    .hover(c.hover)
-                    .press(c.pressed)
-                    .focusable(true)
-                    .focus_ring(2.0, -2.0, c.border_focus)
-                    .on_press(|ui: &mut Ui| {
-                        ui.update_asked = true;
-                        ui.send(Request::Desktop(DesktopAction::CheckForUpdates));
-                    }),
-            )
-        }
-        // Quieter while it checks; the hourly check keeps the line's words.
-        Some(DesktopUpdateStatus::Checking) => Some(
-            line(
-                "update-status",
-                if ui.update_asked {
-                    tr("Checking for updates…")
-                } else {
-                    tr("Check for updates")
-                },
-                p.faint(),
-            )
-            .label(tr("Checking for updates…")),
-        ),
-        Some(DesktopUpdateStatus::Managed) => Some(line(
-            "update-status",
-            tr("Managed by your organization"),
-            p.faint(),
-        )),
-        Some(DesktopUpdateStatus::Downloading) => {
-            Some(line("update-status", tr("Downloading update"), p.faint()))
-        }
-        Some(DesktopUpdateStatus::SourceBuild) if matches!(build, BuildKind::Local { .. }) => None,
-        Some(DesktopUpdateStatus::SourceBuild) => Some(line(
-            "update-status",
-            tr("Updated from your source checkout"),
-            p.faint(),
-        )),
-        Some(DesktopUpdateStatus::PackageManager) => Some(line(
-            "update-status",
-            tr("Updated by your package manager"),
-            p.faint(),
-        )),
-        Some(DesktopUpdateStatus::PackageUpdate { command }) => Some(
-            text(command.clone())
-                .key("update-command")
-                .font(p.k.ty.small)
-                .color(p.faint())
-                .wrap()
-                .px(6.0)
-                .py(2.0),
-        ),
-    };
+    // In-app updates are disabled in Awaz 1.0.0: never show update checks or status.
+    let status: Option<El> = None;
     let version = match build {
         BuildKind::Local { version, commit } => {
             let words = tr_fill("{} · Local build", version);
@@ -377,9 +306,9 @@ fn footer(ui: &Ui, p: Paint) -> El {
             .center_y()
             .child(version)
             .child(
-                line("quit", tr("Quit Hex"), c.text_muted)
+                line("quit", tr("Quit Awaz"), c.text_muted)
                     .role("button")
-                    .label(tr("Quit Hex"))
+                    .label(tr("Quit Awaz"))
                     .hover(c.hover)
                     .press(c.pressed)
                     .focusable(true)

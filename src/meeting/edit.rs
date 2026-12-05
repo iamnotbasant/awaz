@@ -55,7 +55,7 @@ impl EditRefusal {
             Self::Notes => "Wait for the notes to finish before deleting lines",
             Self::FinalPending => "Wait for its final transcript before deleting lines",
             Self::NotFinished => "Only a finished transcript can have lines deleted",
-            Self::Busy => "Hex is still working on this meeting",
+            Self::Busy => "Awaz is still working on this meeting",
             Self::NoLines => "Choose the lines to delete",
         }
     }

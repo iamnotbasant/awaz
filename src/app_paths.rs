@@ -22,22 +22,24 @@ pub fn is_macos_test_build() -> bool {
 #[cfg(target_os = "macos")]
 pub fn app_name() -> &'static str {
     if is_macos_test_build() {
-        "Hex Test"
+        "Awaz Test"
     } else {
-        "Hex"
+        "Awaz"
     }
 }
 
 pub fn support_dir() -> Result<PathBuf> {
-    if let Some(path) = std::env::var_os("HEX_APPLICATION_SUPPORT_DIR") {
+    if let Some(path) = std::env::var_os("AWAZ_APPLICATION_SUPPORT_DIR")
+        .or_else(|| std::env::var_os("HEX_APPLICATION_SUPPORT_DIR"))
+    {
         return Ok(path.into());
     }
     let data =
         dirs::data_dir().ok_or_else(|| eyre!("application data directory is unavailable"))?;
     let folder = if is_macos_test_build() {
-        "hex-test"
+        "awaz-test"
     } else {
-        "hex"
+        "awaz"
     };
     Ok(data.join(folder))
 }
@@ -83,15 +85,18 @@ fn machine_local(cell: &std::sync::OnceLock<PathBuf>, name: &str) -> Result<Path
     Ok(cell.get_or_init(|| path).clone())
 }
 
-/// `%LOCALAPPDATA%\hex` on Windows, unless a data folder is chosen for this
-/// run (`HEX_APPLICATION_SUPPORT_DIR`); elsewhere none.
+/// `%LOCALAPPDATA%\awaz` on Windows, unless a data folder is chosen for this
+/// run (`AWAZ_APPLICATION_SUPPORT_DIR` / `HEX_APPLICATION_SUPPORT_DIR`); elsewhere none.
 fn local_support_dir() -> Option<PathBuf> {
-    if !cfg!(windows) || std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_some() {
+    if !cfg!(windows)
+        || std::env::var_os("AWAZ_APPLICATION_SUPPORT_DIR").is_some()
+        || std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_some()
+    {
         return None;
     }
     std::env::var_os("LOCALAPPDATA")
         .filter(|value| !value.is_empty())
-        .map(|local| PathBuf::from(local).join("hex"))
+        .map(|local| PathBuf::from(local).join("awaz"))
 }
 
 /// `local`, after moving `roaming` there if only `roaming` exists. A move that
@@ -151,7 +156,7 @@ pub fn init_process_logging(shutdown: &'static AtomicBool) -> Result<PathBuf> {
     create_private_dir(&log_dir)?;
     let process_log = open_private_append(&log_dir.join("process.log"))?;
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("hex=info"));
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("awaz=info"));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_writer(std::io::stderr.and(Mutex::new(process_log)))
@@ -247,10 +252,10 @@ pub fn pictures_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("Pictures"))
 }
 
-/// Where Labs › Screenshots saves by default: `<Pictures>/Hex`
-/// (`~/Pictures/Hex` on macOS).
+/// Where Labs › Screenshots saves by default: `<Pictures>/Awaz`
+/// (`~/Pictures/Awaz` on macOS).
 pub fn screenshots_dir() -> PathBuf {
-    pictures_dir().join("Hex")
+    pictures_dir().join("Awaz")
 }
 
 /// The Windows profile `USERPROFILE` names, when it is not the signed-in
@@ -303,7 +308,7 @@ pub fn audio_dir() -> Option<PathBuf> {
 
 fn user_config_dir_in(home: &std::path::Path, test_build: bool) -> PathBuf {
     home.join(".config")
-        .join(if test_build { "hex-test" } else { "hex" })
+        .join(if test_build { "awaz-test" } else { "awaz" })
 }
 
 #[cfg(test)]
@@ -312,9 +317,9 @@ mod tests {
 
     #[test]
     fn an_older_roaming_folder_moves_to_the_local_one_once() {
-        let root = std::env::temp_dir().join(format!("hex-local-move-{}", std::process::id()));
-        let roaming = root.join("Roaming").join("hex").join("models");
-        let local = root.join("Local").join("hex").join("models");
+        let root = std::env::temp_dir().join(format!("awaz-local-move-{}", std::process::id()));
+        let roaming = root.join("Roaming").join("awaz").join("models");
+        let local = root.join("Local").join("awaz").join("models");
         fs::create_dir_all(&roaming).unwrap();
         fs::write(roaming.join("model.gguf"), b"weights").unwrap();
 
@@ -368,19 +373,19 @@ mod tests {
         let home = std::path::Path::new("/Users/alex");
         assert_eq!(
             user_config_dir_in(home, false),
-            home.join(".config").join("hex")
+            home.join(".config").join("awaz")
         );
         assert_eq!(
             user_config_dir_in(home, true),
-            home.join(".config").join("hex-test")
+            home.join(".config").join("awaz-test")
         );
     }
 
     #[test]
-    fn default_screenshots_folder_lives_under_pictures_hex() {
+    fn default_screenshots_folder_lives_under_pictures_awaz() {
         let dir = screenshots_dir();
-        assert_eq!(dir, pictures_dir().join("Hex"));
-        assert_eq!(dir.file_name().and_then(|n| n.to_str()), Some("Hex"));
+        assert_eq!(dir, pictures_dir().join("Awaz"));
+        assert_eq!(dir.file_name().and_then(|n| n.to_str()), Some("Awaz"));
         assert_ne!(
             dir.file_name().and_then(|n| n.to_str()),
             Some("Desktop"),

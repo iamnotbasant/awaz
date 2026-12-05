@@ -193,12 +193,12 @@ pub(crate) enum Perm {
 fn heading(p: Paint, motion: Motion, which: Perm) -> El {
     let (title, lead) = match which {
         Perm::Microphone => (
-            tr("Let Hex hear you"),
-            tr("Hex listens only while you hold your shortcut."),
+            tr("Let Awaz hear you"),
+            tr("Awaz listens only while you hold your shortcut."),
         ),
         Perm::Accessibility => (
             tr("Make it work everywhere"),
-            tr("Let Hex notice your shortcut and type your words in any app."),
+            tr("Let Awaz notice your shortcut and type your words in any app."),
         ),
     };
     heading_with(p, motion, which, title, lead)
@@ -277,11 +277,11 @@ fn live_page(p: Paint, live: &Live, s: &Onboard, which: Perm) -> El {
         ItemStatus::Denied | ItemStatus::Waiting if windows => {
             tr("Turn on “Let desktop apps access your microphone” in Windows Settings.")
         }
-        ItemStatus::Denied => tr("Switch on Hex in System Settings"),
+        ItemStatus::Denied => tr("Switch on Awaz in System Settings"),
         _ if live.release_microphone => tr("Opens only while you dictate"),
         _ if windows => tr("Ready the moment you press the shortcut"),
         _ => tr(
-            "Ready the moment you press the shortcut. macOS shows the mic in use while Hex runs; you can change that in Settings",
+            "Ready the moment you press the shortcut. macOS shows the mic in use while Awaz runs; you can change that in Settings",
         ),
     };
     let mic_row = perm_row(
@@ -308,14 +308,14 @@ fn live_page(p: Paint, live: &Live, s: &Onboard, which: Perm) -> El {
     let card = match which {
         Perm::Accessibility if live.accessibility_row => {
             let ax_desc = match live.accessibility {
-                ItemStatus::Stale => tr("An older Hex entry can keep this off"),
-                // macOS 27.3's list takes no dragged tile: Hex is added with +
+                ItemStatus::Stale => tr("An older Awaz entry can keep this off"),
+                // macOS 27.3's list takes no dragged tile: Awaz is added with +
                 // or from the Privacy & Security notification.
                 ItemStatus::Waiting if !live.accessibility_drag_supported => {
-                    tr("Click the Privacy & Security notification, or add Hex with +")
+                    tr("Click the Privacy & Security notification, or add Awaz with +")
                 }
-                ItemStatus::Waiting => tr("Switch on Hex in System Settings"),
-                ItemStatus::Restart => tr("Turns on when Hex restarts"),
+                ItemStatus::Waiting => tr("Switch on Awaz in System Settings"),
+                ItemStatus::Restart => tr("Turns on when Awaz restarts"),
                 _ => tr("Notices the shortcut and pastes your words"),
             };
             card.children((!mic_ready).then(|| separator(p, "sep0")))
@@ -341,7 +341,7 @@ fn live_page(p: Paint, live: &Live, s: &Onboard, which: Perm) -> El {
         _ => card,
     };
     let action = if live.restart {
-        Button::new(tr("Restart Hex"))
+        Button::new(tr("Restart Awaz"))
             .variant(ButtonVariant::Contrast)
             .on_press(super::live::restart_hex)
             .build_push(k)
@@ -356,7 +356,7 @@ fn live_page(p: Paint, live: &Live, s: &Onboard, which: Perm) -> El {
             p,
             motion,
             which,
-            tr("Let Hex hear you"),
+            tr("Let Awaz hear you"),
             tr("Windows has the microphone turned off for desktop apps."),
         )
     } else {
@@ -364,7 +364,7 @@ fn live_page(p: Paint, live: &Live, s: &Onboard, which: Perm) -> El {
     };
     let relaunch = live.relaunch_failed.then(|| {
         text(tr(
-            "Quit and reopen Hex to finish setup. macOS applies some permissions only after a restart.",
+            "Quit and reopen Awaz to finish setup. macOS applies some permissions only after a restart.",
         ))
         .key("relaunch-notice")
         .font(LEAD)
@@ -394,9 +394,9 @@ fn live_page(p: Paint, live: &Live, s: &Onboard, which: Perm) -> El {
 fn paste_page(p: Paint, paste: PasteAccess, motion: Motion) -> El {
     let k = p.k;
     let desc = if paste == PasteAccess::Declined {
-        tr("Without it, Hex copies your words and you press Ctrl+V.")
+        tr("Without it, Awaz copies your words and you press Ctrl+V.")
     } else {
-        tr("Hex only sends the paste keystroke. It never sees your screen.")
+        tr("Awaz only sends the paste keystroke. It never sees your screen.")
     };
     let allow = |label: &str, primary: bool| {
         Button::new(label)
@@ -444,13 +444,13 @@ fn paste_page(p: Paint, paste: PasteAccess, motion: Motion) -> El {
                 .gap(8.0)
                 .items_center()
                 .child(
-                    text(tr("Let Hex paste for you"))
+                    text(tr("Let Awaz paste for you"))
                         .key("title")
                         .font(title_font(p))
                         .color(p.text()),
                 )
                 .child(
-                    text(tr("Hex needs this to type your words into your apps. Your desktop asks once, and may call it remote desktop."))
+                    text(tr("Awaz needs this to type your words into your apps. Your desktop asks once, and may call it remote desktop."))
                         .key("lead")
                         .font(LEAD)
                         .color(p.muted())
@@ -548,7 +548,7 @@ fn stage(p: Paint, e: f64, mic: PermState, ax: PermState, reduced: bool) -> El {
 fn setup_card(p: Paint, mic: PermState, ax: PermState, tray_open: bool, escaped: bool) -> El {
     let k = p.k;
     let ax_desc = if ax == PermState::Asking {
-        "Drag Hex into System Settings below"
+        "Drag Awaz into System Settings below"
     } else {
         "Notices the shortcut and pastes your words"
     };
@@ -759,7 +759,7 @@ fn microphone_prompt(p: Paint, pressed: bool) -> El {
         .border(p.hair, k.c.border_weak)
         .child(badge)
         .child(
-            text("“Hex” would like to access the microphone.")
+            text("“Awaz” would like to access the microphone.")
                 .key("title")
                 .font(TextStyle {
                     weight: if k.dark { 560.0 } else { 600.0 },
@@ -771,7 +771,7 @@ fn microphone_prompt(p: Paint, pressed: bool) -> El {
                 .w(PROMPT_W - 36.0),
         )
         .child(
-            text("Hex listens only while you hold your shortcut.")
+            text("Awaz listens only while you hold your shortcut.")
                 .key("body")
                 .font(k.ty.small)
                 .color(p.muted())
@@ -872,7 +872,7 @@ fn settings_window(p: Paint, e: f64, reduced: bool) -> El {
         );
         if landed {
             list = list.child(
-                settings_app_row(p, "hex-landed", "Hex", hex_app_icon(p), e >= SWITCH_ON)
+                settings_app_row(p, "hex-landed", "Awaz", hex_app_icon(p), e >= SWITCH_ON)
                     .transition(Transition::opacity()),
             );
         } else {
@@ -938,7 +938,7 @@ fn escaping_guide_and_drag(p: Paint, e: f64, reduced: bool) -> El {
     let tile_w = LIST_W;
 
     let instruction = (esc_u > 0.35).then(|| {
-        text("↑  Drag Hex into the Accessibility list above")
+        text("↑  Drag Awaz into the Accessibility list above")
             .key("guide-instruction")
             .font(k.ty.small_medium)
             .color(p.text())
@@ -970,7 +970,7 @@ fn escaping_guide_and_drag(p: Paint, e: f64, reduced: bool) -> El {
             .offset_motion(Anim::INSTANT)
             .child(hex_app_icon(p))
             .child(
-                text("Hex")
+                text("Awaz")
                     .key("name")
                     .font(k.ty.small_medium)
                     .color(p.text()),
@@ -1063,7 +1063,7 @@ fn dragged_row(p: Paint, u: f32) -> El {
         .offset_motion(Anim::INSTANT)
         .child(hex_app_icon(p))
         .child(
-            text("Hex")
+            text("Awaz")
                 .key("name")
                 .font(k.ty.small_medium)
                 .color(p.text()),

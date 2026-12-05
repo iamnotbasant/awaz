@@ -79,7 +79,7 @@ pub(super) fn readiness_message(
     shortcuts: &DesktopShortcuts,
     commands: bool,
 ) -> String {
-    let ready = format!("Hex dictation is ready on {device}.");
+    let ready = format!("Awaz dictation is ready on {device}.");
     match shortcuts {
         DesktopShortcuts::Registered | DesktopShortcuts::Portal(_) => {
             format!("{ready} Hold {hotkey} to dictate; Ctrl-C stops.")
@@ -88,12 +88,12 @@ pub(super) fn readiness_message(
         // listener prints this.
         DesktopShortcuts::Unregistered => format!("{ready} Ctrl-C stops."),
         DesktopShortcuts::Commands if commands => format!(
-            "{ready} No shortcut is bound: bind `hex dictation start` and `hex dictation stop` \
-             (or `hex dictation toggle`) in your desktop's keybindings; Ctrl-C stops."
+            "{ready} No shortcut is bound: bind `awaz dictation start` and `awaz dictation stop` \
+             (or `awaz dictation toggle`) in your desktop's keybindings; Ctrl-C stops."
         ),
         DesktopShortcuts::Commands => format!(
-            "{ready} No shortcut is bound and this foreground listener can't receive `hex` \
-             commands: run `hex start` and bind `hex dictation toggle` in your desktop's \
+            "{ready} No shortcut is bound and this foreground listener can't receive `awaz` \
+             commands: run `awaz start` and bind `awaz dictation toggle` in your desktop's \
              keybindings; Ctrl-C stops."
         ),
     }

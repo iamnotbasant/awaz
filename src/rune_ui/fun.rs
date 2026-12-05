@@ -179,7 +179,7 @@ fn source_state(status: &HexMicrophoneStatus) -> (&'static str, Tone) {
 /// Hex Microphone as a virtual input Hex creates (Linux): what to do with
 /// it, or why it could not start. The header shows its state.
 fn source_row(ui: &Ui, p: Paint) -> El {
-    let title = tr("Hex Microphone");
+    let title = tr("Awaz Microphone");
     let Some(status) = &ui.platform.hex_microphone else {
         return setting_row(
             p,
@@ -190,11 +190,11 @@ fn source_row(ui: &Ui, p: Paint) -> El {
         );
     };
     let description = match &status.action_state {
-        DriverActionState::Failed(reason) => tr_fill("Could not start Hex Microphone: {}", reason),
+        DriverActionState::Failed(reason) => tr_fill("Could not start Awaz Microphone: {}", reason),
         _ if status.driver_loaded => {
-            tr("Select Hex Microphone as the input in your call app").to_string()
+            tr("Select Awaz Microphone as the input in your call app").to_string()
         }
-        _ => tr("Starting Hex Microphone…").to_string(),
+        _ => tr("Starting Awaz Microphone…").to_string(),
     };
     setting_row(
         p,
@@ -477,7 +477,7 @@ fn uninstall_row(ui: &Ui, p: Paint) -> El {
     let hint = match status.map(|s| &s.action_state) {
         Some(DriverActionState::Failed(reason)) => format!("{} · {}", tr("Failed"), reason),
         Some(DriverActionState::Cancelled) => tr("Uninstall cancelled").into(),
-        _ => tr("Voice Filter isn't in this version of Hex. Uninstall its driver to remove Hex Microphone from your inputs.").into(),
+        _ => tr("Voice Filter isn't in this version of Awaz. Uninstall its driver to remove Awaz Microphone from your inputs.").into(),
     };
     setting_row(
         p,

@@ -81,7 +81,7 @@ pub(super) fn rows() -> Vec<Entry> {
         capture(
             312,
             "This row's switch sits a few points lower than the others.",
-            "Hex",
+            "Awaz",
             9,
             SETTINGS,
         ),

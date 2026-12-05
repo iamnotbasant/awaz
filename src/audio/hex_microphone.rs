@@ -12,10 +12,10 @@ use crate::audio::voice_filter::{
     DictationSpan, HexMicEngine, ModeSpec, StageSpec, VoiceFilterMode,
 };
 
-const HEX_MICROPHONE_NAME: &str = "Hex Microphone";
-const HEX_MICROPHONE_UID: &str = "anomaly.hex.microphone";
-const HEX_MICROPHONE_SINK_NAME: &str = "Hex Microphone (Internal Sink)";
-const HEX_MICROPHONE_SINK_UID: &str = "anomaly.hex.microphone.sink";
+const HEX_MICROPHONE_NAME: &str = "Awaz Microphone";
+const HEX_MICROPHONE_UID: &str = "anomaly.awaz.microphone";
+const HEX_MICROPHONE_SINK_NAME: &str = "Awaz Microphone (Internal Sink)";
+const HEX_MICROPHONE_SINK_UID: &str = "anomaly.awaz.microphone.sink";
 const HEX_MICROPHONE_SAMPLE_RATE: u32 = 48_000;
 
 /// Capacity of the lock-free capture-to-sink ring buffer in 48 kHz mono samples (~341 ms).
@@ -32,9 +32,11 @@ const BURST_DECAY_CALLBACKS: usize = 32;
 
 pub fn is_hex_virtual_device_name(name: &str) -> bool {
     let trimmed = name.trim();
+    let lower = trimmed.to_ascii_lowercase();
     trimmed.eq_ignore_ascii_case(HEX_MICROPHONE_NAME)
         || trimmed.eq_ignore_ascii_case(HEX_MICROPHONE_SINK_NAME)
-        || trimmed.to_ascii_lowercase().starts_with("hex microphone")
+        || lower.starts_with("awaz microphone")
+        || lower.starts_with("hex microphone")
 }
 
 /// Lock-free single-producer single-consumer ring buffer for real-time audio handoff.
@@ -961,7 +963,7 @@ pub fn install_driver_async() {
                     Err(reason) => {
                         tracing::warn!(
                             error = %reason,
-                            "refusing to install the Hex Microphone driver"
+                            "refusing to install the Awaz Microphone driver"
                         );
                         set_driver_action_state(DriverActionState::Failed(reason));
                         return;

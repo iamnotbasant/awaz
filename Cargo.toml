@@ -1,10 +1,10 @@
 [package]
-name = "hex"
-version = "3.6.1"
+name = "awaz"
+version = "1.0.0"
 edition = "2024"
-default-run = "hex"
+default-run = "awaz"
 license = "MIT"
-repository = "https://github.com/anomalyco/hex"
+repository = "https://github.com/iamnotbasant/awaz"
 
 # Crates imported from Scrawl live under `crates/`. Plain `cargo build` and
 # `cargo test` still select only Hex; pass `--workspace` or `-p` for the others.

@@ -645,7 +645,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
         MainThreadMarker::new().ok_or_else(|| eyre!("status item requires the main thread"))?;
     let (actions, receiver) = sync_channel(8);
     let target = StatusItemTarget::new(actions, mtm);
-    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Hex"));
+    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Awaz"));
     let meeting_sections_menu =
         NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Copy Section"));
     let recent_menu = NSMenu::initWithTitle(
@@ -728,7 +728,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             item.setKeyEquivalent(&NSString::from_str(key));
             item.setKeyEquivalentModifierMask(NSEventModifierFlags::Command);
         }
-        item.setHidden(row.starts_hidden());
+        item.setHidden(row.starts_hidden() || row == Row::Update);
         menu.addItem(&item);
         if row == Row::UpcomingSlot {
             // Its place in the section: the refresh fills that row's link.
@@ -756,8 +756,8 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
     let button = item
         .button(mtm)
         .ok_or_else(|| eyre!("status item button is unavailable"))?;
-    let symbol = status_bar_icon(IDLE_ICON_PNG, "Hex")?;
-    let recording_symbol = status_bar_icon(RECORDING_ICON_PNG, "Hex is recording a meeting")?;
+    let symbol = status_bar_icon(IDLE_ICON_PNG, "Awaz")?;
+    let recording_symbol = status_bar_icon(RECORDING_ICON_PNG, "Awaz is recording a meeting")?;
     button.setImage(Some(&symbol));
     button.setImagePosition(NSCellImagePosition::ImageLeading);
     // SAFETY: the target answers `menuNeedsUpdate:` and outlives the menu's
@@ -822,7 +822,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
 fn status_bar_icon(png: &[u8], accessibility_description: &str) -> Result<Retained<NSImage>> {
     let data = NSData::with_bytes(png);
     let image = NSImage::initWithData(NSImage::alloc(), &data)
-        .ok_or_else(|| eyre!("could not decode Hex status item icon"))?;
+        .ok_or_else(|| eyre!("could not decode Awaz status item icon"))?;
     image.setSize(NSSize::new(STATUS_ICON_POINTS, STATUS_ICON_POINTS));
     image.setTemplate(true);
     image.setAccessibilityDescription(Some(&NSString::from_str(accessibility_description)));
@@ -1042,9 +1042,9 @@ fn mute_title() -> String {
 /// Hex while they are paused or a resume waits for a neutral keyboard.
 fn pause_title(suspended: bool) -> String {
     if suspended {
-        tr("Resume Hex").into()
+        tr("Resume Awaz").into()
     } else {
-        tr("Pause Hex").into()
+        tr("Pause Awaz").into()
     }
 }
 
@@ -1553,7 +1553,7 @@ mod tests {
                 "Record Meeting".into(),
                 "—".into(),
                 "Start Dictation".into(),
-                "Pause Hex".into(),
+                "Pause Awaz".into(),
                 "Annotate".into(),
                 "Paste Last Dictation".into(),
                 "Copy Last Dictation Audio".into(),
@@ -1695,9 +1695,9 @@ mod tests {
     fn the_pause_row_reads_pause_or_resume() {
         // Suspended covers a pause and the resume that waits for a neutral
         // keyboard, so the row never says Pause Hex while keys are inert.
-        assert_eq!(pause_title(false), "Pause Hex");
-        assert_eq!(pause_title(true), "Resume Hex");
-        assert_eq!(Row::PauseHex.title().as_deref(), Some("Pause Hex"));
+        assert_eq!(pause_title(false), "Pause Awaz");
+        assert_eq!(pause_title(true), "Resume Awaz");
+        assert_eq!(Row::PauseHex.title().as_deref(), Some("Pause Awaz"));
         assert!(Row::PauseHex.action().is_some());
         assert!(Row::PauseHex.starts_hidden());
     }
@@ -1770,8 +1770,8 @@ mod tests {
     #[test]
     fn status_bar_icons_load_as_18pt_retina_templates() {
         for (png, description) in [
-            (IDLE_ICON_PNG, "Hex"),
-            (RECORDING_ICON_PNG, "Hex is recording a meeting"),
+            (IDLE_ICON_PNG, "Awaz"),
+            (RECORDING_ICON_PNG, "Awaz is recording a meeting"),
         ] {
             let icon = status_bar_icon(png, description).unwrap();
             assert!(icon.isTemplate());

@@ -3025,8 +3025,8 @@ mod tests {
                     "annotate-type-to-search",
                     "ses_1",
                 ),
-                ("Fix the capture tap", "hex", "ses_2"),
-                ("Hex release notes", "docs", "ses_3"),
+                ("Fix the capture tap", "awaz", "ses_2"),
+                ("Awaz release notes", "docs", "ses_3"),
             ])
         };
         let names = |query| -> Vec<String> {
@@ -3041,27 +3041,30 @@ mod tests {
             "any order, any case"
         );
         assert_eq!(
-            search(route(), "hex"),
+            search(route(), "awaz"),
             [
-                ("Hex release notes".into(), "1 h ago".into()),
-                ("Fix the capture tap".into(), "hex · 1 h ago".into()),
+                ("Awaz release notes".into(), "1 h ago".into()),
+                ("Fix the capture tap".into(), "awaz · 1 h ago".into()),
             ],
             "titles first, and a folder match names its folder"
         );
         assert_eq!(
-            names("capture hex"),
+            names("capture awaz"),
             ["Fix the capture tap"],
             "title and folder"
         );
-        assert_eq!(names("ses_3"), ["Hex release notes"], "the id");
-        assert!(names("hex search").is_empty(), "every word, in one session");
+        assert_eq!(names("ses_3"), ["Awaz release notes"], "the id");
+        assert!(
+            names("awaz search").is_empty(),
+            "every word, in one session"
+        );
     }
 
     #[test]
     fn a_row_names_its_folder_only_beside_a_row_with_the_same_title() {
         let route = sessions(&[
             ("HOME", "home", "ses_1"),
-            ("Hex", "hex", "ses_2"),
+            ("Awaz", "awaz", "ses_2"),
             ("home", "dotfiles", "ses_3"),
         ]);
         let mut flow = Flow::new();
@@ -3842,7 +3845,7 @@ mod tests {
         flow.input(Input::NeedsPermission(screen, AskedBy::Capture), 1.0);
         let shown = done(&flow, 1.0);
         assert_eq!(shown.lead, Lead::Warning);
-        assert_eq!(shown.text, "Hex needs Screen Recording");
+        assert_eq!(shown.text, "Awaz needs Screen Recording");
         assert_eq!(shown.why, None);
         assert_eq!(shown.ask.as_deref(), Some("Allow"));
         assert!(shown.ask_button);
@@ -3856,7 +3859,7 @@ mod tests {
         let waiting = done(&flow, 4.0);
         assert_eq!(
             waiting.why.as_deref(),
-            Some("turn Hex on in System Settings")
+            Some("turn Awaz on in System Settings")
         );
         // It waits a good while, and never folds under the pointer.
         flow.tick(60.0);
@@ -3867,9 +3870,9 @@ mod tests {
         assert_eq!(restart.text, "Screen Recording allowed");
         assert_eq!(
             restart.why.as_deref(),
-            Some("restart Hex to start annotating")
+            Some("restart Awaz to start annotating")
         );
-        assert_eq!(restart.ask.as_deref(), Some("Restart Hex"));
+        assert_eq!(restart.ask.as_deref(), Some("Restart Awaz"));
         assert!(restart.ask_button);
         assert_eq!(flow.click(Id::Ask, 62.0), vec![Action::Restart]);
 
@@ -3889,7 +3892,7 @@ mod tests {
             Input::NeedsPermission(CaptureNeed::Microphone, AskedBy::Capture),
             70.0,
         );
-        assert_eq!(done(&flow, 70.0).text, "Hex needs Microphone");
+        assert_eq!(done(&flow, 70.0).text, "Awaz needs Microphone");
         assert!(flow.tick(70.0 + PERMISSION_HOLD_S));
         assert_eq!(flow.pres(70.0 + PERMISSION_HOLD_S), Pres::Hidden);
         flow.input(Input::NeedsPermission(screen, AskedBy::Capture), 300.0);
@@ -3917,7 +3920,7 @@ mod tests {
                 Input::NeedsPermission(screen, AskedBy::Screenshots { record }),
                 1.0,
             );
-            assert_eq!(done(&flow, 1.0).text, "Hex needs Screen Recording");
+            assert_eq!(done(&flow, 1.0).text, "Awaz needs Screen Recording");
             flow.input(Input::Permission(screen, Grant::Ready), 2.0);
             assert_eq!(flow.click(Id::Ask, 3.0), vec![action]);
             assert_eq!(flow.pres(3.0), Pres::Hidden, "the helper folds");

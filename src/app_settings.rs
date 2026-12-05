@@ -1522,7 +1522,7 @@ pub fn set_dock_icon_visible(visible: bool) -> bool {
 #[cfg(target_os = "macos")]
 pub fn hide_application() {
     let Some(marker) = MainThreadMarker::new() else {
-        tracing::warn!("cannot hide Hex outside the main thread");
+        tracing::warn!("cannot hide Awaz outside the main thread");
         return;
     };
     NSApplication::sharedApplication(marker).hide(None);
@@ -2307,7 +2307,7 @@ mod tests {
             settings
                 .meetings
                 .resolved_output_folder()
-                .ends_with("Hex Meetings")
+                .ends_with("Awaz Meetings")
         );
         assert!(settings.text_replacements.is_empty());
     }

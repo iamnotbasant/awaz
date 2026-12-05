@@ -46,9 +46,11 @@ pub(crate) use presentation::menu_title;
 #[cfg_attr(target_os = "macos", allow(unused_imports))]
 pub(crate) use presentation::{UpdateOffer, offer, offer_hold};
 
-const APP: &str = "hex";
+const APP: &str = "awaz";
 const ARTIFACT: &str = "desktop";
-const ORIGIN: &str = "https://anoma.ly/release";
+#[allow(dead_code)]
+const ORIGIN: &str = "";
+#[allow(dead_code)]
 const STARTUP_DELAY: Duration = Duration::from_secs(10);
 const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Dev builds land on every push to dev, so the Dev channel checks often.
@@ -515,56 +517,14 @@ pub struct Updater {
 }
 
 impl Updater {
+    /// Awaz 1.0.0 disables the in-app updater completely: no launch checks,
+    /// no periodic checks, no network calls, and no update UI.
     pub fn start() -> Self {
-        let method = platform::method();
-        let disabled = if option_env!("HEX_TEST_BUILD") == Some("1") || updates_off_by_env() {
-            Some(DesktopUpdateStatus::Unavailable)
-        } else if crate::app_paths::is_local_build() {
-            Some(DesktopUpdateStatus::SourceBuild)
-        } else if managed_by_policy() {
-            Some(DesktopUpdateStatus::Managed)
-        // An `HEX_X86_BASELINE=ivybridge` source build targets an older processor
-        // than every published artifact, so it never takes one: installing it
-        // would leave a Hex that can't start. A source build never checks,
-        // downloads, or installs, and its footer says so.
-        } else if method == Method::Source || cfg!(hex_x86_ivybridge) {
-            Some(DesktopUpdateStatus::SourceBuild)
-        } else {
-            None
-        };
-        let checks = disabled.is_none();
-        let blocked = (method == Method::Unknown)
-            .then(platform::blocked)
-            .flatten();
         let shared = Arc::new(Shared::new(
-            match disabled {
-                Some(status) => Phase::Disabled(status),
-                None => Phase::Checking {
-                    confirmed_switch: None,
-                },
-            },
-            matches!(method, Method::Package(_)),
-            blocked,
+            Phase::Disabled(DesktopUpdateStatus::Unavailable),
+            false,
+            None,
         ));
-        if checks {
-            let worker = shared.clone();
-            *lock(&shared.worker_done) = false;
-            shared.worker_running.store(true, Ordering::Release);
-            if let Err(error) =
-                std::thread::Builder::new()
-                    .name("updater".into())
-                    .spawn(move || {
-                        run(&worker, &method);
-                        *lock(&worker.worker_done) = true;
-                        worker.worker_done_signal.notify_all();
-                    })
-            {
-                shared.worker_running.store(false, Ordering::Release);
-                *lock(&shared.worker_done) = true;
-                tracing::error!(%error, "could not start the updater");
-                lock(&shared.core).phase = Phase::Error;
-            }
-        }
         Self { shared }
     }
 
@@ -589,31 +549,11 @@ impl Updater {
         }
     }
 
-    /// Checks now instead of at the next interval. A staged update stays
-    /// offered while the check looks for a newer release, and a request that
-    /// arrives mid-download is queued to run as soon as the download ends.
-    pub fn check_now(&self) {
-        let wake = lock(&self.shared.core).request_check();
-        if wake {
-            self.shared.signal.notify_all();
-        }
-    }
+    /// Updater is disabled in Awaz 1.0.0.
+    pub fn check_now(&self) {}
 
-    /// The window opened or gained focus: on the Dev channel, check now
-    /// unless a check started within the last minute.
-    pub fn window_focused(&self) {
-        let wake = {
-            let mut core = lock(&self.shared.core);
-            let recent = core
-                .last_check
-                .as_ref()
-                .is_some_and(|(channel, at)| channel != "dev" || at.elapsed() < FOCUS_CHECK_GAP);
-            !recent && core.request_check()
-        };
-        if wake {
-            self.shared.signal.notify_all();
-        }
-    }
+    /// Updater is disabled in Awaz 1.0.0.
+    pub fn window_focused(&self) {}
 
     pub fn stop(&self) {
         self.shared.canceled.store(true, Ordering::Release);
@@ -704,7 +644,7 @@ impl Updater {
             _ => return,
         };
         if let Err(error) = crate::desktop::opencode_catalog::open_url(&url) {
-            tracing::warn!(%error, "could not open the Hex download");
+            tracing::warn!(%error, "could not open the Awaz download");
         }
     }
 
@@ -719,8 +659,9 @@ impl Updater {
 /// `HEX_DISABLE_UPDATES=1` turns this launch's updater off, as a test build
 /// has it: no checks, no network, nothing offered. For copies of Hex that
 /// must stay quiet, such as benchmarks (docs/perf.md).
+#[allow(dead_code)]
 fn updates_off_by_env() -> bool {
-    std::env::var_os("HEX_DISABLE_UPDATES").is_some_and(|value| value == "1")
+    true
 }
 
 /// Whether an administrator turned updates off (`DisableUpdates`), read
@@ -739,6 +680,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// Waits `delay` or until woken; true when the updater should stop.
+#[allow(dead_code)]
 fn wait(shared: &Shared, delay: Duration) -> bool {
     let mut core = lock(&shared.core);
     let deadline = std::time::Instant::now() + delay;
@@ -766,6 +708,7 @@ fn check_interval(channel: &str) -> Duration {
     }
 }
 
+#[allow(dead_code)]
 fn run(shared: &Shared, method: &Method) {
     let mut cache = transport::ManifestCache::default();
     let mut failures = 0;
@@ -832,6 +775,7 @@ fn restart_hold() -> Option<&'static str> {
     )
 }
 
+#[allow(dead_code)]
 fn check(
     shared: &Shared,
     method: &Method,
@@ -895,7 +839,7 @@ fn check(
                 )
                 .and_then(|file| file.map_or(Ok(()), |file| platform::install_console(&file)));
                 if let Err(error) = installed {
-                    tracing::warn!(error = %format!("{error:#}"), "could not add hex.com to this install");
+                    tracing::warn!(error = %format!("{error:#}"), "could not add awaz.com to this install");
                 }
             }
             Ok(Phase::Idle)
@@ -905,7 +849,7 @@ fn check(
         } => Ok(Phase::Available(match command {
             Some(command) => Available::Command { command },
             None => Available::Download {
-                url: notes_url.unwrap_or_else(|| "https://anoma.ly/hex".into()),
+                url: notes_url.unwrap_or_default(),
             },
         })),
         Decision::Install {
@@ -933,7 +877,7 @@ fn check(
                             .and_then(|target| protocol::resolve_url(&manifest_url, &target.url))
                             .or(manifest.release.notes_url)
                     })
-                    .unwrap_or_else(|| "https://anoma.ly/hex".into());
+                    .unwrap_or_default();
                 return Ok(Phase::Available(Available::Download { url }));
             }
             let url = protocol::resolve_url(&manifest_url, &target.url)
@@ -964,7 +908,7 @@ fn check(
             .and_then(|console| platform::stage(&file, console.as_deref(), &version));
             #[cfg(not(target_os = "windows"))]
             let staged = platform::stage(&file, &version);
-            let staged = staged.wrap_err_with(|| format!("could not stage Hex {version}"))?;
+            let staged = staged.wrap_err_with(|| format!("could not stage Awaz {version}"))?;
             // A quit installs the staged update itself (`install_on_quit`)
             // under the same lock, so a release that lands afterwards is
             // discarded instead of replacing the installed one.
@@ -1058,13 +1002,14 @@ fn download_console(
         return Ok(None);
     };
     let url = protocol::resolve_url(manifest_url, &target.url)
-        .ok_or_else(|| eyre!("the hex.com URL {} is not usable", target.url))?;
+        .ok_or_else(|| eyre!("the awaz.com URL {} is not usable", target.url))?;
     transport::download(&url, user_agent, target, updates, Some(canceled)).map(Some)
 }
 
 /// Whether `decision` replaces the staged update: only a different release
 /// this install takes by itself does. A rollout that has not reached this
 /// install, an unconfirmed channel switch, or the same release keeps it.
+#[allow(dead_code)]
 fn replaces_staged(decision: &Decision, staged_sha256: &str) -> bool {
     matches!(
         decision,
@@ -1076,17 +1021,10 @@ fn replaces_staged(decision: &Decision, staged_sha256: &str) -> bool {
     )
 }
 
-/// `HEX_RELEASE_BASE_URL` (HTTPS only) points a build at another service
-/// origin, for local tests against a fixture service. Nothing defaults to the
-/// service's dev stage, which only tests the service itself.
-fn manifest_url(channel: &str) -> String {
-    let origin = std::env::var("HEX_RELEASE_BASE_URL")
-        .ok()
-        .filter(|origin| origin.starts_with("https://"));
-    format!(
-        "{}/{APP}/{ARTIFACT}/{channel}.json",
-        origin.as_deref().unwrap_or(ORIGIN).trim_end_matches('/')
-    )
+/// Updater is disabled in Awaz 1.0.0; no feed URL is configured.
+#[allow(dead_code)]
+fn manifest_url(_channel: &str) -> String {
+    String::new()
 }
 
 /// This build's target SHA-256, when the platform can tell (the target is
@@ -1791,10 +1729,15 @@ mod tests {
     }
 
     #[test]
-    fn the_manifest_url_names_app_artifact_and_channel() {
-        assert_eq!(
-            manifest_url("stable"),
-            "https://anoma.ly/release/hex/desktop/stable.json"
-        );
+    fn updater_is_disabled_in_awaz() {
+        let updater = Updater::start();
+        assert_eq!(updater.status(), DesktopUpdateStatus::Unavailable);
+        assert!(updater.notes().is_none());
+        assert!(updater.blocked().is_none());
+        assert!(manifest_url("stable").is_empty());
+        updater.check_now();
+        updater.window_focused();
+        assert_eq!(updater.status(), DesktopUpdateStatus::Unavailable);
+        updater.stop();
     }
 }

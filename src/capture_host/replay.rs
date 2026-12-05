@@ -384,7 +384,7 @@ impl Controller {
             if !crate::labs::annotate_replay() {
                 return Err(ControlReply::error(
                     "feature-off",
-                    "Annotate last 15 seconds is off; turn it on with: hex labs on annotate-replay",
+                    "Annotate last 15 seconds is off; turn it on with: awaz labs on annotate-replay",
                 ));
             }
             if active_recording || self.narrating.is_some() {
@@ -402,7 +402,7 @@ impl Controller {
             let duration_secs = requested_replay_duration_secs()
                 .map_err(|msg| ControlReply::error("invalid-argument", msg))?;
             let Some(jobs) = finisher else {
-                return Err(ControlReply::error("busy", "Hex is stopping"));
+                return Err(ControlReply::error("busy", "Awaz is stopping"));
             };
             if self.worker.is_none() {
                 match start_worker() {
@@ -761,7 +761,7 @@ fn check_screen_permission() -> Option<ControlReply> {
         super::screen_access::ScreenAccess::Allowed => None,
         super::screen_access::ScreenAccess::NeedsRestart => Some(ControlReply::error(
             "permission",
-            "Screen Recording turns on after Hex restarts",
+            "Screen Recording turns on after Awaz restarts",
         )),
         super::screen_access::ScreenAccess::Off => {
             super::permissions::report_capture(
@@ -770,7 +770,7 @@ fn check_screen_permission() -> Option<ControlReply> {
             );
             Some(ControlReply::error(
                 "permission",
-                "Screen Recording is off for Hex",
+                "Screen Recording is off for Awaz",
             ))
         }
     }

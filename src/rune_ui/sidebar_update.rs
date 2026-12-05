@@ -1,58 +1,24 @@
-//! The sidebar's update: Restart to update, Download update, or a channel
-//! switch, and under Restart to update what the staged dev build changed.
+#![allow(dead_code)]
+//! The sidebar's update UI (disabled in Awaz 1.0.0).
 
 use super::sidebar::FOOTER_LINE;
 use super::*;
 
 const SHOWN: usize = 3;
 
-/// An available update, as a secondary button with a dot.
-pub(super) fn control(ui: &Ui, p: Paint) -> Option<El> {
-    let offer = crate::updater::offer(&ui.view.as_ref()?.update_status)?;
-    let action = offer.action;
-    // An available update is a state, not the screen's main action.
-    Some(
-        row()
-            .key("sidebar-update-control")
-            .gap(8.0)
-            .pl(6.0)
-            .center_y()
-            .child(controls::status_dot(p.accent()))
-            .child(controls::button(
-                p,
-                "sidebar-update",
-                &offer.label,
-                controls::ButtonKind::Secondary,
-                move |ui: &mut Ui, _| ui.send(Request::Desktop(action.clone())),
-            )),
-    )
+/// In-app updates are disabled in Awaz 1.0.0.
+pub(super) fn control(_ui: &Ui, _p: Paint) -> Option<El> {
+    None
 }
 
-/// Under Download update on Windows, why this Hex can't update itself and
-/// what to do (#1352).
-pub(super) fn blocked(ui: &Ui, p: Paint) -> Option<El> {
-    let view = ui.view.as_ref()?;
-    let why = view
-        .update_blocked
-        .filter(|_| view.update_status == DesktopUpdateStatus::Available)?;
-    Some(
-        text(tr(why))
-            .key("sidebar-update-blocked")
-            .font(p.k.ty.small)
-            .color(p.faint())
-            .wrap()
-            .mt(6.0)
-            .px(6.0),
-    )
+/// In-app updates are disabled in Awaz 1.0.0.
+pub(super) fn blocked(_ui: &Ui, _p: Paint) -> Option<El> {
+    None
 }
 
-/// What the staged dev build changed, while Restart to update shows.
-pub(super) fn notes(ui: &Ui, p: Paint) -> Option<El> {
-    ui.view
-        .as_ref()
-        .filter(|view| view.update_status == DesktopUpdateStatus::ReadyToRestart)
-        .and_then(|view| view.update_notes.as_ref())
-        .and_then(|notes| list(p, notes))
+/// In-app updates are disabled in Awaz 1.0.0.
+pub(super) fn notes(_ui: &Ui, _p: Paint) -> Option<El> {
+    None
 }
 
 /// The first few changes and the release notes for this staged build.

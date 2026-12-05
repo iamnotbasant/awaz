@@ -971,15 +971,15 @@ mod tests {
         let processes = [
             process(60, 4, "chrome.exe"),
             process(61, 60, "chrome.exe"),
-            process(70, 60, "hex.exe"),
+            process(70, 60, "awaz.exe"),
         ];
         assert_eq!(
             root_pids("chrome.exe", &processes, 60),
             Vec::<u32>::new(),
-            "the only root is Hex's own pid"
+            "the only root is Awaz's own pid"
         );
-        assert_eq!(root_pids("hex.exe", &processes, 70), Vec::<u32>::new());
-        assert_eq!(root_pids("hex.exe", &processes, 9_000), vec![70]);
+        assert_eq!(root_pids("awaz.exe", &processes, 70), Vec::<u32>::new());
+        assert_eq!(root_pids("awaz.exe", &processes, 9_000), vec![70]);
     }
 
     #[test]

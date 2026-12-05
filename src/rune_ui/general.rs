@@ -152,7 +152,7 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
                 super::model_import::download_failure(ui),
             ) {
                 (Some(_), _) => (
-                    tr("Hex can't listen until the speech model has downloaded").to_string(),
+                    tr("Awaz can't listen until the speech model has downloaded").to_string(),
                     p.muted(),
                 ),
                 (None, Some(error)) => {
@@ -264,7 +264,7 @@ fn configure_shortcuts_row(ui: &Ui, p: Paint) -> Option<El> {
                 "configure-shortcuts",
                 &KEYBOARD,
                 tr("Desktop shortcuts"),
-                Some(tr("Change the keys your desktop gave Hex")),
+                Some(tr("Change the keys your desktop gave Awaz")),
                 button(
                     p,
                     "configure-shortcuts-control",
@@ -323,7 +323,7 @@ fn pause_browser_rows(ui: &Ui, p: Paint) -> Vec<El> {
             "pause-browser-audio",
             &SPEAKER,
             tr("Screen & System Audio Recording"),
-            Some(tr("Lets Hex hear whether a tab is playing")),
+            Some(tr("Lets Awaz hear whether a tab is playing")),
             permission_control(
                 p,
                 "pause-browser-allow",
@@ -399,7 +399,7 @@ fn microphone_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     let mac = ui.platform.caps.os == super::platform::Os::Macos;
     let lid_note = |built_in: &str| match default_name {
         Some(name) => tr_named(
-            "{built_in} is off while the lid is closed, so Hex listens to {input}",
+            "{built_in} is off while the lid is closed, so Awaz listens to {input}",
             &[("built_in", built_in), ("input", name)],
         ),
         None => tr_fill("{} is off while the lid is closed", built_in),
@@ -415,7 +415,7 @@ fn microphone_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         }),
         None if devices.default_is_hex_microphone => default_name.map(|name| {
             tr_fill(
-                "Hex Microphone is the system default, so Hex listens to {}",
+                "Awaz Microphone is the system default, so Awaz listens to {}",
                 name,
             )
         }),
@@ -426,7 +426,7 @@ fn microphone_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
             .zip(default_name)
             .map(|(bluetooth, input)| {
                 tr_named(
-                    "{bluetooth} is Bluetooth, so Hex listens to {input}",
+                    "{bluetooth} is Bluetooth, so Awaz listens to {input}",
                     &[("bluetooth", bluetooth), ("input", input)],
                 )
             }),
@@ -784,7 +784,7 @@ pub(super) fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> 
                 "screen-vocabulary",
                 &BOOK,
                 tr("Words on screen"),
-                tr("Names in the window you're dictating into help Hex spell them. Never saved"),
+                tr("Names in the window you're dictating into help Awaz spell them. Never saved"),
                 settings.screen_vocabulary,
                 |ui: &mut Ui| {
                     let enabled = !ui.settings.screen_vocabulary;
@@ -801,7 +801,7 @@ pub(super) fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> 
                 "learn-from-corrections",
                 &BOOK,
                 tr("Learn from corrections"),
-                tr("When you fix a name in text Hex just pasted, Hex adds the corrected spelling to Vocabulary. It watches only that field, for up to 5 minutes, and never sends it anywhere."),
+                tr("When you fix a name in text Awaz just pasted, Awaz adds the corrected spelling to Vocabulary. It watches only that field, for up to 5 minutes, and never sends it anywhere."),
                 settings.learn_from_corrections,
                 |ui: &mut Ui| {
                     let enabled = !ui.settings.learn_from_corrections;
@@ -936,7 +936,7 @@ pub(super) fn output(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     }
     if clipboard_note_shown(ui) {
         let copy = tr(
-            "This desktop doesn't let Hex put your clipboard back after a paste. Turn on Labs › Restore clipboard on GNOME to try it.",
+            "This desktop doesn't let Awaz put your clipboard back after a paste. Turn on Labs › Restore clipboard on GNOME to try it.",
         );
         rows.push(note("clipboard-restore-note", copy, p.muted()).into());
     }
@@ -1226,30 +1226,30 @@ fn speech_engine_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> CardRow {
     #[cfg(target_os = "linux")]
     let vulkan_missing = false;
     let vulkan_note = (ui.live() && vulkan_missing).then(|| {
-        tr("Hex uses the CPU because the graphics driver's Vulkan is missing or too old. Update the GPU driver to use the GPU.")
+        tr("Awaz uses the CPU because the graphics driver's Vulkan is missing or too old. Update the GPU driver to use the GPU.")
             .to_owned()
     });
-    // Launched on CPU, Hex loaded no GPU driver (#1253).
+    // Launched on CPU, Awaz loaded no GPU driver (#1253).
     let restart_note = (ui.live() && crate::transcription::local_transcriber::gpu_after_restart())
-        .then(|| tr("Turns on when Hex restarts").to_owned());
+        .then(|| tr("Turns on when Awaz restarts").to_owned());
     // The last two launches crashed starting the GPU. Re-picking Auto or GPU
     // retries, even though the setting may already say GPU (#662).
     let crash_note = (ui.live()
         && device != TranscriptionDevice::Cpu
         && crate::transcription::gpu_health::crash_fallback())
     .then(|| {
-        tr("Hex crashed twice starting the GPU, so speech runs on the CPU. Choose Auto or GPU to try it again.")
+        tr("Awaz crashed twice starting the GPU, so speech runs on the CPU. Choose Auto or GPU to try it again.")
             .to_owned()
     });
     // This process fell back after the GPU ran out of memory (#1984). The
-    // record is not saved, so it goes away when a GPU loads again or Hex
+    // record is not saved, so it goes away when a GPU loads again or Awaz
     // restarts.
     let out_of_memory_note = (ui.live() && device != TranscriptionDevice::Cpu)
         .then(crate::transcription::gpu_health::out_of_memory_fallback)
         .flatten()
         .map(|failure| {
             tr_named(
-                "Hex switched to the CPU because {device} failed during transcription (out of memory). Restart Hex to use the GPU again.",
+                "Awaz switched to the CPU because {device} failed during transcription (out of memory). Restart Awaz to use the GPU again.",
                 &[("device", failure.device.as_str())],
             )
         });

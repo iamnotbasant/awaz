@@ -25,7 +25,7 @@ function registerTransformations(config, transforms) {
 
 export function install(config) {
   if (!isRecord(config)) {
-    throw new Error("The config's default export must be a Hex config object")
+    throw new Error("The config's default export must be an Awaz config object")
   }
   const transforms = new Map()
   const registration = JSON.stringify({

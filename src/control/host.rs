@@ -109,7 +109,7 @@ pub(crate) fn serve(
             }
         });
     if let Err(error) = spawned {
-        tracing::warn!(%error, "`hex` control commands will not reach this Hex");
+        tracing::warn!(%error, "`awaz` control commands will not reach this Awaz");
     }
 }
 
@@ -132,7 +132,7 @@ fn switch_model(host: &dyn Host) -> Result<ControlReply, ControlError> {
     if capture.recording.is_some() || capture.pending_jobs > 0 {
         return Err(ControlError::new(
             "busy",
-            "Hex is dictating; try again once it finishes",
+            "Awaz is dictating; try again once it finishes",
         ));
     }
     let plan = match other_model::planned(&state.settings).map_err(|error| match error {
@@ -154,7 +154,7 @@ fn switch_model(host: &dyn Host) -> Result<ControlReply, ControlError> {
     })?;
     host.model_switch()?;
     Ok(ControlReply::done(format!(
-        "Switching to {} · {}; Hex keeps the current model if it fails",
+        "Switching to {} · {}; Awaz keeps the current model if it fails",
         crate::transcription::models::definition(plan.to.model).name,
         crate::transcription::models::language_name(&plan.to.language)
     )))
@@ -172,9 +172,9 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
                     .and_then(|()| host.quit(restart))
                     .map(|()| {
                         ControlReply::done(if restart {
-                            "Restarting Hex"
+                            "Restarting Awaz"
                         } else {
-                            "Quitting Hex"
+                            "Quitting Awaz"
                         })
                     }),
             )
@@ -185,7 +185,7 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
             ..
         } => ControlReply::error(
             "unsupported",
-            "`hex dictation start --print` is macOS only; `hex dictation stop --print` \
+            "`awaz dictation start --print` is macOS only; `awaz dictation stop --print` \
              still prints here",
         ),
         ControlCommand::Dictation {
@@ -266,23 +266,10 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
         }
         ControlCommand::OnboardingReset => host.onboarding_reset(),
         ControlCommand::HistoryClear => reply(clear_history(host)),
-        ControlCommand::CheckForUpdates => reply(host.state().and_then(|state| {
-            match state.update {
-                DesktopUpdateStatus::Managed => Err(ControlError::new(
-                    "unsupported",
-                    "updates are managed by your organization",
-                )),
-                DesktopUpdateStatus::Unavailable
-                | DesktopUpdateStatus::SourceBuild
-                | DesktopUpdateStatus::PackageManager => Err(ControlError::new(
-                    "unavailable",
-                    "this Hex build doesn't update itself",
-                )),
-                _ => host
-                    .check_for_updates()
-                    .map(|()| ControlReply::done("Checking for updates; Hex shows what it finds")),
-            }
-        })),
+        ControlCommand::CheckForUpdates => reply(Err(ControlError::new(
+            "unavailable",
+            "this Awaz build doesn't update itself",
+        ))),
         ControlCommand::LaunchAtLogin { enabled } => launch_at_login(host, enabled),
         ControlCommand::VocabularyList => reply(load().map(|settings| ControlReply::Vocabulary {
             entries: settings.vocabulary,
@@ -345,7 +332,7 @@ fn meeting(stop: bool, title: Option<String>, expected_id: Option<&str>) -> Cont
         match (crate::meeting::runtime::state(), stop) {
             (MeetingMenuState::Recording { title, .. }, false) => {
                 return ControlReply::done(format!(
-                    "Recording “{title}”; `hex meetings stop` stops and transcribes it"
+                    "Recording “{title}”; `awaz meetings stop` stops and transcribes it"
                 ));
             }
             (MeetingMenuState::Transcribing { .. } | MeetingMenuState::Idle, true) => {
@@ -355,9 +342,9 @@ fn meeting(stop: bool, title: Option<String>, expected_id: Option<&str>) -> Cont
         }
     }
     ControlReply::done(if stop {
-        "Asked the meeting to stop; `hex status` shows when it's transcribing"
+        "Asked the meeting to stop; `awaz status` shows when it's transcribing"
     } else {
-        "Hex is starting the recording; `hex status` shows when it's recording"
+        "Awaz is starting the recording; `awaz status` shows when it's recording"
     })
 }
 
@@ -435,7 +422,7 @@ fn use_model(
         return Err(ControlError::new(
             "not-installed",
             format!(
-                "{} isn't installed; `hex model install {}` downloads it ({})",
+                "{} isn't installed; `awaz model install {}` downloads it ({})",
                 definition.name,
                 selection.model.as_str(),
                 definition.size_label()
@@ -445,8 +432,8 @@ fn use_model(
     host.choose_model(selection.clone())?;
     if !status.installed {
         return Ok(ControlReply::done(format!(
-            "Downloading {} ({}); Hex switches to it once it's ready. \
-             `hex status` shows progress, `hex model cancel` stops it",
+            "Downloading {} ({}); Awaz switches to it once it's ready. \
+             `awaz status` shows progress, `awaz model cancel` stops it",
             definition.name,
             definition.size_label()
         )));
@@ -506,7 +493,7 @@ fn wait_for_model(
         }
     }
     Ok(ControlReply::done(format!(
-        "Loading {name}; `hex status` shows when it's ready"
+        "Loading {name}; `awaz status` shows when it's ready"
     )))
 }
 

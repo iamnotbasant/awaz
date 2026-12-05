@@ -158,15 +158,15 @@ pub fn accessibility_probe(
         let code = super::error_code(status, &body);
         bail!(match code.as_str() {
             "accessibility-probe-unavailable" | "not_found" => {
-                "the running Hex doesn't offer the call-window probe: it is a stable build, or \
+                "the running Awaz doesn't offer the call-window probe: it is a stable build, or \
                  an older one"
                     .to_string()
             }
-            _ => format!("Hex refused the request ({code})"),
+            _ => format!("Awaz refused the request ({code})"),
         });
     }
     crate::accessibility::probe::Reply::from_json_slice(&body)
-        .wrap_err("Hex sent an invalid call-window reply")
+        .wrap_err("Awaz sent an invalid call-window reply")
 }
 
 #[cfg(test)]

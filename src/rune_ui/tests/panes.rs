@@ -1143,18 +1143,18 @@ fn the_practice_game_follows_hex_s_own_dictation_on_every_os() {
         assert!(!holding(&rt));
         onboarding::input(&mut rt.state, Input::Dictation(Observation::Started));
         refresh(&mut rt);
-        assert!(holding(&rt), "{scene}: the shortcut held, as Hex records");
+        assert!(holding(&rt), "{scene}: the shortcut held, as Awaz records");
         onboarding::input(&mut rt.state, Input::Dictation(Observation::Transcribing));
         refresh(&mut rt);
         assert!(!holding(&rt), "{scene}: released");
     }
 }
 
-/// The practice waits for the listener: while it warms up, the page says Hex
+/// The practice waits for the listener: while it warms up, the page says Awaz
 /// is getting ready instead of inviting a hold that does nothing.
 #[test]
 fn the_practice_page_waits_for_the_listener() {
-    let warming = "Getting Hex ready to listen…";
+    let warming = "Getting Awaz ready to listen…";
     let warming_state = |rt: &mut Runtime<Ui>, warming: bool| {
         if let Some(view) = &mut rt.state.view {
             view.listener.warming = warming;
@@ -1426,68 +1426,40 @@ fn the_meetings_switch_stays_put_and_a_swap_drops_pending_edits() {
 }
 
 #[test]
-fn an_update_is_a_secondary_button_with_a_dot_and_its_own_label() {
+fn an_update_is_hidden_when_updater_is_disabled() {
     let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(rt.find("sidebar-update-control/dot").is_some());
-    assert!(texts(&rt).iter().any(|text| text == "Restart to update"));
-    tap(&mut rt, "sidebar-update");
-    assert!(matches!(
-        sent(&rt),
-        [Request::Desktop(DesktopAction::RestartIntoUpdate)]
-    ));
+    assert!(rt.find("sidebar-update-control").is_none());
+    assert!(rt.find("sidebar-update").is_none());
+    assert!(!texts(&rt).iter().any(|text| text == "Restart to update"));
     if let Some(view) = &mut rt.state.view {
         view.update_status = DesktopUpdateStatus::Available;
     }
     refresh(&mut rt);
-    assert!(texts(&rt).iter().any(|text| text == "Download update"));
+    assert!(!texts(&rt).iter().any(|text| text == "Download update"));
 }
 
 #[test]
-fn release_notes_link_shows_only_for_a_published_build() {
+fn release_notes_link_is_disabled() {
     let mut rt = runtime("portal", true, PANE_SIZE);
     rt.state.build_preview = Some(BuildKind::Release);
     refresh(&mut rt);
-    assert!(rt.find("release-notes").is_some());
+    assert!(rt.find("release-notes").is_none());
     assert!(rt.find("nav-whats-new").is_some());
-
-    for (kind, name) in [
-        (
-            BuildKind::Local {
-                version: "3.4.0",
-                commit: None,
-            },
-            "local",
-        ),
-        (BuildKind::Test, "test"),
-    ] {
-        rt.state.build_preview = Some(kind);
-        refresh(&mut rt);
-        assert!(
-            rt.find("release-notes").is_none(),
-            "a {name} build has no published notes"
-        );
-    }
 }
 
 #[test]
-fn a_staged_dev_build_lists_its_first_changes_under_the_update() {
+fn staged_update_notes_are_hidden_when_updater_is_disabled() {
     let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(
-        rt.find("sidebar-update-notes").is_none(),
-        "no notes, no list"
-    );
+    assert!(rt.find("sidebar-update-notes").is_none());
     if let Some(view) = &mut rt.state.view {
         view.update_notes = Some(crate::desktop::host::UpdateNotes {
             items: ["One", "Two", "Three", "Four"].map(String::from).to_vec(),
-            url: "https://anoma.ly/hex/dev#0.0.0-dev-2".into(),
+            url: String::new(),
         });
     }
     refresh(&mut rt);
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Release notes"));
-    assert!(shown.iter().any(|text| text == "· Three"));
-    assert!(!shown.iter().any(|text| text == "· Four"), "three at most");
-    assert!(rt.find("sidebar-update-control/dot").is_some());
+    assert!(rt.find("sidebar-update-notes").is_none());
+    assert!(rt.find("sidebar-update-control").is_none());
 }
 
 #[test]
@@ -2103,7 +2075,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Markdown(
-                "~/Documents/Hex Meetings/Arcade launch plan.md".into()
+                "~/Documents/Awaz Meetings/Arcade launch plan.md".into()
             )
         ))]
     );
@@ -2116,7 +2088,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Folder(
-                "~/Library/Application Support/hex/meetings/preview-notes".into()
+                "~/Library/Application Support/awaz/meetings/preview-notes".into()
             )
         ))]
     );
@@ -2138,7 +2110,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Folder(
-                "~/Library/Application Support/hex/meetings/preview-design".into()
+                "~/Library/Application Support/awaz/meetings/preview-design".into()
             )
         ))]
     );
@@ -2245,7 +2217,7 @@ fn a_refused_microphone_points_to_system_settings() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "Switch on Hex in System Settings")
+            .any(|text| text == "Switch on Awaz in System Settings")
     );
     tap(&mut rt, "mic-pill-allow");
     assert_eq!(
@@ -2261,7 +2233,7 @@ fn windows_onboarding_asks_only_for_the_microphone_switch() {
     let mut rt = runtime("windows-onboarding-microphone", true, PANE_SIZE);
     let shown = texts(&rt);
     assert!(
-        shown.iter().any(|text| text == "Let Hex hear you"),
+        shown.iter().any(|text| text == "Let Awaz hear you"),
         "{shown:?}"
     );
     assert!(rt.find("ax-row").is_none(), "no Accessibility on Windows");
@@ -2290,7 +2262,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Awaz entry can keep this off")
     );
     tap(&mut rt, "ax-pill-allow");
     assert_eq!(
@@ -2308,7 +2280,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Awaz entry can keep this off")
     );
     tap(&mut rt, "permission-accessibility-allow");
     assert_eq!(
@@ -2329,7 +2301,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Awaz entry can keep this off")
     );
     tap(&mut rt, "meeting-system-audio-allow");
     assert_eq!(
@@ -2350,11 +2322,11 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     rt.state.platform.accessibility_split = true;
     refresh(&mut rt);
     let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Restart Hex"));
+    assert!(shown.iter().any(|text| text == "Restart Awaz"));
     assert!(
         shown
             .iter()
-            .any(|text| text == "Turns on when Hex restarts")
+            .any(|text| text == "Turns on when Awaz restarts")
     );
     assert!(!shown.iter().any(|text| text == "Still grey? Fix it"));
     tap(&mut rt, "permission-accessibility-allow");
@@ -2371,7 +2343,7 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     refresh(&mut rt);
     let shown = texts(&rt);
     assert!(shown.iter().any(|text| text == "Still grey? Fix it"));
-    assert!(!shown.iter().any(|text| text == "Restart Hex"));
+    assert!(!shown.iter().any(|text| text == "Restart Awaz"));
     tap(&mut rt, "permission-accessibility-allow");
     assert_eq!(
         asked(&rt),
@@ -2381,11 +2353,11 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     );
 
     // The reset clears the one-restart marker (host) and the person tries
-    // again, still untrusted: Restart Hex is offered once more.
+    // again, still untrusted: Restart Awaz is offered once more.
     rt.state.platform.accessibility_restart_done = false;
     rt.state.platform.note_stale(PermissionKind::Accessibility);
     refresh(&mut rt);
-    assert!(texts(&rt).iter().any(|text| text == "Restart Hex"));
+    assert!(texts(&rt).iter().any(|text| text == "Restart Awaz"));
     assert!(!texts(&rt).iter().any(|text| text == "Still grey? Fix it"));
 }
 
@@ -2527,7 +2499,7 @@ fn voice_filter_setup_distinguishes_an_available_input_from_a_call() {
     assert!(
         texts(&rt)
             .iter()
-            .any(|s| s.contains("Select Hex Microphone"))
+            .any(|s| s.contains("Select Awaz Microphone"))
     );
     assert!(!texts(&rt).iter().any(|s| s.contains("Slack")));
     let linux = runtime("voice-filter-unavailable", true, PANE_SIZE);
@@ -2627,7 +2599,7 @@ fn hud_lab_and_activity_stay_out_of_the_window_sidebar() {
     assert!(rt.find("nav-activity").is_none());
     assert!(
         rt.find("nav-voice-filter").is_some(),
-        "Hex Microphone is on"
+        "Awaz Microphone is on"
     );
     let rt = runtime("mac-hud-lab", true, PANE_SIZE);
     assert!(rt.find("nav-hud-lab").is_none());
@@ -3083,10 +3055,10 @@ fn signature_shows_its_line_on_its_card_while_on() {
 
     // A valid draft saves, and an empty one saves too (it appends nothing).
     rt.update(|ui, _| {
-        ui.lab_store.signature = rune::TextEdit::new("Dax, from Hex".to_string());
+        ui.lab_store.signature = rune::TextEdit::new("Dax, from Awaz".to_string());
     });
     rt.state.flush_drafts();
-    assert_eq!(rt.state.settings.labs.signature_text, "Dax, from Hex");
+    assert_eq!(rt.state.settings.labs.signature_text, "Dax, from Awaz");
     refresh(&mut rt);
     assert!(rt.find("signature-text-error").is_none());
     rt.update(|ui, _| ui.lab_store.signature = rune::TextEdit::new(String::new()));
@@ -3606,8 +3578,8 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
         .label
         .unwrap_or_default();
     assert_eq!(
-        shown, "~/Pictures/Hex",
-        "the default folder is ~/Pictures/Hex, never Desktop"
+        shown, "~/Pictures/Awaz",
+        "the default folder is ~/Pictures/Awaz, never Desktop"
     );
     let open_node = crate::rune_ui::accessibility_tests::node(&rt, "open-screenshot-folder");
     assert_eq!(open_node["role"], "button");
@@ -4198,7 +4170,7 @@ fn an_installed_driver_keeps_the_voice_filter_on() {
     assert!(
         texts(&rt)
             .iter()
-            .any(|t| t.starts_with("On while the Hex Microphone driver is installed")),
+            .any(|t| t.starts_with("On while the Awaz Microphone driver is installed")),
         "its card says why"
     );
     assert!(rt.find("nav-voice-filter").is_some());

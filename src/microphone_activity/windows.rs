@@ -454,7 +454,7 @@ mod tests {
             process(601, 600, "windowsterminal.exe", 21),
             process(700, 4, "steam.exe", 30),
             process(701, 700, "game.exe", 31),
-            process(800, 4, "hex.exe", 40),
+            process(800, 4, "awaz.exe", 40),
             process(801, 800, "msedgewebview2.exe", 41),
         ];
         assert_eq!(application_pid(501, &processes, 800), 501);

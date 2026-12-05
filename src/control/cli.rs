@@ -1,10 +1,10 @@
-//! The `hex` control client: parses a command, sends it to the running Hex,
+//! The `awaz` control client: parses a command, sends it to the running Awaz,
 //! and prints the answer for a person or, with `--json`, the versioned reply.
 //!
 //! Exit codes: 0 when the command ran (or there was nothing to change), 1
-//! when Hex refused or failed it, 2 for usage errors (clap), 3 when Hex
-//! isn't running, and 4 when `dictation stop --print` or `hex transcribe`
-//! heard no speech. Nothing here launches Hex except `start` and `restart`.
+//! when Awaz refused or failed it, 2 for usage errors (clap), 3 when Awaz
+//! isn't running, and 4 when `dictation stop --print` or `awaz transcribe`
+//! heard no speech. Nothing here launches Awaz except `start` and `restart`.
 
 use std::io::Write;
 pub(crate) mod annotate_read;
@@ -34,10 +34,10 @@ pub struct Output {
     pub json: bool,
 }
 
-/// The control commands at the top of `hex`.
+/// The control commands at the top of `awaz`.
 #[derive(Subcommand, Debug)]
 pub enum ControlCli {
-    /// Show what the running Hex is doing.
+    /// Show what the running Awaz is doing.
     ///
     /// Recording, meeting, model, features, permissions, window, version,
     /// pid, and memory footprint.
@@ -45,12 +45,12 @@ pub enum ControlCli {
         #[command(flatten)]
         output: Output,
     },
-    /// Open Hex if it isn't running, and wait until it answers.
+    /// Open Awaz if it isn't running, and wait until it answers.
     Start {
         #[command(flatten)]
         output: Output,
     },
-    /// Quit Hex.
+    /// Quit Awaz.
     ///
     /// Refused while a meeting or dictation is in progress unless --force.
     Quit {
@@ -60,7 +60,7 @@ pub enum ControlCli {
         #[command(flatten)]
         output: Output,
     },
-    /// Quit and reopen Hex (or open it if it isn't running).
+    /// Quit and reopen Awaz (or open it if it isn't running).
     Restart {
         /// Restart even while recording; the recording is lost.
         #[arg(long)]
@@ -105,12 +105,12 @@ pub enum ControlCli {
     /// the text.
     ///
     /// Reads WAV, M4A/MP4/MOV (AAC, ALAC), CAF, AIFF, MP3, FLAC, Ogg and
-    /// WebM (Vorbis, Opus). Works with Hex stopped. Nothing is pasted, saved
+    /// WebM (Vorbis, Opus). Works with Awaz stopped. Nothing is pasted, saved
     /// to History, or processed.
     Transcribe {
         /// The recording to transcribe.
         file: std::path::PathBuf,
-        /// A model id from `hex model list` (default: the selected model).
+        /// A model id from `awaz model list` (default: the selected model).
         #[arg(long)]
         model: Option<String>,
         /// A language the model supports (default: the saved language).
@@ -139,7 +139,7 @@ pub enum ControlCli {
         #[command(subcommand)]
         command: ModelCommand,
     },
-    /// Open the Hex window at a pane, or close it.
+    /// Open the Awaz window at a pane, or close it.
     Window {
         #[command(subcommand)]
         command: WindowCommand,
@@ -149,7 +149,7 @@ pub enum ControlCli {
         #[command(subcommand)]
         command: OnboardingCommand,
     },
-    /// Check for a Hex update now; Hex shows what it finds.
+    /// Check for an Awaz update (disabled in Awaz 1.0.0).
     CheckForUpdates {
         #[command(flatten)]
         output: Output,
@@ -167,11 +167,11 @@ pub enum ControlCli {
         command: VocabularyCommand,
     },
     /// Read retained dictation history without starting the app, or clear
-    /// it in the running Hex (`hex history clear --yes`).
+    /// it in the running Awaz (`awaz history clear --yes`).
     #[command(args_conflicts_with_subcommands = true)]
     History(crate::control::transcript_cli::HistoryArgs),
     /// Read and search recorded meetings without starting the app; record
-    /// and stop them in the running Hex.
+    /// and stop them in the running Awaz.
     Meetings {
         #[command(subcommand)]
         command: crate::control::transcript_cli::MeetingsCommand,
@@ -183,7 +183,7 @@ pub enum ControlCli {
         #[arg(long)]
         meetings_dir: Option<std::path::PathBuf>,
     },
-    /// Manage the ~/.config/hex personal transformations workspace.
+    /// Manage the ~/.config/awaz personal transformations workspace.
     Commands {
         #[command(subcommand)]
         command: CommandsCommand,
@@ -193,28 +193,28 @@ pub enum ControlCli {
         #[command(subcommand)]
         command: Option<crate::labs::LabsCommand>,
     },
-    /// Replaced by `hex labs`.
+    /// Replaced by `awaz labs`.
     #[command(hide = true)]
     Experiments {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
     /// Annotate: record your screen with drawing and narration in the
-    /// running Hex, then list and send what you recorded (`hex capture`
+    /// running Awaz, then list and send what you recorded (`awaz capture`
     /// still works).
     #[command(name = "annotate", alias = "capture")]
     Annotate {
         #[command(subcommand)]
         command: CaptureCommand,
     },
-    /// Print a shell completion script for `hex` (bash, zsh, fish, elvish,
+    /// Print a shell completion script for `awaz` (bash, zsh, fish, elvish,
     /// or PowerShell).
     Completions {
         /// The shell to print a completion script for.
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
-    /// Print Hex's recent log lines; works without Hex running.
+    /// Print Awaz's recent log lines; works without Awaz running.
     Logs {
         /// Read process.log (Rust and native diagnostics) instead of the
         /// live.ndjson event log.
@@ -231,9 +231,9 @@ pub enum ControlCli {
 
 #[derive(Subcommand, Debug)]
 pub enum CommandsCommand {
-    /// Create ~/.config/hex with a starter config, or refresh its typings.
+    /// Create ~/.config/awaz with a starter config, or refresh its typings.
     Init,
-    /// Load ~/.config/hex's config as Hex would and report what it registers
+    /// Load ~/.config/awaz's config as Awaz would and report what it registers
     /// or why it fails.
     Check,
 }
@@ -266,7 +266,7 @@ pub enum SettingsCommand {
     ///
     /// Values are JSON (`true`, `0.4`, `"option+space"`, `null` for none);
     /// `transcription.model` and `transcription.language` select a model
-    /// without downloading it. With Hex stopped, writes settings.json
+    /// without downloading it. With Awaz stopped, writes settings.json
     /// directly.
     Apply {
         /// A JSON file, or `-` for standard input.
@@ -285,7 +285,7 @@ pub enum ModelCommand {
     },
     /// Switch to an installed model. Never downloads.
     Use {
-        /// A model id from `hex model list`.
+        /// A model id from `awaz model list`.
         model: String,
         /// A language the model supports (default: its best match for the
         /// current language).
@@ -295,7 +295,7 @@ pub enum ModelCommand {
         output: Output,
     },
     /// Download a model, then switch to it. Without a model, the selected
-    /// one. On Linux and Windows it downloads here when Hex isn't running.
+    /// one. On Linux and Windows it downloads here when Awaz isn't running.
     Install {
         model: Option<String>,
         #[arg(long)]
@@ -321,7 +321,7 @@ pub enum ModelCommand {
         #[arg(long)]
         language: Option<String>,
     },
-    /// The transcribe.cpp compute devices Hex can use. Linux and Windows.
+    /// The transcribe.cpp compute devices Awaz can use. Linux and Windows.
     Devices,
     /// Load and prewarm an installed model here. Linux and Windows.
     Check {
@@ -337,7 +337,7 @@ pub enum ModelCommand {
         #[arg(long)]
         language: Option<String>,
     },
-    /// Copy a GGUF speech model into Hex after checking its header,
+    /// Copy a GGUF speech model into Awaz after checking its header,
     /// and print its id. The original is left as it is.
     Import {
         path: std::path::PathBuf,
@@ -347,10 +347,10 @@ pub enum ModelCommand {
     },
     /// Rename an imported or found model.
     Rename { model: String, name: String },
-    /// Check Hex's copy of an import (or a found file) again; a copy whose contents
+    /// Check Awaz's copy of an import (or a found file) again; a copy whose contents
     /// still match is ready again.
     Repair { model: String },
-    /// Remove Hex's copy of an imported model, or forget a found one (its file stays).
+    /// Remove Awaz's copy of an imported model, or forget a found one (its file stays).
     Remove { model: String },
 }
 
@@ -376,7 +376,7 @@ pub enum WindowCommand {
         #[command(flatten)]
         output: Output,
     },
-    /// Close the window. Hex keeps running in the menu bar.
+    /// Close the window. Awaz keeps running in the menu bar.
     Hide {
         #[command(flatten)]
         output: Output,
@@ -462,7 +462,7 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
             output,
         } => {
             if let Err(error) = super::check_flags(action, print, raw) {
-                eprintln!("hex: {}", error.message);
+                eprintln!("awaz: {}", error.message);
                 return 2;
             }
             send(ControlCommand::Dictation { action, print, raw }, output)
@@ -513,7 +513,7 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
                     == crate::transcription::models::TranscriptionModelId::Custom(id)
                 {
                     color_eyre::eyre::bail!(
-                        "{} is the selected model; choose another with `hex model use` first",
+                        "{} is the selected model; choose another with `awaz model use` first",
                         id.as_str()
                     );
                 }
@@ -656,13 +656,13 @@ fn select_installed(
         Handoff::Done(code) => code,
         #[cfg(target_os = "linux")]
         Handoff::OlderHex => fail(&format!(
-            "the model is installed, but an older Hex is still running; \
-             run `hex restart`, then `hex model use {}`",
+            "the model is installed, but an older Awaz is still running; \
+             run `awaz restart`, then `awaz model use {}`",
             selection.model.as_str()
         )),
         Handoff::Deadline => fail(&format!(
-            "the model is installed, but Hex is starting and holds its settings; \
-             run `hex model use {}` once it answers",
+            "the model is installed, but Awaz is starting and holds its settings; \
+             run `awaz model use {}` once it answers",
             selection.model.as_str()
         )),
     }
@@ -717,7 +717,7 @@ fn imported(model: &str) -> color_eyre::Result<crate::transcription::models::Cus
     crate::transcription::models::CustomModelId::parse(model)
         .filter(|id| custom_models::is_registered(*id))
         .ok_or_else(|| {
-            color_eyre::eyre::eyre!("no imported model is {model}; run `hex model list`")
+            color_eyre::eyre::eyre!("no imported model is {model}; run `awaz model list`")
         })
 }
 
@@ -789,7 +789,7 @@ fn offline_model(command: ModelCommand) -> u8 {
             );
             Ok(())
         }
-        _ => unreachable!("Hex carries out the other model commands"),
+        _ => unreachable!("Awaz carries out the other model commands"),
     })())
 }
 
@@ -799,7 +799,7 @@ fn offline_model(_: ModelCommand) -> u8 {
     print(
         ControlReply::error(
             "unsupported",
-            "this `hex model` command is for Linux and Windows; use `hex model list`",
+            "this `awaz model` command is for Linux and Windows; use `awaz model list`",
         ),
         Output::default(),
     )
@@ -1144,7 +1144,7 @@ fn apply_settings(file: &std::path::Path, output: Output) -> u8 {
         Handoff::Deadline => print(
             ControlReply::error(
                 "busy",
-                "Hex is starting but didn't answer; run `hex settings apply` again",
+                "Awaz is starting but didn't answer; run `awaz settings apply` again",
             ),
             output,
         ),
@@ -1220,10 +1220,10 @@ fn call(request: ControlRequest) -> Result<ControlResponse, ControlReply> {
 }
 
 pub(crate) fn not_running() -> ControlReply {
-    ControlReply::error("not-running", "Hex is not running; run `hex start`")
+    ControlReply::error("not-running", "Awaz is not running; run `awaz start`")
 }
 
-/// Why no Hex answered `/control`: on Linux an older Hex an update left
+/// Why no Awaz answered `/control`: on Linux an older Awaz an update left
 /// running answers only on its socket (#915).
 fn absent() -> ControlReply {
     #[cfg(target_os = "linux")]
@@ -1233,17 +1233,17 @@ fn absent() -> ControlReply {
     not_running()
 }
 
-/// An older Hex that predates `hex` commands over the local API.
+/// An older Awaz that predates `awaz` commands over the local API.
 #[cfg(target_os = "linux")]
 fn older_hex() -> ControlReply {
     ControlReply::error(
         "outdated",
-        "an older Hex is still running (Hex was updated) and doesn't take `hex` commands; run `hex restart`",
+        "an older Awaz is still running (Awaz was updated) and doesn't take `awaz` commands; run `awaz restart`",
     )
 }
 
-/// `hex restart` with an older Hex running: restarts its systemd unit into
-/// the installed build, then waits until the new Hex answers.
+/// `awaz restart` with an older Awaz running: restarts its systemd unit into
+/// the installed build, then waits until the new Awaz answers.
 #[cfg(target_os = "linux")]
 fn restart_older_hex() -> ControlReply {
     use std::time::{Duration, Instant};
@@ -1251,7 +1251,7 @@ fn restart_older_hex() -> ControlReply {
     if !crate::linux::service::supervised() {
         return ControlReply::error(
             "failed",
-            "an older Hex is running outside its systemd unit; quit it from its window or tray, then run `hex start`",
+            "an older Awaz is running outside its systemd unit; quit it from its window or tray, then run `awaz start`",
         );
     }
     if let Err(error) = crate::linux::service::restart() {
@@ -1260,11 +1260,11 @@ fn restart_older_hex() -> ControlReply {
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(20) {
         if running() {
-            return ControlReply::done("Restarted Hex");
+            return ControlReply::done("Restarted Awaz");
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    ControlReply::done("Restarted Hex; it isn't answering yet (it may be loading its model)")
+    ControlReply::done("Restarted Awaz; it isn't answering yet (it may be loading its model)")
 }
 
 fn logs(process: bool, lines: usize, follow: bool) -> u8 {
@@ -1350,7 +1350,7 @@ fn logs(process: bool, lines: usize, follow: bool) -> u8 {
 }
 
 fn fail(message: &str) -> u8 {
-    eprintln!("hex: {message}");
+    eprintln!("awaz: {message}");
     EXIT_REFUSED
 }
 
@@ -1385,7 +1385,7 @@ mod tests {
         assert_eq!(exit_code(&reply), EXIT_REFUSED);
         assert!(matches!(
             &reply,
-            ControlReply::Error { code, message } if code == "outdated" && message.contains("hex restart")
+            ControlReply::Error { code, message } if code == "outdated" && message.contains("awaz restart")
         ));
     }
 
@@ -1444,7 +1444,7 @@ mod tests {
         report.meeting.elapsed_seconds = Some(3723);
         report.features.meetings = true;
         let text = human_status(&report);
-        assert!(text.starts_with("Hex 2.3.1 (pid 42, 412 MB)\n"));
+        assert!(text.starts_with("Awaz 2.3.1 (pid 42, 412 MB)\n"));
         assert!(text.contains("Meeting      recording “Design sync” for 1:02:03\n"));
         assert!(text.ends_with("Labs         none\n"));
         report.labs = vec!["live-text".into(), "meeting-shortcut".into()];

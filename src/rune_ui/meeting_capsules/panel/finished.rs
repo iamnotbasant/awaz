@@ -58,7 +58,7 @@ pub(in crate::rune_ui::meeting_capsules) fn ready(
         .center_y()
         .radius(ROW_RADIUS)
         .role("link")
-        .label(tr_fill("Open {} in Hex", &title))
+        .label(tr_fill("Open {} in Awaz", &title))
         .cursor(Cursor::Pointer)
         .focusable(true)
         .focus_ring(2., -2., p.k.c.border_focus)

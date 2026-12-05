@@ -229,7 +229,7 @@ impl CapturesPane {
             id,
             at_ms: now - minutes * 60_000 - 30_000,
             kind,
-            file: PathBuf::from(format!("/Users/alex/Pictures/Hex/{name}")),
+            file: PathBuf::from(format!("/Users/alex/Pictures/Awaz/{name}")),
             size: [2880, 1800],
             duration_ms: if kind == CaptureKind::Recording {
                 42_000
@@ -251,7 +251,7 @@ impl CapturesPane {
             app: Some("Brave Browser".into()),
             words: "The send button overlaps the counter once the list scrolls.".into(),
             timed: Vec::new(),
-            sent_to: Some("Hex".into()),
+            sent_to: Some("Awaz".into()),
             expired: false,
             picture: None,
         };
@@ -261,7 +261,7 @@ impl CapturesPane {
                     3,
                     2,
                     CaptureKind::Shot,
-                    "Hex Screenshot 2026-11-08 at 14.03.22.png",
+                    "Awaz Screenshot 2026-11-08 at 14.03.22.png",
                     "",
                 )),
                 Listed::Annotated(annotation),
@@ -269,14 +269,14 @@ impl CapturesPane {
                     2,
                     48,
                     CaptureKind::Recording,
-                    "Hex Recording 2026-11-08 at 13.17.05.mp4",
+                    "Awaz Recording 2026-11-08 at 13.17.05.mp4",
                     "Here the deploy button stays grey after the build finishes, even though the logs say it passed.",
                 )),
                 Listed::Saved(entry(
                     1,
                     26 * 60,
                     CaptureKind::Shot,
-                    "Hex Screenshot 2026-11-07 at 11.40.51.png",
+                    "Awaz Screenshot 2026-11-07 at 11.40.51.png",
                     "The settings sheet clips its last row on a small display.",
                 )),
             ],

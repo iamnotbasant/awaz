@@ -191,7 +191,7 @@ class Response {
       this.#body = init.body
       return
     }
-    if (body !== null && typeof body !== "string") throw new TypeError("Hex's Response accepts only string bodies")
+    if (body !== null && typeof body !== "string") throw new TypeError("Awaz's Response accepts only string bodies")
     this.#status = init.status ?? 200
     this.#statusText = init.statusText ?? ""
     this.#headers = new Headers(init.headers)
@@ -246,7 +246,7 @@ function fetch(input, init = {}) {
     const body = init.body ?? null
     if (body !== null) {
       if (method === "GET" || method === "HEAD") throw new TypeError("Request with GET/HEAD method cannot have body.")
-      if (typeof body !== "string") throw new TypeError("Hex's fetch accepts only string bodies; use JSON.stringify")
+      if (typeof body !== "string") throw new TypeError("Awaz's fetch accepts only string bodies; use JSON.stringify")
       if (!headers.has("content-type")) headers.set("content-type", "text/plain;charset=UTF-8")
     }
     const signal = init.signal ?? null

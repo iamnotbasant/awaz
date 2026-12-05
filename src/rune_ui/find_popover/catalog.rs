@@ -92,7 +92,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             "raw-dictation",
             false,
             tr("Dictate without processing"),
-            tr("Pastes your words as Hex heard them"),
+            tr("Pastes your words as Awaz heard them"),
         );
     }
     add(
@@ -151,7 +151,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             "screen-vocabulary",
             true,
             tr("Words on screen"),
-            tr("Names in the window you're dictating into help Hex spell them. Never saved"),
+            tr("Names in the window you're dictating into help Awaz spell them. Never saved"),
         );
     }
     if caps.learn_from_corrections {
@@ -161,7 +161,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             true,
             tr("Learn from corrections"),
             tr(
-                "When you fix a name in text Hex just pasted, Hex adds the corrected spelling to Vocabulary. It watches only that field, for up to 5 minutes, and never sends it anywhere.",
+                "When you fix a name in text Awaz just pasted, Awaz adds the corrected spelling to Vocabulary. It watches only that field, for up to 5 minutes, and never sends it anywhere.",
             ),
         );
     }
@@ -201,7 +201,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
         "sound-set",
         true,
         tr("Sounds"),
-        tr("Preview the tones Hex plays when you dictate."),
+        tr("Preview the tones Awaz plays when you dictate."),
     );
     add(g, "interface-language", true, tr("Interface language"), "");
     if settings::updates_itself(ui) {

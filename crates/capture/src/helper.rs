@@ -19,12 +19,12 @@ pub fn path() -> Result<PathBuf> {
     {
         return Ok(PathBuf::from(path));
     }
-    let raw_exe = std::env::current_exe().context("Could not locate Hex")?;
+    let raw_exe = std::env::current_exe().context("Could not locate Awaz")?;
     let exe = std::fs::canonicalize(&raw_exe).unwrap_or(raw_exe);
     helper_dirs(&exe)
         .map(|dir| dir.join("scrawl-helper"))
         .find(|path| path.is_file())
-        .context("scrawl-helper is missing; rebuild Hex")
+        .context("scrawl-helper is missing; rebuild Awaz")
 }
 
 /// Where a helper can sit: beside the executable, one level up from `target/*/deps` for tests,

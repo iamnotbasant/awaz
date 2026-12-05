@@ -141,7 +141,7 @@ fn onboarding_continue_without_model() {
         "Add model file…"
     );
     assert!(
-        texts(&rt).contains(&"Hex can't dictate until a speech model is installed".to_owned()),
+        texts(&rt).contains(&"Awaz can't dictate until a speech model is installed".to_owned()),
         "the status says so too"
     );
 
@@ -326,7 +326,7 @@ fn onboarding_walkthrough() {
     let mut rt = runtime_for(ui, true, PANE_SIZE);
     let step = |rt: &Runtime<Ui>| rt.state.tour.as_ref().map(|tour| tour.flow.step());
     let shown = texts(&rt);
-    assert!(shown.contains(&"Setting up Hex".to_owned()), "{shown:?}");
+    assert!(shown.contains(&"Setting up Awaz".to_owned()), "{shown:?}");
     assert!(
         !shown.contains(&"Choose a speech model".to_owned()),
         "nothing found, so no model step"
@@ -363,21 +363,24 @@ fn onboarding_walkthrough() {
     );
     rt.state.picker.installed = Some(vec![model]);
 
-    // The story plays on: the demo, then the practice game ("With Hex")
-    // once the model is ready, then Hex is ready.
+    // The story plays on: the demo, then the practice game ("With Awaz")
+    // once the model is ready, then Awaz is ready.
     settle(&mut rt);
     rt.update(|ui, _| super::super::onboarding_kit::live::fixture_resume(ui, Page::Try));
     settle(&mut rt);
     assert_eq!(step(&rt), Some(Step::TryIt));
-    assert!(texts(&rt).contains(&"With Hex".to_owned()));
+    assert!(texts(&rt).contains(&"With Awaz".to_owned()));
     assert!(rt.find("skip").is_some(), "Skip shows on the practice too");
     tap(&mut rt, "done");
-    assert!(texts(&rt).contains(&"Hex is ready".to_owned()));
+    assert!(texts(&rt).contains(&"Awaz is ready".to_owned()));
     tap(&mut rt, "start-using-hex");
-    assert!(rt.state.tour.is_none(), "Start using Hex closes onboarding");
+    assert!(
+        rt.state.tour.is_none(),
+        "Start using Awaz closes onboarding"
+    );
     assert!(rt.state.first_run.is_none());
     println!(
-        "onboarding walkthrough: Setting up Hex -> {} downloaded ({} bytes) -> Your turn -> Hex is ready",
+        "onboarding walkthrough: Setting up Awaz -> {} downloaded ({} bytes) -> Your turn -> Awaz is ready",
         definition.name,
         downloaded.load(std::sync::atomic::Ordering::Relaxed)
     );
@@ -401,7 +404,7 @@ fn the_practice_and_ready_pages_are_translated() {
         "anywhere, then talk.",
         "to answer",
         "Keyboard mode",
-        "Hex is ready",
+        "Awaz is ready",
     ];
     for (scene, expected) in [
         (
@@ -448,10 +451,10 @@ fn a_shortcut_that_did_not_start_shows_only_reopen() {
             .filter(|e| !e.exiting && e.path.ends_with("/reopen-hex"))
             .count(),
         1,
-        "one Reopen Hex"
+        "one Reopen Awaz"
     );
     assert!(
-        shown.iter().any(|t| t == "Hex's shortcut didn't start."),
+        shown.iter().any(|t| t == "Awaz's shortcut didn't start."),
         "{shown:?}"
     );
 }
@@ -490,7 +493,7 @@ fn the_login_ask_speaks_each_platforms_wording() {
 
     let mac = texts(&runtime("mac-onboarding-ready", true, PANE_SIZE));
     assert!(
-        mac.contains(&"Open Hex when your Mac starts?".to_owned()),
+        mac.contains(&"Open Awaz when your Mac starts?".to_owned()),
         "{mac:?}"
     );
     assert!(
@@ -509,7 +512,7 @@ fn the_login_ask_speaks_each_platforms_wording() {
                 PANE_SIZE,
             ));
             assert!(
-                off.contains(&"Open Hex when your computer starts?".to_owned()),
+                off.contains(&"Open Awaz when your computer starts?".to_owned()),
                 "{caps:?}: {off:?}"
             );
             assert!(
@@ -531,7 +534,7 @@ fn the_login_ask_speaks_each_platforms_wording() {
             PANE_SIZE,
         ));
         assert!(
-            on.contains(&"Hex opens when your computer starts.".to_owned()),
+            on.contains(&"Awaz opens when your computer starts.".to_owned()),
             "{caps:?}: {on:?}"
         );
         assert!(

@@ -22,17 +22,17 @@ pub(super) fn permission_lines(need: CaptureNeed, grant: Grant) -> Done {
             why: why.map(Into::into),
             ask: Some(tr("Allow").into()),
             ask_button: true,
-            ..Done::plain(Lead::Warning, tr_fill("Hex needs {}", name))
+            ..Done::plain(Lead::Warning, tr_fill("Awaz needs {}", name))
         },
         Grant::Asked => Done {
-            why: Some(tr("turn Hex on in System Settings").into()),
+            why: Some(tr("turn Awaz on in System Settings").into()),
             ask: Some(tr("Allow").into()),
             ask_button: true,
-            ..Done::plain(Lead::Warning, tr_fill("Hex needs {}", name))
+            ..Done::plain(Lead::Warning, tr_fill("Awaz needs {}", name))
         },
         Grant::Restart => Done {
-            why: Some(tr("restart Hex to start annotating").into()),
-            ask: Some(tr("Restart Hex").into()),
+            why: Some(tr("restart Awaz to start annotating").into()),
+            ask: Some(tr("Restart Awaz").into()),
             ask_button: true,
             ..Done::plain(Lead::Warning, tr_fill("{} allowed", name))
         },

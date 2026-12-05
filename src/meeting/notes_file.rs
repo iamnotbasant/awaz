@@ -160,7 +160,7 @@ fn update(manifest: &mut MeetingManifest, transcript: &Path, create: bool) -> Re
     if outcome == super::write::markdown::RewriteOutcome::NotOwned {
         tracing::info!(
             meeting = manifest.id,
-            "kept the meeting notes file, which changed since Hex wrote it"
+            "kept the meeting notes file, which changed since Awaz wrote it"
         );
         return Ok(());
     }

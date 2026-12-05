@@ -17,12 +17,12 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Installed at {}", ["Zainstalowano w {}", "已安装到 {}", "{} にインストール済み", "Installiert unter {}", "Instalado en {}", "Встановлено в {}"]),
     ("Owned by another program", ["Należy do innego programu", "属于另一个程序", "別のプログラムが所有", "Gehört zu einem anderen Programm", "Pertenece a otro programa", "Належить іншій програмі"]),
     ("{} isn't on your PATH", ["{} nie ma w PATH", "{} 不在你的 PATH 中", "{} が PATH にありません", "{} ist nicht in deinem PATH", "{} no está en tu PATH", "{} немає у вашому PATH"]),
-    ("Move Hex to Applications first", ["Najpierw przenieś Hex do Aplikacji", "请先把 Hex 移到“应用程序”", "先に Hex をアプリケーションに移動してください", "Verschiebe Hex zuerst in den Ordner „Programme“", "Mueve Hex a Aplicaciones primero", "Спершу перемістіть Hex до «Програм»"]),
+    ("Move Awaz to Applications first", ["Najpierw przenieś Awaz do Aplikacji", "请先把 Awaz 移到“应用程序”", "先に Awaz をアプリケーションに移動してください", "Verschiebe Awaz zuerst in den Ordner „Programme“", "Mueve Awaz a Aplicaciones primero", "Спершу перемістіть Awaz до «Програм»"]),
     ("The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on", ["Polecenia zoom, inspect i frames tej umiejętności wymagają włączenia Laboratorium › Narzędzia agenta do zrzutów", "该技能的 zoom、inspect 和 frames 命令需要开启实验室 › 截图的助手工具", "このスキルの zoom、inspect、frames コマンドには、ラボ › キャプチャのエージェントツール をオンにする必要があります", "Die Befehle zoom, inspect und frames dieses Skills brauchen Labs › Agenten-Werkzeuge für Aufnahmen", "Los comandos zoom, inspect y frames de la habilidad necesitan Labs › Herramientas de agente para capturas", "Команди zoom, inspect і frames цієї навички потребують увімкненої Лабораторії › Інструменти агента для знімків"]),
     ("Couldn't install the skill: {}", ["Nie udało się zainstalować umiejętności: {}", "无法安装技能：{}", "スキルをインストールできませんでした: {}", "Der Skill konnte nicht installiert werden: {}", "No se pudo instalar la habilidad: {}", "Не вдалося встановити навичку: {}"]),
     ("Couldn't link the command-line tool: {}", ["Nie udało się dodać narzędzia wiersza poleceń: {}", "无法链接命令行工具：{}", "コマンドラインツールをリンクできませんでした: {}", "Das Befehlszeilenwerkzeug konnte nicht verlinkt werden: {}", "No se pudo enlazar la herramienta de línea de comandos: {}", "Не вдалося додати інструмент командного рядка: {}"]),
     ("Install agent skill from Annotate", ["Zainstaluj umiejętność agenta z Annotate", "从 Annotate 安装助手技能", "Annotate からエージェントスキルをインストール", "Agenten-Skill aus Annotate installieren", "Instalar la habilidad de agente desde Annotate", "Встановлення навички агента з Annotate"]),
-    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links hex onto PATH", ["Dodaje sekcję Agenci w panelu Annotate, która zapisuje umiejętność hex-annotate w Claude Code, Codex, OpenCode lub Pi, a w macOS dodaje hex do PATH", "在 Annotate 面板中加入“助手”部分，把 hex-annotate 技能写入 Claude Code、Codex、OpenCode 或 Pi，并在 macOS 上把 hex 加入 PATH", "Annotate パネルに「エージェント」セクションを追加し、hex-annotate スキルを Claude Code、Codex、OpenCode、Pi に書き込み、macOS では hex を PATH にリンクします", "Fügt dem Annotate-Bereich einen Abschnitt „Agenten“ hinzu, der den hex-annotate-Skill in Claude Code, Codex, OpenCode oder Pi schreibt und unter macOS hex in den PATH verlinkt", "Añade una sección Agentes al panel Annotate que escribe la habilidad hex-annotate en Claude Code, Codex, OpenCode o Pi, y en macOS enlaza hex en el PATH", "Додає розділ «Агенти» до панелі Annotate, який записує навичку hex-annotate у Claude Code, Codex, OpenCode або Pi, а на macOS додає hex до PATH"]),
+    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links awaz onto PATH", ["Dodaje sekcję Agenci w panelu Annotate, która zapisuje umiejętność hex-annotate w Claude Code, Codex, OpenCode lub Pi, a w macOS dodaje awaz do PATH", "在 Annotate 面板中加入“助手”部分，把 hex-annotate 技能写入 Claude Code、Codex、OpenCode 或 Pi，并在 macOS 上把 awaz 加入 PATH", "Annotate パネルに「エージェント」セクションを追加し、hex-annotate スキルを Claude Code、Codex、OpenCode、Pi に書き込み、macOS では awaz を PATH にリンクします", "Fügt dem Annotate-Bereich einen Abschnitt „Agenten“ hinzu, der den hex-annotate-Skill in Claude Code, Codex, OpenCode oder Pi schreibt und unter macOS awaz in den PATH verlinkt", "Añade una sección Agentes al panel Annotate que escribe la habilidad hex-annotate en Claude Code, Codex, OpenCode o Pi, y en macOS enlaza awaz en el PATH", "Додає розділ «Агенти» до панелі Annotate, який записує навичку hex-annotate у Claude Code, Codex, OpenCode або Pi, а на macOS додає awaz до PATH"]),
 ];
 
 /// Brazilian Portuguese, for the strings above.
@@ -40,12 +40,12 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Installed at {}", "Instalado em {}"),
     ("Owned by another program", "Pertence a outro programa"),
     ("{} isn't on your PATH", "{} não está no seu PATH"),
-    ("Move Hex to Applications first", "Mova o Hex para Aplicativos primeiro"),
+    ("Move Awaz to Applications first", "Mova o Awaz para Aplicativos primeiro"),
     ("The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on", "Os comandos zoom, inspect e frames da habilidade precisam do Labs › Ferramentas de agente para capturas"),
     ("Couldn't install the skill: {}", "Não foi possível instalar a habilidade: {}"),
     ("Couldn't link the command-line tool: {}", "Não foi possível vincular a ferramenta de linha de comando: {}"),
     ("Install agent skill from Annotate", "Instalar a habilidade de agente do Annotate"),
-    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links hex onto PATH", "Adiciona uma seção Agentes ao painel Annotate que escreve a habilidade hex-annotate no Claude Code, Codex, OpenCode ou Pi e, no macOS, vincula o hex ao PATH"),
+    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links awaz onto PATH", "Adiciona uma seção Agentes ao painel Annotate que escreve a habilidade hex-annotate no Claude Code, Codex, OpenCode ou Pi e, no macOS, vincula o awaz ao PATH"),
 ];
 
 /// French, for the strings above.
@@ -63,12 +63,12 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Installed at {}", "Installé dans {}"),
     ("Owned by another program", "Appartient à un autre programme"),
     ("{} isn't on your PATH", "{} n'est pas dans votre PATH"),
-    ("Move Hex to Applications first", "Déplacez d'abord Hex dans Applications"),
+    ("Move Awaz to Applications first", "Déplacez d'abord Awaz dans Applications"),
     ("The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on", "Les commandes zoom, inspect et frames de cette compétence nécessitent Labs › Outils d'agent pour les captures"),
     ("Couldn't install the skill: {}", "Impossible d'installer la compétence : {}"),
     ("Couldn't link the command-line tool: {}", "Impossible de lier l'outil en ligne de commande : {}"),
     ("Install agent skill from Annotate", "Installer la compétence d'agent depuis Annotate"),
-    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links hex onto PATH", "Ajoute une section Agents au panneau Annotate qui écrit la compétence hex-annotate dans Claude Code, Codex, OpenCode ou Pi, et sous macOS lie hex au PATH"),
+    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links awaz onto PATH", "Ajoute une section Agents au panneau Annotate qui écrit la compétence hex-annotate dans Claude Code, Codex, OpenCode ou Pi, et sous macOS lie awaz au PATH"),
 ];
 
 /// Russian, for the strings above.
@@ -86,12 +86,12 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Installed at {}", "Установлено в {}"),
     ("Owned by another program", "Принадлежит другой программе"),
     ("{} isn't on your PATH", "{} нет в вашем PATH"),
-    ("Move Hex to Applications first", "Сначала переместите Hex в «Программы»"),
+    ("Move Awaz to Applications first", "Сначала переместите Awaz в «Программы»"),
     ("The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on", "Команды zoom, inspect и frames этого навыка требуют включения Лаборатории › Инструменты агента для снимков"),
     ("Couldn't install the skill: {}", "Не удалось установить навык: {}"),
     ("Couldn't link the command-line tool: {}", "Не удалось связать инструмент командной строки: {}"),
     ("Install agent skill from Annotate", "Установка навыка агента из Annotate"),
-    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links hex onto PATH", "Добавляет раздел «Агенты» на панель Annotate, который записывает навык hex-annotate в Claude Code, Codex, OpenCode или Pi, а на macOS добавляет hex в PATH"),
+    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links awaz onto PATH", "Добавляет раздел «Агенты» на панель Annotate, который записывает навык hex-annotate в Claude Code, Codex, OpenCode или Pi, а на macOS добавляет awaz в PATH"),
 ];
 
 /// Hungarian, for the strings above.
@@ -109,12 +109,12 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Installed at {}", "Telepítve: {}"),
     ("Owned by another program", "Egy másik program tulajdona"),
     ("{} isn't on your PATH", "{} nincs benne a PATH-ban"),
-    ("Move Hex to Applications first", "Először helyezze át a Hexet az Alkalmazások mappába"),
+    ("Move Awaz to Applications first", "Először helyezze át a Awazt az Alkalmazások mappába"),
     ("The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on", "A készség zoom, inspect és frames parancsaihoz kapcsolja be a Labor › Ügynökeszközök a rögzítésekhez lehetőséget"),
     ("Couldn't install the skill: {}", "Nem sikerült telepíteni a készséget: {}"),
     ("Couldn't link the command-line tool: {}", "Nem sikerült összekapcsolni a parancssori eszközt: {}"),
     ("Install agent skill from Annotate", "Ügynökkészség telepítése az Annotálásból"),
-    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links hex onto PATH", "Hozzáad egy Ügynökök szakaszt az Annotálás panelhez, amely beírja a hex-annotate készséget a Claude Code-ba, a Codexbe, az OpenCode-ba vagy a Pibe, és macOS-en a hexet a PATH-hoz adja"),
+    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links awaz onto PATH", "Hozzáad egy Ügynökök szakaszt az Annotálás panelhez, amely beírja a hex-annotate készséget a Claude Code-ba, a Codexbe, az OpenCode-ba vagy a Pibe, és macOS-en a awazt a PATH-hoz adja"),
 ];
 
 #[rustfmt::skip]
@@ -131,10 +131,10 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("Installed at {}", "Yüklendiği yer: {}"),
     ("Owned by another program", "Başka bir programa ait"),
     ("{} isn't on your PATH", "PATH'te yok: {}"),
-    ("Move Hex to Applications first", "Önce Hex'i Uygulamalar klasörüne taşıyın"),
+    ("Move Awaz to Applications first", "Önce Awaz'ı Uygulamalar klasörüne taşıyın"),
     ("The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on", "Becerinin zoom, inspect ve frames komutları için Labs › Yakalamalar için ajan araçları açık olmalı"),
     ("Couldn't install the skill: {}", "Beceri yüklenemedi: {}"),
     ("Couldn't link the command-line tool: {}", "Komut satırı aracı bağlanamadı: {}"),
     ("Install agent skill from Annotate", "Ajan becerisini Annotate'ten yükle"),
-    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links hex onto PATH", "Annotate bölmesine, hex-annotate becerisini Claude Code, Codex, OpenCode veya Pi'ye yazan bir Ajanlar bölümü ekler ve macOS'te hex'i PATH'e bağlar"),
+    ("Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links awaz onto PATH", "Annotate bölmesine, hex-annotate becerisini Claude Code, Codex, OpenCode veya Pi'ye yazan bir Ajanlar bölümü ekler ve macOS'te awaz'ı PATH'e bağlar"),
 ];

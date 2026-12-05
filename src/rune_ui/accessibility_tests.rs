@@ -365,14 +365,14 @@ fn settings_reopened_sends_its_whole_tree_to_the_new_adapter() {
     let mut first = rune::AccessibilityLink::new();
     first.activate();
     let opened = first
-        .service(&mut rt, "Hex")
+        .service(&mut rt, "Awaz")
         .expect("the first window's tree");
     assert!(opened.tree.is_some());
     assert!(rt.accessibility_action("transcription-control", Action::Click, None));
     settle(&mut rt);
     assert!(
         first
-            .service(&mut rt, "Hex")
+            .service(&mut rt, "Awaz")
             .expect("the picker opened")
             .tree
             .is_none()
@@ -393,7 +393,7 @@ fn settings_reopened_sends_its_whole_tree_to_the_new_adapter() {
     }
     reopened.activate();
     let update = reopened
-        .service(&mut rt, "Hex")
+        .service(&mut rt, "Awaz")
         .expect("the reopened window's tree");
     assert!(update.tree.is_some());
     assert!(

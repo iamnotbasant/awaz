@@ -125,7 +125,7 @@ pub enum MeetingsCommand {
         /// Only entries starting before this offset: mm:ss, h:mm:ss, or seconds.
         #[arg(long)]
         to: Option<String>,
-        /// Only chapter N (counting from 1), as `hex meetings chapters` lists them.
+        /// Only chapter N (counting from 1), as `awaz meetings chapters` lists them.
         #[arg(long, conflicts_with_all = ["from", "to"])]
         chapter: Option<usize>,
     },
@@ -149,7 +149,7 @@ pub enum MeetingsCommand {
         #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u32).range(1..=50))]
         limit: u32,
     },
-    /// Start recording a meeting in the running Hex, visibly, as the menu
+    /// Start recording a meeting in the running Awaz, visibly, as the menu
     /// bar's Record Meeting does (needs meetings.enabled).
     Record {
         /// The meeting's title (default: the calendar event's, or a
@@ -161,7 +161,7 @@ pub enum MeetingsCommand {
     },
     /// Stop the recording meeting and transcribe it (Stop & Transcribe).
     Stop {
-        /// Stop only this meeting (the id `hex status --json` prints); another
+        /// Stop only this meeting (the id `awaz status --json` prints); another
         /// meeting recording is left running and the command exits 1.
         #[arg(long)]
         id: Option<String>,
@@ -175,10 +175,10 @@ pub enum MeetingsCommand {
     },
     /// Delete a finished meeting: move its exported Markdown and its recording
     /// folder to the Trash, as the Meetings pane's Delete does. Nothing is
-    /// removed outright, and Hex asks for no confirmation; ask the person
+    /// removed outright, and Awaz asks for no confirmation; ask the person
     /// first.
     Delete {
-        /// The exact id `hex meetings list --json` prints.
+        /// The exact id `awaz meetings list --json` prints.
         id: String,
         #[command(flatten)]
         output: crate::control::cli::Output,
@@ -427,7 +427,7 @@ fn require_history_stats(on: bool) -> Result<()> {
         Ok(())
     } else {
         Err(eyre!(
-            "Dictation stats are a Labs feature and are off. Turn them on with `hex labs on history-stats` or in Settings › Labs."
+            "Dictation stats are a Labs feature and are off. Turn them on with `awaz labs on history-stats` or in Settings › Labs."
         ))
     }
 }
@@ -805,7 +805,7 @@ fn meetings_to(
         MeetingsCommand::Record { .. }
         | MeetingsCommand::Stop { .. }
         | MeetingsCommand::CopyLast { .. }
-        | MeetingsCommand::Delete { .. } => Err(eyre!("this command needs the running Hex")),
+        | MeetingsCommand::Delete { .. } => Err(eyre!("this command needs the running Awaz")),
     }
 }
 

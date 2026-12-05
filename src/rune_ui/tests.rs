@@ -193,7 +193,7 @@ fn a_mouse_shortcut_on_wayland_explains_the_desktop_command_route() {
     assert!(
         shown
             .iter()
-            .any(|text| text.contains("Wayland desktop using the hex commands"))
+            .any(|text| text.contains("Wayland desktop using the awaz commands"))
     );
     assert!(!shown.iter().any(|text| text.contains("config.kdl")));
 }
@@ -241,7 +241,7 @@ fn an_unconfirmed_portal_shortcut_is_not_called_refused() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "Your desktop assigns this key itself, so Hex can't confirm it")
+            .any(|text| text == "Your desktop assigns this key itself, so Awaz can't confirm it")
     );
     assert!(
         !shown
@@ -251,10 +251,8 @@ fn an_unconfirmed_portal_shortcut_is_not_called_refused() {
     assert!(rt.find("basics/refused").is_none());
 }
 
-/// #1120: a check the person asked for says how it went; the hourly check
-/// alone keeps the footer's words.
 #[test]
-fn an_asked_update_check_says_how_it_went() {
+fn update_status_row_is_hidden_when_updater_is_disabled() {
     fn status(rt: &mut Runtime<Ui>, status: DesktopUpdateStatus) {
         rt.state
             .view
@@ -265,28 +263,17 @@ fn an_asked_update_check_says_how_it_went() {
         rt.frame(0.0);
     }
     let mut rt = runtime("portal", true, PANE_SIZE);
-    status(&mut rt, DesktopUpdateStatus::Current);
-    assert!(texts(&rt).iter().any(|text| text == "Check for updates"));
-    tap(&mut rt, "update-status");
-    assert!(
-        sent(&rt)
-            .iter()
-            .any(|request| matches!(request, Request::Desktop(DesktopAction::CheckForUpdates)))
-    );
-    status(&mut rt, DesktopUpdateStatus::Checking);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Checking for updates…")
-    );
-    status(&mut rt, DesktopUpdateStatus::Current);
-    assert!(texts(&rt).iter().any(|text| text == "Hex is up to date"));
-    status(&mut rt, DesktopUpdateStatus::Failed);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Couldn't check for updates")
-    );
+    for state in [
+        DesktopUpdateStatus::Current,
+        DesktopUpdateStatus::Checking,
+        DesktopUpdateStatus::Failed,
+        DesktopUpdateStatus::ReadyToRestart,
+        DesktopUpdateStatus::Available,
+    ] {
+        status(&mut rt, state);
+        assert!(rt.find("update-status").is_none());
+        assert!(!texts(&rt).iter().any(|text| text == "Check for updates"));
+    }
 }
 
 #[test]
@@ -437,70 +424,22 @@ fn backspace_in_an_optional_recorder_turns_the_shortcut_off() {
 }
 
 #[test]
-fn choosing_an_update_channel_saves_it_and_checks_now() {
+fn update_channel_is_hidden_when_updater_is_disabled() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
     tap(&mut rt, "advanced-toggle");
-    assert_eq!(rt.state.settings.updates.channel, None);
-    let (other, index) = other_update_channel();
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(rt.state.settings.updates.channel, Some(other));
-    assert_eq!(saved(&rt), 1);
-    assert!(matches!(
-        sent(&rt),
-        [Request::Desktop(DesktopAction::CheckForUpdates)]
-    ));
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(
-        saved(&rt),
-        1,
-        "choosing the same channel again saves nothing"
-    );
-}
-
-/// The channel this build does not follow, and its option's index: the
-/// build's own channel depends on its version (a local build follows dev).
-fn other_update_channel() -> (crate::app_settings::UpdateChannel, usize) {
-    let build = crate::updater::build_channel();
-    let index = crate::app_settings::UpdateChannel::ALL
-        .iter()
-        .position(|channel| *channel != build)
-        .unwrap();
-    (crate::app_settings::UpdateChannel::ALL[index], index)
-}
-
-#[test]
-fn choosing_the_channel_in_effect_keeps_following_the_build() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    tap(&mut rt, "advanced-toggle");
-    assert_eq!(rt.state.settings.updates.channel, None);
-    let build = crate::updater::build_channel();
-    let index = crate::app_settings::UpdateChannel::ALL
-        .iter()
-        .position(|channel| *channel == build)
-        .unwrap();
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(rt.state.settings.updates.channel, None);
-    assert_eq!(saved(&rt), 0);
-    assert!(sent(&rt).is_empty());
-}
-
-#[test]
-fn installs_that_never_update_hide_the_update_channel() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    tap(&mut rt, "advanced-toggle");
-    assert!(rt.find("update-channel").is_some());
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::PackageManager;
-    }
-    rt.invalidate();
-    settle(&mut rt);
     assert!(rt.find("update-channel").is_none());
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::SourceBuild;
+    for state in [
+        DesktopUpdateStatus::Current,
+        DesktopUpdateStatus::PackageManager,
+        DesktopUpdateStatus::SourceBuild,
+    ] {
+        if let Some(view) = &mut rt.state.view {
+            view.update_status = state;
+        }
+        rt.invalidate();
+        settle(&mut rt);
+        assert!(rt.find("update-channel").is_none());
     }
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("update-channel").is_none());
 }
 
 #[test]
@@ -3772,7 +3711,7 @@ fn onboarding_downloads_the_model_through_the_service() {
             ..
         }]
     ));
-    assert!(texts(&rt).contains(&"Setting up Hex".to_owned()));
+    assert!(texts(&rt).contains(&"Setting up Awaz".to_owned()));
     // The service finishes: the model is installed and the practice opens.
     rt.state.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
     settle(&mut rt);
@@ -3780,10 +3719,10 @@ fn onboarding_downloads_the_model_through_the_service() {
     settle(&mut rt);
     let step = |rt: &Runtime<Ui>| rt.state.tour.as_ref().unwrap().flow.step();
     assert_eq!(step(&rt), crate::desktop::onboarding::Step::TryIt);
-    // The practice can be left with Done; Start using Hex closes onboarding.
+    // The practice can be left with Done; Start using Awaz closes onboarding.
     tap(&mut rt, "done");
     tap(&mut rt, "start-using-hex");
-    assert!(rt.state.tour.is_none(), "Start using Hex closes setup");
+    assert!(rt.state.tour.is_none(), "Start using Awaz closes setup");
     assert!(rt.state.first_run.is_none());
 }
 
@@ -3793,7 +3732,7 @@ fn a_found_model_moves_on_without_a_download_and_back_returns_to_it() {
     assert!(rt.find("model-list").is_some());
     tap(&mut rt, "model1");
     // The service saves the pick and has the found file ready: the list
-    // stays, with no "Setting up Hex" download page.
+    // stays, with no "Setting up Awaz" download page.
     rt.state.settings.transcription = TranscriptionSelection {
         model: TranscriptionModelId::ParakeetV3,
         language: "en".into(),
@@ -3805,7 +3744,7 @@ fn a_found_model_moves_on_without_a_download_and_back_returns_to_it() {
         shown.contains(&"Choose a speech model".to_owned()),
         "{shown:?}"
     );
-    assert!(!shown.contains(&"Setting up Hex".to_owned()), "{shown:?}");
+    assert!(!shown.contains(&"Setting up Awaz".to_owned()), "{shown:?}");
     assert!(
         shown.contains(&"Parakeet Unified English".to_owned()),
         "the rows stay"
@@ -3815,7 +3754,7 @@ fn a_found_model_moves_on_without_a_download_and_back_returns_to_it() {
     settle(&mut rt);
     let s = rt.state.first_run.as_ref().unwrap();
     assert!(s.had_model, "a model here needs no download pill");
-    assert!(!texts(&rt).contains(&"Setting up Hex".to_owned()));
+    assert!(!texts(&rt).contains(&"Setting up Awaz".to_owned()));
     // Back returns to the list to change the pick.
     tap(&mut rt, "back");
     assert!(rt.find("model-list").is_some());
@@ -4135,7 +4074,7 @@ fn with_no_model_found_onboarding_downloads_the_recommended_model_with_no_list()
         let shown = texts(&rt);
         assert!(rt.find("model-list").is_none(), "{scene}: no model list");
         assert!(
-            shown.contains(&"Setting up Hex".to_owned()),
+            shown.contains(&"Setting up Awaz".to_owned()),
             "{scene}: {shown:?}"
         );
         assert!(
@@ -4199,7 +4138,7 @@ fn the_microphone_field_names_the_input_in_use() {
 
 #[test]
 fn a_closed_lid_names_the_input_standing_in_for_the_built_in_microphone() {
-    let note = "MacBook Pro Microphone is off while the lid is closed, so Hex listens to Studio Display Microphone";
+    let note = "MacBook Pro Microphone is off while the lid is closed, so Awaz listens to Studio Display Microphone";
     let field = microphone_value;
     let mut rt = runtime("mac-microphone-lid-closed", true, TALL_SIZE);
     assert_eq!(
@@ -4226,7 +4165,7 @@ fn a_closed_lid_names_the_input_standing_in_for_the_built_in_microphone() {
 
 #[test]
 fn a_passed_over_bluetooth_default_names_the_input_in_use() {
-    let note = "Alex Pods is Bluetooth, so Hex listens to MacBook Pro Microphone";
+    let note = "Alex Pods is Bluetooth, so Awaz listens to MacBook Pro Microphone";
     let mut rt = runtime("mac-microphone-bluetooth", true, TALL_SIZE);
     assert_eq!(
         a11y_value(&rt, "microphone-control").as_deref(),

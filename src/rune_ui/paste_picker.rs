@@ -67,7 +67,7 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
     };
     // Installed whatever the lab says, hidden until a picker opens, so turning
     // Labs › Paste Last picker on applies without a restart.
-    let spec = OverlaySpec::new("Hex Paste Last", (view::CARD_W, 560.0), panel)
+    let spec = OverlaySpec::new("Awaz Paste Last", (view::CARD_W, 560.0), panel)
         .options(OverlayOptions {
             placement: Some(OverlayPlacement::FullScreen),
             input: OverlayInput::Regions,

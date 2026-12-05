@@ -2369,7 +2369,7 @@ mod tests {
         assert_eq!(
             accessibility_state(false, true, true),
             PermissionState::NeedsSettings,
-            "27.3: AX trust no longer proves Hex may post ⌘V"
+            "27.3: AX trust no longer proves Awaz may post ⌘V"
         );
         assert_eq!(
             accessibility_state(true, false, true),
@@ -2401,7 +2401,7 @@ mod tests {
         // keeps its launch-time answer, so only a restart can read the grant.
         flow.set_accessibility_stale(true);
         assert_eq!(flow.view().accessibility, ItemStatus::Restart);
-        assert!(flow.view().restart, "Restart Hex is the way forward");
+        assert!(flow.view().restart, "Restart Awaz is the way forward");
         assert_eq!(
             flow.on(Input::Grant(SetupItem::Accessibility)),
             Effect::ShowGuide(PermissionKind::Accessibility),
@@ -2441,7 +2441,10 @@ mod tests {
         after.set_post_event_restart_done(false);
         after.set_accessibility_stale(true);
         assert_eq!(after.view().accessibility, ItemStatus::Restart);
-        assert!(after.view().restart, "a new cycle offers Restart Hex again");
+        assert!(
+            after.view().restart,
+            "a new cycle offers Restart Awaz again"
+        );
     }
 
     #[test]
@@ -2719,7 +2722,10 @@ mod tests {
             "in-flight relaunch suppresses double-click"
         );
         assert_eq!(setup.on(Input::RelaunchFailed), Effect::None);
-        assert!(setup.view().restart, "failed relaunch restores Restart Hex");
+        assert!(
+            setup.view().restart,
+            "failed relaunch restores Restart Awaz"
+        );
         assert!(!setup.view().reopen);
         assert_eq!(setup.on(Input::Restart), Effect::Relaunch);
 

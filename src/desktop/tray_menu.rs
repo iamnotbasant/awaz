@@ -119,13 +119,13 @@ mod tray {
         pub(crate) fn new(
             listening: bool,
             state: Option<VoiceState>,
-            update: &DesktopUpdateStatus,
+            _update: &DesktopUpdateStatus,
             models: Vec<ModelMenuEntry>,
         ) -> Self {
             Self {
                 listening,
                 state: state.filter(|_| listening),
-                update: crate::updater::offer(update),
+                update: None,
                 models,
                 meetings: None,
                 dictation_audio: None,
@@ -142,13 +142,13 @@ mod tray {
 
         pub(crate) fn tooltip(&self) -> &'static str {
             if self.recording() {
-                tr("Hex Dictation: recording")
+                tr("Awaz Dictation: recording")
             } else if self.transcribing() {
-                tr("Hex Dictation: transcribing")
+                tr("Awaz Dictation: transcribing")
             } else if self.update.is_some() {
-                tr("Hex Dictation: update available")
+                tr("Awaz Dictation: update available")
             } else {
-                tr("Hex Dictation")
+                tr("Awaz Dictation")
             }
         }
 
@@ -166,7 +166,7 @@ mod tray {
                 menu.push(TrayItem::action("status", status).enabled(false));
                 menu.push(TrayItem::Separator);
             }
-            menu.push(TrayItem::action("show", tr("Show Hex")));
+            menu.push(TrayItem::action("show", tr("Show Awaz")));
             menu.push(
                 TrayItem::action("paste-last", tr("Paste last dictation")).enabled(self.listening),
             );
@@ -231,17 +231,18 @@ mod tray {
                     TrayItem::action("update", offer.label.clone())
                 }
             }));
-            menu.push(TrayItem::action("toggle", tr("Enable / Disable Hex")));
-            menu.push(TrayItem::action("quit", tr("Quit Hex")));
+            menu.push(TrayItem::action("toggle", tr("Enable / Disable Awaz")));
+            menu.push(TrayItem::action("quit", tr("Quit Awaz")));
             menu
         }
     }
 
     /// What the update item does for `status`, if it shows.
+    #[allow(dead_code)]
     pub(crate) fn update_action(
-        status: &DesktopUpdateStatus,
+        _status: &DesktopUpdateStatus,
     ) -> Option<crate::desktop::host::DesktopAction> {
-        crate::updater::offer(status).map(|offer| offer.action)
+        None
     }
 }
 
@@ -314,7 +315,6 @@ mod tests {
                 "paste-last",
                 "models",
                 model_id.as_str(),
-                "update",
                 "toggle",
                 "quit"
             ]
@@ -328,7 +328,7 @@ mod tests {
             Some(TrayCommand::PasteLast)
         );
         assert_eq!(TrayCommand::from_id("status"), None);
-        assert_eq!(view.tooltip(), "Hex Dictation: recording");
+        assert_eq!(view.tooltip(), "Awaz Dictation: recording");
         // Meetings on adds its items after Paste last dictation.
         let meeting = TrayView {
             meetings: Some(MeetingTray::Recording),
@@ -403,42 +403,30 @@ mod tests {
         ] {
             assert!(!enabled.contains(&meeting_id(disabled)));
         }
-        // Restart to update is dimmed under its own id while a meeting
-        // records or stops; Download update stays enabled.
-        for held in [MeetingTray::Recording, MeetingTray::Stopping] {
-            let held_view = TrayView {
-                meetings: Some(held),
-                ..view.clone()
-            };
-            assert!(
-                matches!(
-                    held_view.menu().into_iter().find(|item| matches!(
-                        item,
-                        rune::TrayItem::Action { id, .. } if id == "update-held"
-                    )),
-                    Some(rune::TrayItem::Action { enabled: false, .. })
-                ),
-                "{held:?} holds Restart to update"
-            );
-        }
-        assert_eq!(TrayCommand::from_id("update-held"), None);
+        // Disabled updater leaves no update item in the tray even when
+        // ReadyToRestart or Available is passed in.
+        assert!(
+            !view
+                .menu()
+                .into_iter()
+                .any(|item| matches!(item, rune::TrayItem::Action { id, .. } if id == "update" || id == "update-held"))
+        );
         let download_in_meeting = TrayView {
             meetings: Some(MeetingTray::Recording),
             ..TrayView::new(true, None, &DesktopUpdateStatus::Available, Vec::new())
         };
-        assert!(matches!(
-            download_in_meeting.menu().into_iter().find(|item| matches!(
-                item,
-                rune::TrayItem::Action { id, .. } if id == "update"
-            )),
-            Some(rune::TrayItem::Action { enabled: true, .. })
-        ));
+        assert!(
+            !download_in_meeting
+                .menu()
+                .into_iter()
+                .any(|item| matches!(item, rune::TrayItem::Action { id, .. } if id == "update"))
+        );
         let stopped = TrayView::new(
             false,
             Some(VoiceState::Dictating),
             &DesktopUpdateStatus::Current,
             Vec::new(),
         );
-        assert_eq!(stopped.tooltip(), "Hex Dictation");
+        assert_eq!(stopped.tooltip(), "Awaz Dictation");
     }
 }

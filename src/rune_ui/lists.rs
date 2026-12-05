@@ -500,7 +500,7 @@ pub(super) fn permission_control(
         PermissionControl::Restart => (
             None,
             12.0,
-            button(p, key, tr("Restart Hex"), kind, move |ui: &mut Ui, _| {
+            button(p, key, tr("Restart Awaz"), kind, move |ui: &mut Ui, _| {
                 allow(ui)
             }),
         ),

@@ -1,14 +1,14 @@
-//! `hex.com`, the console entry point of Hex on Windows. `hex.exe` is a GUI
-//! program so launching Hex opens no console window (#850), but shells don't
-//! wait for a GUI program or capture its output. A terminal resolves `hex` to
-//! `hex.com` first (PATHEXT lists .COM before .EXE), and this runs `hex.exe`
+//! `awaz.com`, the console entry point of Awaz on Windows. `awaz.exe` is a GUI
+//! program so launching Awaz opens no console window (#850), but shells don't
+//! wait for a GUI program or capture its output. A terminal resolves `awaz` to
+//! `awaz.com` first (PATHEXT lists .COM before .EXE), and this runs `awaz.exe`
 //! with the same arguments, standard handles, and console, waits for it, and
-//! exits with its code. Opening the app (`hex`, `hex app [--hidden]`) doesn't
+//! exits with its code. Opening the app (`awaz`, `awaz app [--hidden]`) doesn't
 //! wait: the app stays resident, so the terminal returns once it starts, as
 //! it would for a GUI program.
 //!
-//! It finds `hex.exe` beside itself (`versions\<version>\hex.com`), or, as
-//! the copy in `%APPDATA%\hex\bin` that PATH names, the version
+//! It finds `awaz.exe` beside itself (`versions\<version>\awaz.com`), or, as
+//! the copy in `%APPDATA%\awaz\bin` that PATH names, the version
 //! `current-version` points at.
 
 #[cfg(windows)]
@@ -30,17 +30,17 @@ fn main() {
     // SAFETY: registers a handler that lives for the whole process.
     unsafe { SetConsoleCtrlHandler(Some(wait_for_hex), TRUE) };
 
-    let hex = match std::env::current_exe().map(|path| locate(&path)) {
-        Ok(Some(hex)) => hex,
+    let awaz = match std::env::current_exe().map(|path| locate(&path)) {
+        Ok(Some(awaz)) => awaz,
         _ => {
-            eprintln!("hex: couldn't find hex.exe; reinstall Hex from anoma.ly/hex");
+            eprintln!("awaz: couldn't find awaz.exe; reinstall Awaz");
             std::process::exit(1);
         }
     };
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
-    let mut command = std::process::Command::new(&hex);
+    let mut command = std::process::Command::new(&awaz);
     command.args(&arguments);
-    keep_standard_handles_to_hex_exe();
+    keep_standard_handles_to_awaz_exe();
     let result = if opens_app(&arguments) {
         command.spawn().map(|_| 0)
     } else {
@@ -49,21 +49,21 @@ fn main() {
     match result {
         Ok(code) => std::process::exit(code),
         Err(error) => {
-            eprintln!("hex: couldn't start {}: {error}", hex.display());
+            eprintln!("awaz: couldn't start {}: {error}", awaz.display());
             std::process::exit(1);
         }
     }
 }
 
 /// Windows hands a child every inheritable handle its parent holds. std
-/// gives `hex.exe` inheritable copies of these standard handles as its own,
+/// gives `awaz.exe` inheritable copies of these standard handles as its own,
 /// but the originals (inheritable when a shell passed in a pipe) would reach
-/// `hex.exe` too, under values it never sees as standard handles, and from
-/// there the resident Hex that `hex start` and `hex restart` open: the
+/// `awaz.exe` too, under values it never sees as standard handles, and from
+/// there the resident Awaz that `awaz start` and `awaz restart` open: the
 /// caller's pipe would stay open, and the shell reading it waiting, for as
-/// long as Hex runs. So only the copies cross into `hex.exe`.
+/// long as Awaz runs. So only the copies cross into `awaz.exe`.
 #[cfg(windows)]
-fn keep_standard_handles_to_hex_exe() {
+fn keep_standard_handles_to_awaz_exe() {
     use windows_sys::Win32::Foundation::{
         HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE, SetHandleInformation,
     };
@@ -94,16 +94,16 @@ fn opens_app(arguments: &[std::ffi::OsString]) -> bool {
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("hex-console is Hex's Windows console entry point");
+    eprintln!("awaz-console is Awaz's Windows console entry point");
     std::process::exit(2);
 }
 
-/// `hex.exe` beside `console`, or in the version `current-version` beside
+/// `awaz.exe` beside `console`, or in the version `current-version` beside
 /// its folder names.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn locate(console: &std::path::Path) -> Option<std::path::PathBuf> {
     let folder = console.parent()?;
-    let beside = folder.join("hex.exe");
+    let beside = folder.join("awaz.exe");
     if beside.is_file() {
         return Some(beside);
     }
@@ -114,7 +114,7 @@ fn locate(console: &std::path::Path) -> Option<std::path::PathBuf> {
         && version
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || b".+_-".contains(&byte));
-    let current = support.join("versions").join(version).join("hex.exe");
+    let current = support.join("versions").join(version).join("awaz.exe");
     (named && current.is_file()).then_some(current)
 }
 
@@ -137,22 +137,22 @@ mod tests {
     }
 
     #[test]
-    fn finds_hex_beside_it_or_through_current_version() {
-        let root = std::env::temp_dir().join(format!("hex-console-{}", std::process::id()));
+    fn finds_awaz_beside_it_or_through_current_version() {
+        let root = std::env::temp_dir().join(format!("awaz-console-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let version = root.join("versions").join("3.4.0");
+        let version = root.join("versions").join("1.0.0");
         std::fs::create_dir_all(&version).unwrap();
         std::fs::create_dir_all(root.join("bin")).unwrap();
-        std::fs::write(version.join("hex.exe"), b"").unwrap();
+        std::fs::write(version.join("awaz.exe"), b"").unwrap();
 
         assert_eq!(
-            locate(&version.join("hex.com")),
-            Some(version.join("hex.exe"))
+            locate(&version.join("awaz.com")),
+            Some(version.join("awaz.exe"))
         );
-        let bin = root.join("bin").join("hex.com");
+        let bin = root.join("bin").join("awaz.com");
         assert_eq!(locate(&bin), None, "no current-version yet");
-        std::fs::write(root.join("current-version"), "3.4.0\n").unwrap();
-        assert_eq!(locate(&bin), Some(version.join("hex.exe")));
+        std::fs::write(root.join("current-version"), "1.0.0\n").unwrap();
+        assert_eq!(locate(&bin), Some(version.join("awaz.exe")));
         std::fs::write(root.join("current-version"), "..\\..\\elsewhere").unwrap();
         assert_eq!(
             locate(&bin),

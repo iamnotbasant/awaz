@@ -20,7 +20,7 @@ there: each element's role, title, description, value, DOM id and DOM classes. \
 It exists to measure what a call app's tiles expose (names, mute state, a \
 speaking mark) and what one read costs. Dev builds only.
 
-The read runs in the running Hex, which holds the Accessibility grant; this \
+The read runs in the running Awaz, which holds the Accessibility grant; this \
 command asks it over the local API and writes the file itself. Every window \
 the app lists is read, in front or not.
 
@@ -28,7 +28,7 @@ It only reads: it never clicks, focuses, raises or types.
 
 PRIVACY: the output holds other people's names and whatever text is on \
 screen. It is written only to the path given to --out, readable by you alone \
-(0600). Hex's logs get counts and timings, never the tree.
+(0600). Awaz's logs get counts and timings, never the tree.
 
 WEB CONTENT: a Chromium or Electron app (Slack, Teams, Chrome, Arc, Brave, \
 Edge) builds its web accessibility tree only when an assistive app asks. This \

@@ -47,7 +47,7 @@ const ROUTE_CHECK: Duration = Duration::from_secs(2);
 const SILENT_PACKET: usize = SAMPLE_RATE as usize / 10;
 /// The PipeWire node every system audio monitor presents.
 const NODE_NAME: &str = "hex-meeting-system-audio";
-const NODE_DESCRIPTION: &str = "Hex meeting system audio";
+const NODE_DESCRIPTION: &str = "Awaz meeting system audio";
 
 /// Fails until `pw-record`, which hears the other participants, is installed.
 pub(super) fn ensure_system_audio() -> Result<()> {
@@ -55,7 +55,7 @@ pub(super) fn ensure_system_audio() -> Result<()> {
         Ok(())
     } else {
         Err(eyre!(
-            "Install PipeWire's pw-record (the pipewire-audio package) so Hex can hear the other participants, then try again"
+            "Install PipeWire's pw-record (the pipewire-audio package) so Awaz can hear the other participants, then try again"
         ))
     }
 }
@@ -958,7 +958,7 @@ mod tests {
         assert_eq!(
             properties(None, 0),
             "{ stream.capture.sink = true node.name = hex-meeting-system-audio \
-             node.description = \"Hex meeting system audio\" }"
+             node.description = \"Awaz meeting system audio\" }"
         );
         // A targeted capture names its own node, never falls back to the
         // default output, and folds those flags into the property string.
@@ -966,7 +966,7 @@ mod tests {
         assert_eq!(
             properties(Some(&sink), 2),
             "{ stream.capture.sink = true node.name = hex-meeting-system-audio-2 \
-             node.description = \"Hex meeting system audio\" \
+             node.description = \"Awaz meeting system audio\" \
              node.dont-fallback = true node.dont-reconnect = true \
              target.object = \"bluez_output.AA_BB_CC_DD_EE_FF.1\" }"
         );
@@ -976,7 +976,7 @@ mod tests {
         assert_eq!(
             properties(Some(&node), 3),
             "{ node.name = hex-meeting-system-audio-3 \
-             node.description = \"Hex meeting system audio\" \
+             node.description = \"Awaz meeting system audio\" \
              node.dont-fallback = true node.dont-reconnect = true \
              target.object = \"118\" }"
         );

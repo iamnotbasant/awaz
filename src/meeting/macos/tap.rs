@@ -194,7 +194,7 @@ fn tap_description(recorded: &Recorded, muted: bool) -> Retained<CATapDescriptio
                 )
             }
         };
-        description.setName(&NSString::from_str("Hex meeting system audio"));
+        description.setName(&NSString::from_str("Awaz meeting system audio"));
         description.setPrivate(true);
         description.setMuteBehavior(if muted {
             CATapMuteBehavior::MutedWhenTapped
@@ -206,7 +206,7 @@ fn tap_description(recorded: &Recorded, muted: bool) -> Retained<CATapDescriptio
 }
 
 fn create_aggregate(tap_uid: &NSString, recorded: &Recorded) -> Result<AudioObjectID> {
-    let name = "Hex Meeting System Audio";
+    let name = "Awaz Meeting System Audio";
     match recorded {
         Recorded::Device(device_uid) => {
             let device_uid = NSString::from_str(device_uid);

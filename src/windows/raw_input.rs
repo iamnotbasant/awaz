@@ -34,7 +34,7 @@ pub(crate) fn stop_raw_keyboard_input() {
     if unsafe { RegisterRawInputDevices(&device, 1, size) } == 0 {
         tracing::warn!(
             error = %std::io::Error::last_os_error(),
-            "could not stop raw keyboard input; screen reader keys may not work while Hex is in front"
+            "could not stop raw keyboard input; screen reader keys may not work while Awaz is in front"
         );
     }
 }

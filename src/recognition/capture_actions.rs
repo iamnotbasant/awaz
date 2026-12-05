@@ -341,7 +341,7 @@ pub(super) fn control_dictation(
                     hotkeys.keep_print(print);
                     ControlReply::done("Recording; the transcript comes back here when it ends")
                 } else {
-                    ControlReply::done("Recording; `hex dictation stop` or the shortcut finishes")
+                    ControlReply::done("Recording; `awaz dictation stop` or the shortcut finishes")
                 }
             } else {
                 hotkeys.suspend(Shortcut::Dictation);
@@ -400,7 +400,7 @@ pub(super) fn control_dictation(
                 ),
                 finished => finish_reply(
                     Some(finished),
-                    "Finished recording; Hex pastes the text when it's ready",
+                    "Finished recording; Awaz pastes the text when it's ready",
                 ),
             }
         }

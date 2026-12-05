@@ -1,14 +1,14 @@
-# Hex Custom Transformations
+# Awaz Custom Transformations
 
-<!-- Hex writes this file and replaces it when it changes. -->
+<!-- Awaz writes this file and replaces it when it changes. -->
 
-This folder configures custom text transformations for Hex. Edit `hex.config.ts` (or `hex.config.js`; keep only one). `hex.d.ts` types `@hex/commands` and is managed by Hex.
+This folder configures custom text transformations for Awaz. Edit `hex.config.ts` (or `hex.config.js`; keep only one). `hex.d.ts` types `@hex/commands` and is managed by Awaz.
 
-Hex runs the config in an embedded QuickJS engine and hot-reloads after local `.ts`/`.js`/`.json` edits (type annotations are erased in place; enums, namespaces, parameter properties, and `import x = require()` are unsupported). No Node, Bun, or npm packages are used.
+Awaz runs the config in an embedded QuickJS engine and hot-reloads after local `.ts`/`.js`/`.json` edits (type annotations are erased in place; enums, namespaces, parameter properties, and `import x = require()` are unsupported). No Node, Bun, or npm packages are used.
 
 - Allowed imports: `@hex/commands`, `node:child_process` (`exec`, `execFile`), `node:util` (`promisify`), and relative files (`./lib.ts`, `./data.json`).
-- `fetch` and `node:child_process` run only after you approve the config in Hex's Output pane (pass dictated text via `execFile` args/`input`, never a shell string).
-- Check types locally with `npx -y -p typescript tsc`. Full contract, limits, and examples: https://anoma.ly/hex/docs/transforms
+- `fetch` and `node:child_process` run only after you approve the config in Awaz's Output pane (pass dictated text via `execFile` args/`input`, never a shell string).
+- Check types locally with `npx -y -p typescript tsc`. Full contract, limits, and examples: https://github.com/iamnotbasant/awaz/blob/awaz-1.0.0/site/public/docs/transforms.md
 
 ```ts
 import { defineHexConfig } from "@hex/commands"

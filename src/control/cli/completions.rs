@@ -25,7 +25,7 @@ pub(super) fn run(shell: Shell, mut top_level: Command) -> u8 {
 /// `hex`.
 fn script(shell: Shell, command: &mut Command) -> Vec<u8> {
     let mut script = Vec::new();
-    clap_complete::generate(shell, command, "hex", &mut script);
+    clap_complete::generate(shell, command, "awaz", &mut script);
     script
 }
 
@@ -38,7 +38,7 @@ mod tests {
     /// subcommands are the flattened [`super::super::ControlCli`] beside that
     /// OS's own.
     #[derive(Parser)]
-    #[command(name = "hex")]
+    #[command(name = "awaz")]
     struct Top {
         #[command(subcommand)]
         command: Option<TopCommand>,

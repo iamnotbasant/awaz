@@ -1,11 +1,7 @@
-//! Windows installs: the per-user version layout our installers receipt
-//! (`%APPDATA%\hex\install.json`) updates itself by staging the
-//! new `hex.exe` and its console entry point `hex.com` (crates/console) into
-//! their own version directory and switching the `current-version` pointer.
-//! `bin\hex.com`, the copy PATH names, follows. Before anything runs, every
-//! download must carry a valid Authenticode signature from Anomaly's
-//! Artifact Signing identity. Administrators turn updates off with the
-//! `DisableUpdates` policy value.
+#![allow(dead_code)]
+//! Windows installs: the per-user version layout our installer creates
+//! (`%APPDATA%\awaz\install.json`) with `awaz.exe` and its console entry point
+//! `awaz.com` (crates/console). In-app updates are disabled in Awaz 1.0.0.
 
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -32,16 +28,13 @@ pub const DOWNLOAD_TARGET: &str = "windows-x64-setup";
 #[cfg(target_arch = "aarch64")]
 pub const DOWNLOAD_TARGET: &str = "windows-arm64-setup";
 
-/// The common name of the certificate Azure Artifact Signing issues to
-/// Anomaly (as on OpenCode's signed Windows builds); updates signed by
-/// anyone else are refused.
-pub const AUTHENTICODE_SIGNER: &str = "Anomaly Innovations, Inc https://anoma.ly/";
-/// `HKLM` (or `HKCU`) `\SOFTWARE\Policies\Anomaly\Hex`, value `DisableUpdates`.
-const POLICY_KEY: &str = r"SOFTWARE\Policies\Anomaly\Hex";
+pub const AUTHENTICODE_SIGNER: &str = "Awaz";
+/// `HKLM` (or `HKCU`) `\SOFTWARE\Policies\Awaz`, value `DisableUpdates`.
+const POLICY_KEY: &str = r"SOFTWARE\Policies\Awaz";
 /// The Apps & Features entry that packaging/windows/hex.iss registers.
-const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6ED48C92-5177-41F4-B8D6-37B7B02CFDF4}_is1";
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{8D4A2E71-9C3B-4F62-B518-2A7E4C9D3B10}_is1";
 
-/// The activated `hex.exe`.
+/// The activated `awaz.exe`.
 #[derive(Clone, Debug)]
 pub struct Staged(PathBuf);
 
@@ -52,12 +45,11 @@ impl Staged {
     }
 }
 
-/// Why this copy of Hex can't update itself; the window says so beside
-/// Download update, with what to do.
+/// Why this copy of Awaz can't update itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Ineligible {
     /// Not running from `<support>\versions\<version>`: a downloaded or
-    /// copied `hex.exe`, or a build.
+    /// copied `awaz.exe`, or a build.
     NotInstalled,
     /// The data folder is outside the user's own profile.
     OutsideProfile,
@@ -69,34 +61,24 @@ impl Ineligible {
     fn message(self) -> &'static str {
         match self {
             Self::NotInstalled => {
-                "This copy of Hex can't update itself because the Hex installer didn't install it. Install Hex from anoma.ly/hex to get updates in the app."
+                "Awaz updates are installed manually with a newer Awaz installer."
             }
             Self::OutsideProfile => {
-                "This copy of Hex can't update itself because it's installed outside your user folder. Reinstall Hex from anoma.ly/hex to get updates in the app."
+                "Awaz updates are installed manually with a newer Awaz installer."
             }
-            Self::Receipt => {
-                "This copy of Hex can't update itself because its install record is from another installer. Reinstall Hex from anoma.ly/hex to get updates in the app."
-            }
+            Self::Receipt => "Awaz updates are installed manually with a newer Awaz installer.",
         }
     }
 }
 
-/// Only a receipted install running from `<support>\versions\<version>`
-/// inside the user's own profile updates itself: default profile ACLs deny
-/// other users write access there.
+/// In-app updates are disabled in Awaz 1.0.0.
 pub fn method() -> Method {
-    match eligibility() {
-        Ok(channel) => Method::Direct { channel },
-        Err(why) => {
-            tracing::warn!(?why, "this Hex can't update itself");
-            Method::Unknown
-        }
-    }
+    Method::Unknown
 }
 
-/// What the window shows when this Hex can't update itself.
+/// In-app updates are disabled in Awaz 1.0.0.
 pub fn blocked() -> Option<&'static str> {
-    eligibility().err().map(Ineligible::message)
+    None
 }
 
 fn eligibility() -> std::result::Result<String, Ineligible> {
@@ -220,8 +202,8 @@ pub fn stage(file: &Path, console: Option<&Path>, version: &str) -> Result<Stage
         .open(support.join("updates").join("update.lock"))?;
     lock.try_lock_exclusive()
         .wrap_err("another Windows update is already in progress")?;
-    let staging = support.join("updates").join("hex.exe.staging");
-    let console_staging = support.join("updates").join("hex.com.staging");
+    let staging = support.join("updates").join("awaz.exe.staging");
+    let console_staging = support.join("updates").join("awaz.com.staging");
     let _ = fs::remove_file(&staging);
     let _ = fs::remove_file(&console_staging);
     // Both paths live under %APPDATA%\hex\updates on the same NTFS volume:
@@ -250,15 +232,15 @@ pub fn stage(file: &Path, console: Option<&Path>, version: &str) -> Result<Stage
     // A release without hex.com keeps the one in bin, which finds hex.exe
     // through current-version.
     if console.is_some()
-        && let Err(error) = publish_console(&support, &executable.with_file_name("hex.com"))
+        && let Err(error) = publish_console(&support, &executable.with_file_name("awaz.com"))
     {
-        tracing::warn!(%error, "could not put the updated hex.com on PATH");
+        tracing::warn!(%error, "could not put the updated awaz.com on PATH");
     }
     if let Err(error) = crate::windows::login_item::repoint(&executable) {
-        tracing::warn!(%error, "could not repoint Launch at login to the updated Hex");
+        tracing::warn!(%error, "could not repoint Launch at login to the updated Awaz");
     }
     if let Err(error) = repoint_shortcuts(&support, &executable) {
-        tracing::warn!(%error, "could not repoint shortcuts to the updated Hex");
+        tracing::warn!(%error, "could not repoint shortcuts to the updated Awaz");
     }
     if let Err(error) = update_uninstall_entry(version) {
         tracing::warn!(%error, "could not update the Apps & Features version");
@@ -420,7 +402,7 @@ const SHORTCUT_REPOINT_SCRIPT: &str = "\
     $programs = $env:HEX_PROGRAMS; \
     if ($programs) { \
       try { \
-        $managed = Join-Path $programs 'Hex.lnk'; \
+        $managed = Join-Path $programs 'Awaz.lnk'; \
         $broken = $false; \
         if (Test-Path -LiteralPath $managed -PathType Leaf -ErrorAction SilentlyContinue) { \
           try { $existing = $shell.CreateShortcut($managed); if (-not [string]$existing.TargetPath) { $broken = $true } } catch { $broken = $true } } \
@@ -430,7 +412,7 @@ const SHORTCUT_REPOINT_SCRIPT: &str = "\
           $fresh = $shell.CreateShortcut($temp); \
           $fresh.TargetPath = $executable; \
           $fresh.Arguments = 'app'; \
-          $fresh.Description = 'Hex managed install'; \
+          $fresh.Description = 'Awaz managed install'; \
           $fresh.WorkingDirectory = $working; \
           $fresh.Save(); \
           $fs = [IO.File]::Open($temp, 'Open', 'ReadWrite'); \
@@ -455,7 +437,7 @@ const SHORTCUT_REPOINT_SCRIPT: &str = "\
             $s = $shell.CreateShortcut($file.FullName); \
             $target = [string]$s.TargetPath; \
             if (-not $target -or -not $target.StartsWith($versions, [StringComparison]::OrdinalIgnoreCase)) { continue } \
-            if ([IO.Path]::GetFileName($target) -ine 'hex.exe') { continue } \
+            if ([IO.Path]::GetFileName($target) -ine 'awaz.exe') { continue } \
             $relative = $target.Substring($versions.Length).Split('\\'); \
             if ($relative.Count -ne 2 -or -not $relative[0]) { continue } \
             $matched = $true; \
@@ -469,7 +451,7 @@ const SHORTCUT_REPOINT_SCRIPT: &str = "\
             $cleanIcon = [Environment]::ExpandEnvironmentVariables($iconPath.Trim().Trim('\"')); \
             if ($cleanIcon.StartsWith($versions, [StringComparison]::OrdinalIgnoreCase)) { \
               $iconRelative = $cleanIcon.Substring($versions.Length).Split('\\'); \
-              if ($iconRelative.Count -eq 2 -and $iconRelative[0] -and $iconRelative[1] -ieq 'hex.exe') { \
+              if ($iconRelative.Count -eq 2 -and $iconRelative[0] -and $iconRelative[1] -ieq 'awaz.exe') { \
                 $index = if ($comma -ge 0) { $icon.Substring($comma) } else { ',0' }; \
                 $newIcon = $executable + $index; \
                 if (-not [string]::Equals($icon, $newIcon, [StringComparison]::OrdinalIgnoreCase)) { $changed = $true } } } \
@@ -539,53 +521,52 @@ fn validate_executable(path: &Path, version: &str) -> Result<()> {
     Ok(())
 }
 
-/// `hex.com --version` runs the `hex.exe` beside it and reports its version.
+/// `awaz.com --version` runs the `awaz.exe` beside it and reports its version.
 fn validate_console(path: &Path, version: &str) -> Result<()> {
     let output = background_process::command(path)
         .arg("--version")
         .stdin(Stdio::null())
         .output()
-        .wrap_err("could not start the downloaded hex.com")?;
+        .wrap_err("could not start the downloaded awaz.com")?;
     if !output.status.success()
         || String::from_utf8_lossy(&output.stdout)
             .split_whitespace()
             .last()
             != Some(version)
     {
-        bail!("the downloaded hex.com doesn't run this version's hex.exe");
+        bail!("the downloaded awaz.com doesn't run this version's awaz.exe");
     }
     Ok(())
 }
 
-/// Whether this install lacks `hex.com` beside the running `hex.exe` or in
-/// `bin`: Setup and updaters before it installed only `hex.exe`.
+/// Whether this install lacks `awaz.com` beside the running `awaz.exe` or in
+/// `bin`.
 pub fn console_missing() -> bool {
     let (Ok(executable), Ok(support)) = (std::env::current_exe(), crate::app_paths::support_dir())
     else {
         return false;
     };
-    !executable.with_file_name("hex.com").is_file()
-        || !support.join("bin").join("hex.com").is_file()
+    !executable.with_file_name("awaz.com").is_file()
+        || !support.join("bin").join("awaz.com").is_file()
 }
 
-/// Adds a release's verified `hex.com` beside the running `hex.exe` and on
-/// PATH, for an install whose updater predates it. hex.com only starts the
-/// `hex.exe` beside it, so any release's copy serves this version.
+/// Adds a release's verified `awaz.com` beside the running `awaz.exe` and on
+/// PATH.
 pub fn install_console(file: &Path) -> Result<()> {
     verify_authenticode(file, AUTHENTICODE_SIGNER)?;
     let support = crate::app_paths::support_dir()?;
-    let beside = std::env::current_exe()?.with_file_name("hex.com");
+    let beside = std::env::current_exe()?.with_file_name("awaz.com");
     replace_file(file, &beside)?;
     validate_console(&beside, crate::VERSION)?;
     publish_console(&support, &beside)
 }
 
-/// Copies `console` to `bin\hex.com` and keeps `bin` on the user's PATH,
-/// where a terminal finds `hex` across updates.
+/// Copies `console` to `bin\awaz.com` and keeps `bin` on the user's PATH,
+/// where a terminal finds `awaz`.
 fn publish_console(support: &Path, console: &Path) -> Result<()> {
     let bin = support.join("bin");
     fs::create_dir_all(&bin)?;
-    replace_file(console, &bin.join("hex.com"))?;
+    replace_file(console, &bin.join("awaz.com"))?;
     add_to_path(&bin)
 }
 
@@ -651,7 +632,7 @@ fn add_to_path(folder: &Path) -> Result<()> {
     let vtype = existing.map_or(REG_EXPAND_SZ, |value| value.vtype);
     environment
         .set_raw_value("Path", &RegValue { bytes, vtype })
-        .wrap_err("could not add Hex to PATH")?;
+        .wrap_err("could not add Awaz to PATH")?;
     let name: Vec<u16> = "Environment".encode_utf16().chain([0]).collect();
     // SAFETY: `name` is NUL-terminated and outlives the call; a hung window
     // is skipped after the timeout.
@@ -697,16 +678,16 @@ pub(super) fn activate(
     let versions = support.join("versions");
     let version_dir = versions.join(version);
     fs::create_dir_all(&version_dir)?;
-    let executable = version_dir.join("hex.exe");
-    let staged = version_dir.join("hex.exe.partial");
+    let executable = version_dir.join("awaz.exe");
+    let staged = version_dir.join("awaz.exe.partial");
     let _ = fs::remove_file(&staged);
     crate::durable::rename_atomic(staging, &staged)?;
     // FlushFileBuffers requires write access on Windows, unlike fsync.
     sync_file(&staged)?;
     crate::durable::rename_atomic(&staged, &executable)?;
     if let Some(console) = console {
-        let installed = version_dir.join("hex.com");
-        let staged = version_dir.join("hex.com.partial");
+        let installed = version_dir.join("awaz.com");
+        let staged = version_dir.join("awaz.com.partial");
         let _ = fs::remove_file(&staged);
         crate::durable::rename_atomic(console, &staged)?;
         sync_file(&staged)?;
@@ -734,7 +715,7 @@ pub(super) fn activate(
             && is_version_name(name)
             && let Err(error) = fs::remove_dir_all(entry.path())
         {
-            tracing::warn!(%error, path = %entry.path().display(), "could not prune an old Hex version");
+            tracing::warn!(%error, path = %entry.path().display(), "could not prune an old Awaz version");
         }
     }
     Ok(executable)
@@ -767,7 +748,7 @@ pub fn restart_into(staged: &Staged) -> Result<()> {
     cmd.creation_flags(base_flags | CREATE_BREAKAWAY_FROM_JOB)
         .spawn()
         .or_else(|_| cmd.creation_flags(base_flags).spawn())
-        .wrap_err("could not schedule the updated Hex version")?;
+        .wrap_err("could not schedule the updated Awaz version")?;
     Ok(())
 }
 
@@ -791,12 +772,12 @@ mod tests {
     /// A profile with `<profile>\hex\versions\3.3.0\hex.exe`, the layout both
     /// Setup.exe and install-windows.ps1 create (#1352).
     fn installed(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-        let profile = std::env::temp_dir().join(format!("hex-win-{name}-{}", std::process::id()));
+        let profile = std::env::temp_dir().join(format!("awaz-win-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&profile);
-        let support = profile.join("hex");
-        fs::create_dir_all(support.join(r"versions\3.3.0")).unwrap();
-        let executable = support.join(r"versions\3.3.0\hex.exe");
-        fs::write(&executable, b"hex").unwrap();
+        let support = profile.join("awaz");
+        fs::create_dir_all(support.join(r"versions\1.0.0")).unwrap();
+        let executable = support.join(r"versions\1.0.0\awaz.exe");
+        fs::write(&executable, b"awaz").unwrap();
         let canonical = |path: &Path| path.canonicalize().unwrap();
         (
             canonical(&profile),
@@ -809,8 +790,8 @@ mod tests {
     fn the_installed_layout_is_eligible_and_others_say_why() {
         let (profile, support, executable) = installed("layout");
         assert_eq!(check_layout(&executable, &support, &profile), Ok(()));
-        let loose = profile.join("hex.exe");
-        fs::write(&loose, b"hex").unwrap();
+        let loose = profile.join("awaz.exe");
+        fs::write(&loose, b"awaz").unwrap();
         assert_eq!(
             check_layout(&loose.canonicalize().unwrap(), &support, &profile),
             Err(Ineligible::NotInstalled)
@@ -826,10 +807,10 @@ mod tests {
     #[test]
     fn both_installers_receipts_verify_and_an_ansi_one_is_repaired() {
         let (profile, support, _) = installed("receipt");
-        let root = profile.join("hex");
+        let root = profile.join("awaz");
         let receipt = |root: &str| {
             format!(
-                r#"{{"app":"hex","artifact":"desktop","channel":"dev","method":"direct","root":"{}"}}"#,
+                r#"{{"app":"awaz","artifact":"desktop","channel":"dev","method":"direct","root":"{}"}}"#,
                 root.replace('\\', "\\\\")
             )
         };
@@ -865,7 +846,7 @@ mod tests {
         // A record another installer wrote is left alone.
         fs::write(
             root.join("install.json"),
-            r#"{"app":"hex","artifact":"desktop","channel":"stable","method":"msix","root":"x"}"#,
+            r#"{"app":"awaz","artifact":"desktop","channel":"stable","method":"msix","root":"x"}"#,
         )
         .unwrap();
         assert_eq!(repair_receipt(&root), Err(Ineligible::Receipt));
@@ -874,14 +855,14 @@ mod tests {
 
     #[test]
     fn activation_switches_the_pointer_without_removing_the_old_version() {
-        let root = std::env::temp_dir().join(format!("hex-win-activate-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("awaz-win-activate-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("versions/1.0.0")).unwrap();
-        fs::write(root.join("versions/1.0.0/hex.exe"), b"old").unwrap();
+        fs::write(root.join("versions/1.0.0/awaz.exe"), b"old").unwrap();
         fs::create_dir_all(root.join("versions/0.9.0")).unwrap();
-        fs::write(root.join("versions/0.9.0/hex.exe"), b"older").unwrap();
+        fs::write(root.join("versions/0.9.0/awaz.exe"), b"older").unwrap();
         fs::write(root.join("current-version"), "1.0.0\n").unwrap();
-        let staging = root.join("hex.exe.staging");
+        let staging = root.join("awaz.exe.staging");
         fs::write(&staging, b"new").unwrap();
 
         let executable = activate(&root, "1.1.0", &staging, None).unwrap();
@@ -894,7 +875,7 @@ mod tests {
             "1.1.0"
         );
         assert_eq!(
-            fs::read(root.join("versions/1.0.0/hex.exe")).unwrap(),
+            fs::read(root.join("versions/1.0.0/awaz.exe")).unwrap(),
             b"old"
         );
         assert!(!root.join("versions/0.9.0").exists());
@@ -903,10 +884,10 @@ mod tests {
 
     #[test]
     fn path_entries_match_without_case_or_a_trailing_backslash() {
-        let path = r"C:\Windows;C:\Users\Jo\AppData\Roaming\hex\bin\;D:\tools";
-        assert!(path_contains(path, r"c:\users\jo\appdata\roaming\HEX\bin"));
-        assert!(!path_contains(path, r"C:\Users\Jo\AppData\Roaming\hex"));
-        assert!(!path_contains("", r"C:\hex\bin"));
+        let path = r"C:\Windows;C:\Users\Jo\AppData\Roaming\awaz\bin\;D:\tools";
+        assert!(path_contains(path, r"c:\users\jo\appdata\roaming\AWAZ\bin"));
+        assert!(!path_contains(path, r"C:\Users\Jo\AppData\Roaming\awaz"));
+        assert!(!path_contains("", r"C:\awaz\bin"));
     }
 
     /// Creates all three shortcuts in one PowerShell process and returns the
@@ -1003,19 +984,19 @@ mod tests {
     fn hard_link_staging_and_restart_handoff_work_end_to_end() {
         let (profile, support, old) = installed("e2e-handoff");
         fs::write(support.join("current-version"), "3.3.0\n").unwrap();
-        let stale = support.join(r"versions\1.0.0\hex.exe");
+        let stale = support.join(r"versions\0.9.0\awaz.exe");
         fs::create_dir_all(stale.parent().unwrap()).unwrap();
         fs::write(&stale, b"stale").unwrap();
         let updates = support.join("updates");
         fs::create_dir_all(&updates).unwrap();
         let download = updates.join("download.exe");
-        let staging = updates.join("hex.exe.staging");
+        let staging = updates.join("awaz.exe.staging");
         fs::write(&download, b"simulated-binary").unwrap();
 
         link_or_copy(&download, &staging).unwrap();
         sync_file(&staging).unwrap();
         let installed = activate(&support, "9.9.9", &staging, None).unwrap();
-        assert_eq!(installed, support.join(r"versions\9.9.9\hex.exe"));
+        assert_eq!(installed, support.join(r"versions\9.9.9\awaz.exe"));
         assert_eq!(fs::read(&installed).unwrap(), b"simulated-binary");
         assert!(old.exists(), "previous current-version must remain intact");
         assert!(!stale.exists(), "older unused version must be pruned");
@@ -1088,18 +1069,18 @@ mod tests {
         // A long path: WScript.Shell expands an 8.3 short name (`RUNNER~1`)
         // when it saves a shortcut, and the match is a prefix compare.
         let local = dirs::data_local_dir().expect("a local app data folder");
-        let root = local.join(format!("hex-win-shortcuts-{}", std::process::id()));
+        let root = local.join(format!("awaz-win-shortcuts-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let support = root.join("hex");
-        let old = support.join(r"versions\1.0.0\hex.exe");
-        let new = support.join(r"versions\2.0.0\hex.exe");
+        let support = root.join("awaz");
+        let old = support.join(r"versions\1.0.0\awaz.exe");
+        let new = support.join(r"versions\2.0.0\awaz.exe");
         fs::create_dir_all(old.parent().unwrap()).unwrap();
         fs::create_dir_all(new.parent().unwrap()).unwrap();
         fs::write(&old, b"old").unwrap();
         fs::write(&new, b"new").unwrap();
         let folder = root.join("shortcuts");
         fs::create_dir_all(&folder).unwrap();
-        let elsewhere = root.join("elsewhere").join("hex.exe");
+        let elsewhere = root.join("elsewhere").join("awaz.exe");
         fs::create_dir_all(elsewhere.parent().unwrap()).unwrap();
         fs::write(&elsewhere, b"other").unwrap();
 
@@ -1109,12 +1090,12 @@ mod tests {
             "%LOCALAPPDATA%\\{},0",
             old.strip_prefix(&local).unwrap().display()
         );
-        let managed = folder.join("Hex.lnk");
+        let managed = folder.join("Awaz.lnk");
         let foreign = folder.join("Foreign.lnk");
         let unrelated = folder.join("Unrelated.lnk");
         let stored_icon = create_shortcuts([
-            (&managed, &old, "Hex managed install", "app", &icon),
-            (&foreign, &elsewhere, "Hex managed install", "app", ""),
+            (&managed, &old, "Awaz managed install", "app", &icon),
+            (&foreign, &elsewhere, "Awaz managed install", "app", ""),
             (&unrelated, &elsewhere, "", "", ""),
         ]);
         assert_eq!(
@@ -1161,10 +1142,10 @@ mod tests {
         // A zero-filled Start Menu link reads as no target at all, which the
         // update would otherwise skip forever.
         let local = dirs::data_local_dir().expect("a local app data folder");
-        let root = local.join(format!("hex-win-broken-shortcut-{}", std::process::id()));
+        let root = local.join(format!("awaz-win-broken-shortcut-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let support = root.join("hex");
-        let executable = support.join(r"versions\2.0.0\hex.exe");
+        let support = root.join("awaz");
+        let executable = support.join(r"versions\2.0.0\awaz.exe");
         let working = executable.parent().unwrap().to_path_buf();
         fs::create_dir_all(&working).unwrap();
         fs::write(&executable, b"new").unwrap();
@@ -1172,7 +1153,7 @@ mod tests {
         let staging = support.join("updates");
         let folder = root.join("shortcuts");
         fs::create_dir_all(&folder).unwrap();
-        let managed = folder.join("Hex.lnk");
+        let managed = folder.join("Awaz.lnk");
         let folders = [folder, PathBuf::new(), PathBuf::new()];
 
         // A link the user removed stays removed: the update never creates one.
@@ -1210,7 +1191,7 @@ mod tests {
             [
                 executable.display().to_string(),
                 "app".to_owned(),
-                "Hex managed install".to_owned(),
+                "Awaz managed install".to_owned(),
                 std::env::var("USERPROFILE")
                     .ok()
                     .filter(|v| !v.is_empty())
