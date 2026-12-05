@@ -55,12 +55,23 @@ pub(super) fn submit_capture(
                 .unwrap_or_else(|| crate::app_settings::transcription_selection().1)
                 .language;
             let recording = crate::history::Recording::keep(&samples);
+            // Labs › Server mode: keep a second copy for a failed
+            // dictation's History entry, even while Keep recordings is off.
+            // A successful dictation never writes it; the failed entry does.
+            let retry_recording = if crate::labs::server_mode() {
+                recording
+                    .clone()
+                    .or_else(|| crate::history::Recording::keep_for_failed_server_retry(&samples))
+            } else {
+                None
+            };
             let job = OutputJob::Dictation(Box::new(Job {
                 context,
                 transcript: engine.finish(stream, pause_chunks, samples)?,
                 audio_ms,
                 language,
                 recording,
+                retry_recording,
                 print,
                 flavour,
                 by_shortcut,

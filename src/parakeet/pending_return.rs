@@ -327,6 +327,7 @@ mod tests {
             crate::history::now_ms(),
         ));
         let draft = || HistoryDraft {
+            error: None,
             kind: HistoryKind::Send,
             raw_text: "a message".into(),
             final_text: "a message".into(),

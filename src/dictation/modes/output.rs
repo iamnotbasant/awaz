@@ -430,11 +430,49 @@ pub(crate) fn record_history(
         total_ms: input.total_started.elapsed().as_millis() as u64,
         recording: input.recording.take(),
         model: crate::history::dictation_model(),
+        error: None,
     };
     match history.record(draft) {
         Ok(id) => id,
         Err(error) => {
             tracing::warn!(%error, "could not record dictation history");
+            None
+        }
+    }
+}
+
+/// Records a Server-mode dictation whose transcription finally failed, so
+/// the recording is kept in History with its exact error and Transcribe
+/// again instead of being lost. The entry has no text, so Paste Last skips
+/// it. `recording` is the clip kept for the retry (written to disk even
+/// while Labs › Keep recordings is off); History failures are logged and
+/// never hide the error that already happened.
+pub(crate) fn record_failed_history(
+    history: &History,
+    error: &str,
+    application: Option<String>,
+    audio_ms: u64,
+    inference_ms: u64,
+    total_started: Instant,
+    recording: Option<Recording>,
+) -> Option<u64> {
+    let draft = HistoryDraft {
+        kind: HistoryKind::Failed,
+        raw_text: String::new(),
+        final_text: String::new(),
+        application,
+        processing: None,
+        audio_ms,
+        inference_ms,
+        total_ms: total_started.elapsed().as_millis() as u64,
+        recording,
+        model: crate::history::dictation_model(),
+        error: Some(error.to_owned()),
+    };
+    match history.record(draft) {
+        Ok(id) => id,
+        Err(error) => {
+            tracing::warn!(%error, "could not record failed dictation history");
             None
         }
     }
@@ -942,6 +980,39 @@ mod tests {
         let kinds: Vec<_> = entries.iter().map(|entry| entry.kind).collect();
         assert!(kinds.contains(&HistoryKind::Send));
         assert!(kinds.contains(&HistoryKind::Printed));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failed_server_history_keeps_error_and_recording_but_never_paste_last() {
+        let (history, dir) = temp_history("failed-server");
+        let id = record_failed_history(
+            &history,
+            "The access key does not match your Awaz server. Check it in Settings.",
+            Some("Notepad".into()),
+            2_500,
+            120,
+            Instant::now(),
+            Some(crate::history::Recording::from_samples(vec![0.1; 1_600])),
+        )
+        .expect("a failed Server dictation must record");
+        let entries = history.search("");
+        assert_eq!(entries.len(), 1);
+        let entry = entries[0];
+        assert_eq!(entry.id, id);
+        assert_eq!(entry.kind, HistoryKind::Failed);
+        assert_eq!(
+            entry.error.as_deref(),
+            Some("The access key does not match your Awaz server. Check it in Settings.")
+        );
+        assert!(entry.final_text.is_empty());
+        assert!(entry.has_recording());
+        assert_eq!(
+            history.paste_reuse(entry, crate::history::now_ms()),
+            crate::history::PasteReuse::None
+        );
+        // The error text itself is searchable.
+        assert_eq!(history.search("access key").len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

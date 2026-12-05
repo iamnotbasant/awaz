@@ -11,7 +11,7 @@ use crate::control::PrintedTranscript;
 use crate::dictation::modes::output::{
     DeliveryInput, DeliveryOutcome, EMPTY_PROCESSED_ERROR, EMPTY_TRANSCRIPT_ERROR, InsertPlan,
     InsertResult, OutputAdapter, OutputTarget, PreparedTranscript, deliver, prepare_transcript,
-    resolve_paste_last,
+    record_failed_history, resolve_paste_last,
 };
 use crate::dictation::paste_last::LastDictation;
 use crate::windows::paste::{CaptureWindow, Paste, WindowsPaster};
@@ -72,6 +72,10 @@ impl OutputAdapter for WindowsOutputAdapter<'_> {
     }
 }
 
+/// The transcription engine's error for a dictation the user cancelled:
+/// not a failure, so it never records a failed History entry.
+const CANCELLED_ERROR: &str = "dictation was cancelled";
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn process_dictation_job(
     mut job: Job,
@@ -100,6 +104,25 @@ pub(super) fn process_dictation_job(
     context.transcription_model = transcription_model;
     let mut copied = false;
     let mut stop_phrase_only = false;
+    // Labs › Server mode: a transcription that finally failed keeps its
+    // recording in History as a failed entry with Transcribe again, instead
+    // of vanishing with only an error. A cancelled dictation is not a
+    // failure and records nothing.
+    if let Err(error) = &transcription
+        && crate::labs::server_mode()
+        && error.as_str() != CANCELLED_ERROR
+        && let Some(history) = history
+    {
+        record_failed_history(
+            history,
+            error,
+            context.application.clone(),
+            job.audio_ms,
+            inference_ms,
+            started,
+            job.retry_recording.take(),
+        );
+    }
     let result = transcription.and_then(|raw_text| {
         let raw_text = match prepare_transcript(raw_text, job.stop_phrase.as_deref(), target) {
             PreparedTranscript::StopPhraseOnly => {

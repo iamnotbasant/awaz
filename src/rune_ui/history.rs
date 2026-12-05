@@ -4,10 +4,12 @@
 //! With Labs › Keep recordings on, an entry that kept its audio can Play it
 //! through the output device and offers Transcribe again with any installed
 //! model, run on a worker; Replace keeps the earlier transcripts as versions
-//! to copy or switch back to. Every entry names the model that made its text,
-//! when it is known.
+//! to copy or switch back to. A failed Server-mode entry keeps its recording
+//! for Transcribe again even while Keep recordings is off, and retries
+//! against the Awaz server instead of a local model. Every entry names the
+//! model that made its text, when it is known.
 
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 use rune::{El, TextEdit, Tx, col, row, text};
 use rune_kit::{Menu as KitMenu, MenuItem, Placement, Select, SelectAppearance, TextInput};
@@ -22,6 +24,7 @@ use crate::history::stats::{AppCount, DayCount, HistoryStats, ProfileOutputTime}
 use crate::history::{History, HistoryEntry, HistoryKind, HistoryRetention, Transcript};
 use crate::transcription::models::TranscriptionModelId;
 
+mod again;
 mod audio;
 mod heatmap;
 mod selection;
@@ -306,6 +309,7 @@ impl HistoryPane {
         let entry =
             |id: u64, minutes: u64, kind, raw: &str, final_text: &str, app: Option<&str>| {
                 HistoryEntry {
+                    error: None,
                     cancelled: false,
                     id,
                     timestamp_ms: now - minutes * 60_000 - 30_000,
@@ -564,7 +568,7 @@ pub(super) fn choose_model(ui: &mut Ui, id: u64, model: TranscriptionModelId, na
     ui.open = None;
     let Some(choices) = language_choices(model) else {
         ui.history.pending = None;
-        transcribe_again(ui, id, model, name, None);
+        again::transcribe_again(ui, id, model, name, None);
         return;
     };
     let saved = &ui.settings.transcription.language;
@@ -582,70 +586,6 @@ pub(super) fn choose_model(ui: &mut Ui, id: u64, model: TranscriptionModelId, na
 }
 
 /// Runs the pending model with its chosen language.
-fn transcribe_pending(ui: &mut Ui) {
-    if let Some(pending) = ui.history.pending.take() {
-        transcribe_again(
-            ui,
-            pending.id,
-            pending.model,
-            &pending.name,
-            Some(&pending.language),
-        );
-    }
-}
-
-/// Starts transcribing entry `id`'s recording again with `model`, in
-/// `language` for this run only, or the model's usual language.
-fn transcribe_again(
-    ui: &mut Ui,
-    id: u64,
-    model: TranscriptionModelId,
-    name: &str,
-    language: Option<&str>,
-) {
-    ui.open = None;
-    if ui
-        .history
-        .again
-        .as_ref()
-        .is_some_and(|again| again.worker.is_some())
-    {
-        return;
-    }
-    let Some(path) = ui
-        .history
-        .store
-        .as_ref()
-        .and_then(|store| store.recording_path(id))
-    else {
-        return;
-    };
-    let mut selection = ui.settings.transcription_for_model(model);
-    if let Some(language) = language {
-        selection.language = language.into();
-    }
-    let (sender, receiver) = channel();
-    let waker = ui.modes.waker.clone();
-    let started = std::thread::Builder::new()
-        .name("hex-transcribe-again".into())
-        .spawn(move || {
-            let _ = sender.send(crate::history::recordings::retranscribe(&path, selection));
-            if let Some(waker) = &waker {
-                waker();
-            }
-        });
-    ui.history.again = Some(Again {
-        id,
-        model: name.into(),
-        language: language
-            .filter(|language| *language != crate::transcription::models::AUTO_LANGUAGE)
-            .map(str::to_owned),
-        worker: started.is_ok().then_some(receiver),
-        result: started.err().map(|error| Err(error.to_string())),
-        copied: false,
-    });
-}
-
 /// Labs › Keep recordings: starts entry `id`'s saved audio, or stops it
 /// while it plays.
 fn toggle_playback(ui: &mut Ui, id: u64) {
@@ -1077,8 +1017,14 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         facts.push((tr("Speech model"), model));
     }
     facts.push((tr("Latency"), latency));
+    // A failed entry has no text: show the exact error instead of a blank body.
+    let body_text = if entry.kind == HistoryKind::Failed {
+        entry.error.clone().unwrap_or_default()
+    } else {
+        entry.final_text.clone()
+    };
     let mut body = col().key("detail-body").gap(20.0).child(
-        text(entry.final_text.clone())
+        text(body_text)
             .key("final")
             .font(p.k.ty.body)
             .color(p.text())
@@ -1100,7 +1046,11 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         );
     }
     body = body.child(ld::facts(p, facts));
-    if ui.settings.labs.keep_recordings && entry.has_recording() {
+    // A failed Server entry keeps its recording for Transcribe again even
+    // while Keep recordings is off, so its retry stays available.
+    if entry.has_recording()
+        && (ui.settings.labs.keep_recordings || entry.kind == HistoryKind::Failed)
+    {
         body = body.child(again_section(ui, p, id, layer));
     }
     if ui.settings.labs.keep_recordings && !entry.versions.is_empty() {
@@ -1157,10 +1107,17 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 }
 
 /// Labs › Keep recordings: Transcribe again's menu of installed models, and
-/// the latest run for this entry with Copy and Replace.
+/// the latest run for this entry with Copy and Replace. A failed Server
+/// entry retries against the Awaz server instead: one button, no model menu.
 fn again_section(ui: &Ui, p: Paint, id: u64, layer: &mut Vec<El>) -> El {
     let again = ui.history.again.as_ref().filter(|again| again.id == id);
     let running = again.is_some_and(|again| again.worker.is_some());
+    let failed = ui
+        .history
+        .entries
+        .iter()
+        .find(|entry| entry.id == id)
+        .is_some_and(|entry| entry.kind == HistoryKind::Failed);
     let labels: Vec<&str> = ui
         .history
         .models
@@ -1171,81 +1128,88 @@ fn again_section(ui: &Ui, p: Paint, id: u64, layer: &mut Vec<El>) -> El {
         Some(again) if running => tr_fill("Transcribing with {}…", &again.model),
         _ => tr("Transcribe again").to_string(),
     };
-    let menu = Select::new("history-again", &labels)
-        .appearance(SelectAppearance::Inline)
-        .current(Some(&current))
-        .open(!running && ui.open == Some(Menu::HistoryAgain))
-        .on_toggle(|ui: &mut Ui| {
-            if ui.open == Some(Menu::HistoryAgain) {
-                ui.open = None;
-            } else {
-                ui.history.models = installed_models(ui);
-                ui.open = Some(Menu::HistoryAgain);
-            }
-        })
-        .on_close(|ui: &mut Ui| ui.open = None)
-        .on_choose(move |ui: &mut Ui, choice: &str, _: &mut Tx| {
-            let chosen = ui
-                .history
-                .models
-                .iter()
-                .find(|(_, name)| name == choice)
-                .map(|(model, name)| (*model, name.to_string()));
-            if let Some((model, name)) = chosen {
-                choose_model(ui, id, model, &name);
-            }
-        })
-        .build(p.k, layer)
-        .label(tr("Transcribe again"))
-        .a11y_value(current.clone());
-    let mut section = col()
-        .key("again")
-        .gap(6.0)
-        .child(
-            row()
-                .key("again-head")
-                .gap(8.0)
-                .center_y()
-                .child(section_label(p, "label", tr("Saved recording")).grow(1.0))
-                // Labs › Copy dictation audio: the kept WAV as a file on the
-                // clipboard, ready to attach.
-                .children(
-                    crate::labs::copy_dictation_audio_enabled(&ui.settings).then(|| {
-                        let audio = ui.history.audio.as_ref().filter(|audio| audio.id == id);
-                        let copying = audio.is_some_and(|audio| audio.worker.is_some());
-                        let copied =
-                            audio.is_some_and(|audio| matches!(audio.result, Some(Ok(()))));
-                        small_button(
-                            p,
-                            "again-copy-audio",
-                            if copying {
-                                tr("Copying…")
-                            } else if copied {
-                                tr("Copied")
-                            } else {
-                                tr("Copy audio")
-                            },
-                            move |ui: &mut Ui, _| copy_audio(ui, id),
-                        )
-                    }),
-                )
-                .child(small_button(
-                    p,
-                    "again-play",
-                    if ui
-                        .history
-                        .playback
-                        .as_ref()
-                        .is_some_and(|playback| playback.is_playing(id))
-                    {
-                        tr("Stop")
-                    } else {
-                        tr("Play")
-                    },
-                    move |ui: &mut Ui, _| toggle_playback(ui, id),
-                )),
-        )
-        .child(menu);
+    let menu = (!failed).then(|| {
+        Select::new("history-again", &labels)
+            .appearance(SelectAppearance::Inline)
+            .current(Some(&current))
+            .open(!running && ui.open == Some(Menu::HistoryAgain))
+            .on_toggle(|ui: &mut Ui| {
+                if ui.open == Some(Menu::HistoryAgain) {
+                    ui.open = None;
+                } else {
+                    ui.history.models = installed_models(ui);
+                    ui.open = Some(Menu::HistoryAgain);
+                }
+            })
+            .on_close(|ui: &mut Ui| ui.open = None)
+            .on_choose(move |ui: &mut Ui, choice: &str, _: &mut Tx| {
+                let chosen = ui
+                    .history
+                    .models
+                    .iter()
+                    .find(|(_, name)| name == choice)
+                    .map(|(model, name)| (*model, name.to_string()));
+                if let Some((model, name)) = chosen {
+                    choose_model(ui, id, model, &name);
+                }
+            })
+            .build(p.k, layer)
+            .label(tr("Transcribe again"))
+            .a11y_value(current.clone())
+    });
+    let mut section = col().key("again").gap(6.0).child(
+        row()
+            .key("again-head")
+            .gap(8.0)
+            .center_y()
+            .child(section_label(p, "label", tr("Saved recording")).grow(1.0))
+            // Labs › Copy dictation audio: the kept WAV as a file on the
+            // clipboard, ready to attach.
+            .children(
+                crate::labs::copy_dictation_audio_enabled(&ui.settings).then(|| {
+                    let audio = ui.history.audio.as_ref().filter(|audio| audio.id == id);
+                    let copying = audio.is_some_and(|audio| audio.worker.is_some());
+                    let copied = audio.is_some_and(|audio| matches!(audio.result, Some(Ok(()))));
+                    small_button(
+                        p,
+                        "again-copy-audio",
+                        if copying {
+                            tr("Copying…")
+                        } else if copied {
+                            tr("Copied")
+                        } else {
+                            tr("Copy audio")
+                        },
+                        move |ui: &mut Ui, _| copy_audio(ui, id),
+                    )
+                }),
+            )
+            .child(small_button(
+                p,
+                "again-play",
+                if ui
+                    .history
+                    .playback
+                    .as_ref()
+                    .is_some_and(|playback| playback.is_playing(id))
+                {
+                    tr("Stop")
+                } else {
+                    tr("Play")
+                },
+                move |ui: &mut Ui, _| toggle_playback(ui, id),
+            )),
+    );
+    if failed {
+        section = section.child(small_button(
+            p,
+            "again-server",
+            &current,
+            move |ui: &mut Ui, _| again::transcribe_again_server(ui, id),
+        ));
+    } else if let Some(menu) = menu {
+        section = section.child(menu);
+    }
     if let Some(error) = ui
         .history
         .audio
@@ -1407,7 +1371,7 @@ fn language_row(ui: &Ui, p: Paint, pending: &Pending, layer: &mut Vec<El>) -> El
             "again-start",
             tr("Transcribe"),
             ButtonKind::Secondary,
-            |ui: &mut Ui, _| transcribe_pending(ui),
+            |ui: &mut Ui, _| again::transcribe_pending(ui),
         ))
 }
 
@@ -1510,6 +1474,7 @@ mod tests {
         for text in ["alpha note", "bravo note"] {
             store
                 .record(HistoryDraft {
+                    error: None,
                     kind: HistoryKind::Dictation,
                     raw_text: text.into(),
                     final_text: text.into(),
@@ -1542,6 +1507,7 @@ mod tests {
         // A new dictation advances store revision and refreshes stats.
         store
             .record(HistoryDraft {
+                error: None,
                 kind: HistoryKind::Dictation,
                 raw_text: "alpha second".into(),
                 final_text: "alpha second".into(),

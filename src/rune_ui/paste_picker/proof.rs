@@ -143,6 +143,7 @@ fn a_held_shortcut_browses_real_rows_and_clicks_choose_the_original_item() {
     store
         .record(
             HistoryDraft {
+                error: None,
                 kind: HistoryKind::Dictation,
                 raw_text: WORDS.into(),
                 final_text: WORDS.into(),

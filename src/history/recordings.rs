@@ -39,6 +39,14 @@ impl Recording {
         (crate::labs::keep_recordings() && !samples.is_empty()).then(|| Self(samples.to_vec()))
     }
 
+    /// A copy of `samples` for a failed Server-mode entry's retry, even
+    /// while Labs › Keep recordings is off: the failed recording must never
+    /// be lost. Only the failed entry's WAV is written to disk, bounded by
+    /// the same caps and retention as kept recordings, and deleted with it.
+    pub(crate) fn keep_for_failed_server_retry(samples: &[f32]) -> Option<Self> {
+        (!samples.is_empty()).then(|| Self(samples.to_vec()))
+    }
+
     #[cfg(test)]
     pub fn from_samples(samples: Vec<f32>) -> Self {
         Self(samples)
@@ -190,6 +198,21 @@ pub fn retranscribe(path: &Path, selection: TranscriptionSelection) -> Result<St
     result.map(|transcript| transcript.text.trim().to_string())
 }
 
+/// Transcribes the recording at `path` again against the Labs › Server mode
+/// Awaz server (Sarvam), for a failed Server entry's Transcribe again. The
+/// language is the dictation language the live path sent. Blocks; call it
+/// off the UI thread. No keys are read here: the server client loads them
+/// from Credential Manager, as the live path does.
+pub fn retranscribe_server(path: &Path, language: &str) -> Result<String, String> {
+    let file = fs::File::open(path).map_err(|_| "The recording is gone.".to_string())?;
+    let clip = AudioClip::decode_wav(BufReader::new(file)).map_err(|error| match error {
+        AudioError::Invalid | AudioError::Unsupported => "The recording could not be read.",
+        AudioError::ResourceExhausted => "The recording is too long.",
+    })?;
+    crate::server_transcription::transcribe_clip_samples(&clip.samples, language)
+        .map(|text| text.trim().to_string())
+}
+
 fn describe(error: TranscriptionServiceError) -> String {
     match error {
         TranscriptionServiceError::QueueFull => "Another transcription is running.".into(),
@@ -240,6 +263,7 @@ mod tests {
         crate::labs::apply(&labs);
         history
             .record(crate::history::HistoryDraft {
+                error: None,
                 kind: crate::history::HistoryKind::Dictation,
                 raw_text: "hello".into(),
                 final_text: "hello".into(),
@@ -281,6 +305,36 @@ mod tests {
 
         crate::labs::apply(&crate::app_settings::LabsSettings::default());
         let _ = fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn retranscribe_server_reports_a_missing_recording_and_an_unconfigured_server() {
+        let missing = std::env::temp_dir().join(format!(
+            "hex-retranscribe-server-missing-{}",
+            std::process::id()
+        ));
+        assert_eq!(
+            retranscribe_server(&missing, "auto"),
+            Err("The recording is gone.".to_string())
+        );
+        // A real WAV but no server configured: the client refuses before
+        // any network, so this never touches the network or any key.
+        let directory = std::env::temp_dir().join(format!(
+            "hex-retranscribe-server-{}-{}",
+            std::process::id(),
+            crate::history::now_ms()
+        ));
+        write(
+            &directory,
+            1,
+            &Recording::from_samples(vec![0.0; SAMPLE_RATE as usize]),
+        )
+        .unwrap();
+        assert_eq!(
+            retranscribe_server(&path(&directory, 1), "auto"),
+            Err(crate::server_transcription::NOT_CONFIGURED_ERROR.to_string())
+        );
+        let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]

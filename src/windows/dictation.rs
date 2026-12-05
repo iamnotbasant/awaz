@@ -69,6 +69,11 @@ struct Job {
     language: String,
     /// The clip, kept for History while Labs › Keep recordings is on.
     recording: Option<crate::history::Recording>,
+    /// Labs › Server mode: the clip again, kept for a failed Server
+    /// dictation's History entry even while Keep recordings is off, so its
+    /// Transcribe again never loses the recording. Lives only until this
+    /// job finishes; only the failed entry's WAV is written to disk.
+    retry_recording: Option<crate::history::Recording>,
     /// The shortcut that started this capture (dictation, raw, terminal
     /// paste, or second dictation).
     flavour: crate::dictation::DictationFlavour,

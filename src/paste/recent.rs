@@ -219,6 +219,7 @@ mod tests {
         history
             .record(
                 HistoryDraft {
+                    error: None,
                     kind: HistoryKind::Raw,
                     raw_text: "first".into(),
                     final_text: "first".into(),
@@ -283,6 +284,7 @@ mod tests {
             store
                 .record(
                     HistoryDraft {
+                        error: None,
                         kind: HistoryKind::Dictation,
                         raw_text: text.clone(),
                         final_text: text,
@@ -332,6 +334,7 @@ mod tests {
         store
             .record(
                 HistoryDraft {
+                    error: None,
                     kind: HistoryKind::Dictation,
                     raw_text: "dictated".into(),
                     final_text: "dictated".into(),

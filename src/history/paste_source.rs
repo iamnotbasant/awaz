@@ -153,6 +153,7 @@ impl super::History {
         }
         store.record_result(
             super::HistoryDraft {
+                error: None,
                 kind: HistoryKind::Dictation,
                 raw_text: text.into(),
                 final_text: text.into(),

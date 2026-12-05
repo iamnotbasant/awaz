@@ -111,6 +111,10 @@ pub enum HistoryKind {
     Printed,
     /// Dictate without processing: pasted as heard, with no step run.
     Raw,
+    /// A Server-mode dictation whose transcription finally failed: no text
+    /// was produced, so the entry keeps the exact error and its recording
+    /// for History's Transcribe again. Never reusable for Paste Last.
+    Failed,
 }
 
 impl HistoryKind {
@@ -121,6 +125,7 @@ impl HistoryKind {
             Self::VoiceAction => "Voice Action",
             Self::Printed => "Printed",
             Self::Raw => "Raw",
+            Self::Failed => "Failed",
         }
     }
 }
@@ -158,6 +163,10 @@ pub struct HistoryEntry {
     /// The speech model that made the text, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Why a [`HistoryKind::Failed`] entry has no text: the exact
+    /// transcription error shown to the user. `None` for every other kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     /// The language chosen for the run that made the text; `None` when the
     /// model or the saved setting chose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -197,6 +206,7 @@ impl HistoryEntry {
         let mut matches_field = |field: &str| field_contains(field, needle, scratch);
         (self.raw_text != self.final_text && matches_field(&self.raw_text))
             || matches_field(&self.final_text)
+            || self.error.as_deref().is_some_and(&mut matches_field)
             || self.application.as_deref().is_some_and(&mut matches_field)
             || self.model.as_deref().is_some_and(&mut matches_field)
             || self
@@ -236,6 +246,9 @@ pub struct HistoryDraft {
     pub recording: Option<Recording>,
     /// The speech model that transcribed it ([`dictation_model`]).
     pub model: Option<String>,
+    /// Why a [`HistoryKind::Failed`] entry has no text: the exact
+    /// transcription error. `None` for successful entries.
+    pub error: Option<String>,
 }
 
 /// The name of the speech model dictation runs: the one the engine holds,
@@ -513,6 +526,7 @@ impl HistoryStore {
             total_ms: draft.total_ms,
             recording_bytes,
             model: draft.model.map(|model| truncated(&model, MAX_LABEL_BYTES)),
+            error: draft.error.map(|error| truncated(&error, MAX_LABEL_BYTES)),
             language: None,
             text_ms: None,
             versions: Vec::new(),
@@ -1259,6 +1273,7 @@ mod tests {
 
     fn draft(text: &str) -> HistoryDraft {
         HistoryDraft {
+            error: None,
             kind: HistoryKind::Dictation,
             raw_text: format!("raw {text}"),
             final_text: text.to_string(),

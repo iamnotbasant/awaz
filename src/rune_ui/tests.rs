@@ -1502,6 +1502,7 @@ fn history_delete_confirmation_stops_when_the_pane_moves_on() {
     let record = |text: &str| {
         history
             .record(HistoryDraft {
+                error: None,
                 kind: HistoryKind::Dictation,
                 raw_text: text.into(),
                 final_text: text.into(),
@@ -2457,6 +2458,7 @@ fn history_search_without_matches_says_so() {
     let history = History::new(store);
     history
         .record(HistoryDraft {
+            error: None,
             kind: HistoryKind::Dictation,
             raw_text: "ship it".into(),
             final_text: "Ship it.".into(),
@@ -2548,6 +2550,7 @@ fn transcribe_again_shows_only_with_its_lab_and_replace_updates_the_entry() {
         crate::history::now_ms(),
     ));
     let draft = |recording| HistoryDraft {
+        error: None,
         kind: HistoryKind::Dictation,
         raw_text: "ship it".into(),
         final_text: "Ship it.".into(),
@@ -2658,6 +2661,7 @@ fn copy_audio_shows_only_with_its_lab_and_keep_recordings() {
     ));
     let id = history
         .record(HistoryDraft {
+            error: None,
             kind: HistoryKind::Dictation,
             raw_text: "ship it".into(),
             final_text: "Ship it.".into(),

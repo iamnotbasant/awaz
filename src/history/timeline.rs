@@ -34,7 +34,18 @@ impl Row<Owner> {
                 Owner::Words(e.id)
             },
             cancelled: e.cancelled,
-            preview: e.final_text.chars().take(100).collect(),
+            // A failed entry has no text: show its error so the row says
+            // why it is there instead of drawing blank.
+            preview: if e.final_text.trim().is_empty() {
+                e.error
+                    .clone()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(100)
+                    .collect()
+            } else {
+                e.final_text.chars().take(100).collect()
+            },
         }
     }
     pub fn file(at: u64, path: &Path, receipt: Option<&scrawls::Id>) -> Self {
@@ -194,6 +205,7 @@ mod tests {
             store
                 .record(
                     HistoryDraft {
+                        error: None,
                         kind: HistoryKind::Dictation,
                         raw_text: format!("entry {i}"),
                         final_text: format!("entry {i}"),

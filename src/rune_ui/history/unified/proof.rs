@@ -85,6 +85,7 @@ fn walkthrough(recover: bool) {
         store
             .record(
                 HistoryDraft {
+                    error: None,
                     kind: HistoryKind::Dictation,
                     raw_text: words.into(),
                     final_text: words.into(),

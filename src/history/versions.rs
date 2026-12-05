@@ -69,12 +69,19 @@ impl HistoryEntry {
     }
 
     /// `transcript` becomes the text; the current one becomes the newest
-    /// version. No processing shaped it, so the processing record goes.
+    /// version. No processing shaped it, so the processing record goes. A
+    /// failed entry becomes a normal dictation: it has no text worth
+    /// keeping as a version, and its error is cleared with the retry.
     pub fn replace(&mut self, transcript: Transcript, now_ms: u64) {
         let text = truncated(&transcript.text, MAX_TEXT_BYTES);
         let label = |label: Option<String>| label.map(|label| truncated(&label, MAX_LABEL_BYTES));
-        let previous = self.current();
-        self.push(previous);
+        if self.kind == HistoryKind::Failed {
+            self.kind = HistoryKind::Dictation;
+            self.error = None;
+        } else {
+            let previous = self.current();
+            self.push(previous);
+        }
         self.adopt(HistoryVersion {
             raw_text: text.clone(),
             final_text: text,
@@ -119,6 +126,7 @@ mod tests {
 
     fn draft(text: &str) -> HistoryDraft {
         HistoryDraft {
+            error: None,
             kind: HistoryKind::Dictation,
             raw_text: format!("raw {text}"),
             final_text: text.into(),
@@ -232,6 +240,38 @@ mod tests {
             !std::fs::read_to_string(&path).unwrap().contains("versions"),
             "clearing History removes the versions"
         );
+    }
+
+    #[test]
+    fn replace_turns_a_failed_entry_into_a_dictation_and_clears_its_error() {
+        let (directory, mut store) = store("failed-replace");
+        let mut failed = draft("retry");
+        failed.kind = HistoryKind::Failed;
+        failed.error =
+            Some("The access key does not match your Awaz server. Check it in Settings.".into());
+        failed.raw_text = String::new();
+        failed.final_text = String::new();
+        let id = store.record(failed, 1_000).unwrap().unwrap();
+        let entry = store.entry(id).unwrap();
+        assert_eq!(entry.kind, HistoryKind::Failed);
+        assert!(entry.error.is_some());
+        assert!(entry.final_text.is_empty());
+
+        store
+            .replace_text(
+                id,
+                again("retry ok", "server (saaras:v4)", Some("hi-IN")),
+                2_000,
+            )
+            .unwrap();
+        let entry = store.entry(id).unwrap();
+        assert_eq!(entry.kind, HistoryKind::Dictation);
+        assert_eq!(entry.final_text, "retry ok");
+        assert_eq!(entry.model.as_deref(), Some("server (saaras:v4)"));
+        assert!(entry.error.is_none());
+        // A failed entry has no text worth keeping as a version.
+        assert!(entry.versions.is_empty());
+        let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]

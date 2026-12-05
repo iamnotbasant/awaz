@@ -353,6 +353,7 @@ mod tests {
         audio_ms: u64,
     ) -> HistoryEntry {
         HistoryEntry {
+            error: None,
             cancelled: false,
             id: day,
             timestamp_ms: day * DAY + 1_000,
