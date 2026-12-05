@@ -59,10 +59,14 @@ fn installed_bundle() -> Option<PathBuf> {
 }
 
 /// Only Windows explains beside Download update why it can't update itself.
+/// Unused while the updater is disabled in this fork; kept for a re-enable.
+#[allow(dead_code)]
 pub fn blocked() -> Option<&'static str> {
     None
 }
 
+/// Unused while the updater is disabled in this fork; kept for a re-enable.
+#[allow(dead_code)]
 pub fn method() -> Method {
     let Some(bundle) = installed_bundle() else {
         // A bare binary from a checkout.
@@ -88,6 +92,8 @@ pub fn running_sha256() -> Option<String> {
 /// Hex replaces the bundle by renaming it inside its parent directory, so
 /// both must be writable by this user, on a writable volume, and not a
 /// Gatekeeper App Translocation copy.
+/// Unused while the updater is disabled in this fork; kept for a re-enable.
+#[allow(dead_code)]
 fn replaceable(bundle: &Path) -> bool {
     let writable = |path: &Path| {
         CString::new(path.as_os_str().as_bytes())

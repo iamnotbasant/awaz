@@ -45,15 +45,6 @@ impl ServerScript {
             _ => Self::Latin,
         }
     }
-
-    pub fn from_api(value: &str) -> Option<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "latin" => Some(Self::Latin),
-            "mixed" => Some(Self::Mixed),
-            "native" => Some(Self::Native),
-            _ => None,
-        }
-    }
 }
 
 /// Persisted remote transcription settings stored in `settings.json`.

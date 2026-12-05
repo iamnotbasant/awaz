@@ -366,18 +366,29 @@ fn a_record_click_keeps_its_corner_until_the_worker_is_live() {
                         CAPSULE_INSET
                     ));
                     assert!(w <= last.0 + 0.02 && h <= last.1 + 0.02);
-                    // Hit regions match the pill rect exactly on Linux, so the
-                    // 0.03 slack left nothing for cross-platform text
-                    // measurement: Windows failed here while Linux passed.
-                    // 1.0 still catches any real leak out of the pill.
-                    // The message prints the offending geometry so the
-                    // Windows overshoot can be measured from CI instead of
-                    // guessed.
+                    // Measured on Windows CI (run 47535259330): the hit
+                    // regions are the pill rect exactly, plus one
+                    // window-sized region [0, 0, 495, 408.5] — the whole
+                    // window. That region is intentional Windows behaviour,
+                    // not a leak: panel::recording_window_pointer gives the
+                    // recording window a hover handler over its whole area
+                    // so the window keeps the recording open until the
+                    // pointer leaves it. No tolerance can cover it, so the
+                    // assertion exempts exactly the window-sized region and
+                    // still requires every other region to sit inside the
+                    // pill (1.0 slack for cross-platform text measurement).
                     assert!(
-                        rt.hit_regions().iter().all(|[l, t, r, b]| *l >= x - 1.0
-                            && *r <= x + w + 1.0
-                            && *t >= y - 1.0
-                            && *b <= y + h + 1.0),
+                        rt.hit_regions().iter().all(|[l, t, r, b]| {
+                            let window_sized = *l <= 1.0
+                                && *t <= 1.0
+                                && *r >= size.0 - 1.0
+                                && *b >= size.1 - 1.0;
+                            window_sized
+                                || (*l >= x - 1.0
+                                    && *r <= x + w + 1.0
+                                    && *t >= y - 1.0
+                                    && *b <= y + h + 1.0)
+                        }),
                         "corner {corner:?} reduced {reduced} started_frame \
                          {started_frame} frame {frame}: pill [{x}, {y}, {w}, {h}] \
                          hits {:?}",
