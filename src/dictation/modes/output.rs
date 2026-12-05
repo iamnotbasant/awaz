@@ -998,7 +998,7 @@ mod tests {
         .expect("a failed Server dictation must record");
         let entries = history.search("");
         assert_eq!(entries.len(), 1);
-        let entry = entries[0];
+        let entry = &entries[0];
         assert_eq!(entry.id, id);
         assert_eq!(entry.kind, HistoryKind::Failed);
         assert_eq!(

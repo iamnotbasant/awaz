@@ -31,6 +31,7 @@ pub(crate) enum CredentialSlot {
 
 impl CredentialSlot {
     #[cfg(any(target_os = "windows", test))]
+    #[allow(dead_code)]
     const fn target_name(self) -> &'static str {
         match self {
             Self::AccessKey => "Awaz/server/access_key",
@@ -78,6 +79,7 @@ pub(crate) fn save_credential(slot: CredentialSlot, value: &str) -> Result<(), S
 
 /// Update only the in-memory cache (for tests where no OS store exists).
 #[cfg(test)]
+#[allow(dead_code)]
 pub(crate) fn set_test_credentials(creds: ServerCredentials) {
     *cache().write().unwrap_or_else(|error| error.into_inner()) = Some(creds);
 }

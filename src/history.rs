@@ -1167,6 +1167,13 @@ impl History {
             .collect()
     }
 
+    /// Whether `entry` is reusable for Paste Last or Copy Recent
+    /// Dictations at `now_ms` ([`HistoryStore::paste_reuse`]).
+    #[cfg(test)]
+    pub fn paste_reuse(&self, entry: &HistoryEntry, now_ms: u64) -> PasteReuse {
+        self.synced_read().paste_reuse(entry, now_ms)
+    }
+
     /// The text entry `id` inserted, if it is still reusable under retention.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn final_text(&self, id: u64) -> Option<String> {

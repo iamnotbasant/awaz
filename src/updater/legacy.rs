@@ -44,9 +44,6 @@ fn legacy_root(executable: &Path, data: &Path) -> Option<PathBuf> {
         .then_some(legacy)
 }
 
-#[cfg(target_os = "windows")]
-use windows::{adopt, relaunch};
-
 #[cfg(target_os = "linux")]
 mod linux {
     use std::os::unix::fs::OpenOptionsExt;
