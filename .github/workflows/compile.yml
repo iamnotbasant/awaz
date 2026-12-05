@@ -6,6 +6,7 @@ name: Compile
 # failure pipeline. The full suites (check-linux.yml, check-macos.yml,
 # check-windows.yml) run in Release's check and stable channels, and by hand.
 on:
+  workflow_call:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
