@@ -595,10 +595,10 @@ impl KeyboardModelChoice {
     }
 }
 
-/// A new install starts with the model recommended for the person's
-/// language, so first-run setup can download it without asking.
+/// A new install starts with Qwen3-ASR 0.6B and automatic language
+/// detection, so first-run setup can download it without asking.
 fn default_transcription() -> TranscriptionSelection {
-    crate::transcription::models::recommended_selection(&crate::desktop::i18n::preferred_language())
+    crate::transcription::models::awaz_default_selection()
 }
 
 impl AppSettings {
@@ -2266,6 +2266,19 @@ mod tests {
         settings.repair_mouse_shortcuts();
         assert_eq!(settings.dictation_hotkey, HotkeyBinding::default());
         assert!(settings.mouse_shortcut_notice);
+    }
+
+    #[test]
+    fn fresh_install_defaults_to_qwen3_asr_with_automatic_language() {
+        let settings = AppSettings::default();
+        assert_eq!(
+            settings.transcription.model,
+            TranscriptionModelId::Qwen3Asr06B
+        );
+        assert_eq!(
+            settings.transcription.language,
+            crate::transcription::models::AUTO_LANGUAGE
+        );
     }
 
     #[test]

@@ -248,7 +248,13 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
         WhisperLargeV3Turbo,
     };
     let choices: &[(TranscriptionModelId, Recommendation)] = match language {
-        AUTO_LANGUAGE => &[(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)],
+        // Awaz's default language is Auto: Qwen3-ASR detects the language
+        // and covers Hindi/English/Hinglish, so it leads; Whisper stays as
+        // the vocabulary-capable alternative.
+        AUTO_LANGUAGE => &[
+            (Qwen3Asr06B, Recommended),
+            (WhisperLargeV3Turbo, Vocabulary),
+        ],
         "en" => &[
             (ParakeetUnifiedEnglish, Recommended),
             (CohereTranscribe, MostAccurate),
@@ -923,6 +929,17 @@ pub fn recommended_selection(language: &str) -> TranscriptionSelection {
     }
 }
 
+/// Awaz's fresh-install default: Qwen3-ASR 0.6B with automatic language
+/// detection, so first-run setup downloads the model that handles the
+/// user's Hindi/English/Hinglish dictation without asking. This is Awaz's
+/// default, not Hex's English-system default (Parakeet Unified English).
+pub(crate) fn awaz_default_selection() -> TranscriptionSelection {
+    TranscriptionSelection {
+        model: TranscriptionModelId::Qwen3Asr06B,
+        language: AUTO_LANGUAGE.into(),
+    }
+}
+
 pub(crate) fn modified_ns(metadata: &fs::Metadata) -> Option<u64> {
     metadata
         .modified()
@@ -1581,6 +1598,20 @@ mod tests {
                 .iter()
                 .all(|choice| choice.model.id != TranscriptionModelId::SenseVoiceSmall)
         );
+    }
+
+    #[test]
+    fn automatic_language_recommends_qwen3_asr() {
+        // Awaz's default language is Auto, so its recommendation is the
+        // fresh-install default: Qwen3-ASR 0.6B detects the language and
+        // covers Hindi/English/Hinglish.
+        let choices = choices_for_runtime(AUTO_LANGUAGE);
+        assert_eq!(choices[0].model.id, TranscriptionModelId::Qwen3Asr06B);
+        assert_eq!(choices[0].recommendation, Recommendation::Recommended);
+        let selection = recommended_selection(AUTO_LANGUAGE);
+        assert_eq!(selection.model, TranscriptionModelId::Qwen3Asr06B);
+        assert_eq!(selection.language, AUTO_LANGUAGE);
+        assert_eq!(selection, awaz_default_selection());
     }
 
     fn routing(language: &str) -> Vec<(TranscriptionModelId, Recommendation)> {
