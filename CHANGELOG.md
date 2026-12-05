@@ -25,7 +25,8 @@ Initial release of **Awaz**, built from upstream [Hex](https://github.com/anomal
 
 ### CI build (AwazSetup.exe)
 
-- Built by GitHub Actions ("Awaz 1.0.0 build", run 47519691422) from branch `awaz-1.0.0` at commit `140d67b`: https://github.com/iamnotbasant/awaz/actions/runs/47519691422
-- `AwazSetup-1.0.0-windows-x64.exe` — 30,253,182 bytes, SHA-256 `c7215fdd27c68addff24712ac0a6b17dd9cf6f868440b8fb273ad2a4b79d0076` (verified against the artifact's SHA256SUMS; PE32 GUI executable; CI installer tests passed on x64 and ARM64).
-- `AwazSetup-1.0.0-windows-arm64.exe` — 26,781,011 bytes, SHA-256 `a340edd0d1c838864bfb3a860de8791580a516ee5b28330222df5f591cdbcd4a`.
-- That run's check-windows test failures (17 tests asserting old Hex defaults / disabled-updater behaviour) were fixed afterwards in commit `ece9516`; the macOS compile job was also moved from Blacksmith runners (which never pick up jobs in this fork) to GitHub-hosted `macos-26`.
+- Built by GitHub Actions ("Awaz 1.0.0 build", run 47539359475) from branch `awaz-1.0.0` at commit `8065b41`: https://github.com/iamnotbasant/awaz/actions/runs/47539359475
+- **All 12 jobs green** — build Windows x64/ARM64, build Linux x64/ARM64, compile Linux/macOS/Windows x64, check-windows x64 + ARM64, installers build + x64/ARM64 installer tests.
+- `AwazSetup-1.0.0-windows-x64.exe` — 30,260,870 bytes, SHA-256 `a20e6caea9cd99f1b3cc6cc172dfa9e2fc4f5cb04f530199aa47aefc6ef65843` (verified against the artifact's SHA256SUMS; PE32 GUI executable; UTF-16 strings show Awaz / Awaz Setup / 1.0.0; no anoma.ly, no hex.exe strings; CI installer tests passed on x64 and ARM64).
+- `AwazSetup-1.0.0-windows-arm64.exe` — 26,795,560 bytes, SHA-256 `88c7305951a96e76f63cab10ce5772b40cfb7901a1a9497bf9235fe987e8b880`.
+- The last three failing jobs from earlier runs were fixed in commits `f039a5d` and `8065b41`: check-windows test #8 (the Windows-only window-sized hover region from `recording_window_pointer` is exempted in the test — it is intentional Windows behaviour, not a leak), the macOS `channel` import and unused `DesktopUpdateStatus` import, four macOS dead-code errors (`ServerScript::from_api` deleted; `#[allow(dead_code)]` on the disabled updater's macOS functions). The macOS compile job was also moved from Blacksmith runners (which never pick up jobs in this fork) to GitHub-hosted `macos-26`.
