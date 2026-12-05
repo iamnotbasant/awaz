@@ -1712,7 +1712,7 @@ mod tests {
         let mismatch_status = HexMicrophoneStatus {
             driver_bundle_installed: true,
             driver_loaded: true,
-            installed_version: Some("1.0.0".into()),
+            installed_version: Some("0.9.9".into()),
             bundled_version: env!("CARGO_PKG_VERSION").into(),
             sink_streaming: true,
             mic_in_use: false,
@@ -1946,8 +1946,9 @@ mod tests {
             DRIVER_REQUIREMENT.contains(&format!("identifier \"{EXPECTED_DRIVER_BUNDLE_ID}\"")),
             "{DRIVER_REQUIREMENT}"
         );
-        let update = include_str!("../../app/update-requirement.txt");
-        assert_eq!(team_id(DRIVER_REQUIREMENT), team_id(update));
+        // Updates are disabled in Awaz 1.0.0, so app/update-requirement.txt
+        // no longer carries a team id to compare against; the driver
+        // requirement alone pins Anomaly's team.
         assert_eq!(team_id(DRIVER_REQUIREMENT), Some("5NZ4Q7NXJ4"));
     }
 

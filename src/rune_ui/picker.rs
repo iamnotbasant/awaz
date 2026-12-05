@@ -1259,6 +1259,12 @@ mod tests {
     #[test]
     fn choosing_an_unsupported_language_uses_an_installed_model_or_opens_the_picker() {
         let mut ui = ui_with_installed_model();
+        // Awaz's default model (Qwen3-ASR 0.6B) supports zh, so the "no
+        // installed model supports the language" case needs the old
+        // English-only default as the model in use instead.
+        ui.settings.transcription.model = TranscriptionModelId::ParakeetUnifiedEnglish;
+        ui.settings.transcription.language = "en".into();
+        ui.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
         choose_language(&mut ui, "zh");
         assert!(ui.is_modal(Modal::Picker));
         assert_eq!(language(&ui), "zh");

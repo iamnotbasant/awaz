@@ -1170,7 +1170,7 @@ mod tests {
             error.message
         );
         assert!(
-            error.message.contains("hex labs on k-quant-models"),
+            error.message.contains("awaz labs on k-quant-models"),
             "{}",
             error.message
         );

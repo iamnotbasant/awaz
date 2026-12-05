@@ -1157,7 +1157,7 @@ mod tests {
         let write = |value: serde_json::Value| {
             std::fs::write(root.join("install.json"), value.to_string()).unwrap()
         };
-        let receipt = |channel: &str, root_path: &Path| serde_json::json!({"app":"hex","artifact":"desktop","channel":channel,"method":"direct","root":root_path});
+        let receipt = |channel: &str, root_path: &Path| serde_json::json!({"app":"awaz","artifact":"desktop","channel":channel,"method":"direct","root":root_path});
         assert_eq!(receipt_channel(&root), None);
         write(receipt("stable", &root));
         assert_eq!(receipt_channel(&root).as_deref(), Some("stable"));
@@ -1280,7 +1280,7 @@ mod tests {
         let sha = sha.to_string().repeat(64);
         serde_json::json!({
             "schema": 1,
-            "app": "hex",
+            "app": "awaz",
             "artifact": "desktop",
             "channel": channel,
             "sequence": 1,
@@ -1401,7 +1401,9 @@ mod tests {
     }
 
     #[test]
-    fn check_now_arriving_mid_download_is_queued_without_clobbering_downloading() {
+    fn check_now_is_ignored_mid_download() {
+        // The updater is disabled in Awaz 1.0.0: a check requested
+        // mid-download records nothing and leaves the download alone.
         let updater = Updater::idle_checking();
         lock(&updater.shared.core).begin_download();
         assert_eq!(updater.status(), DesktopUpdateStatus::Downloading);
@@ -1413,23 +1415,9 @@ mod tests {
             "a mid-download check keeps the Downloading status"
         );
         assert!(
-            lock(&updater.shared.core).check_requested,
-            "the request is recorded instead of silently dropped"
+            !lock(&updater.shared.core).check_requested,
+            "no check is queued while the updater is disabled"
         );
-
-        // Once the download finishes, wait() returns immediately to run the
-        // queued check rather than sleeping for the full interval.
-        lock(&updater.shared.core).finish_check(Phase::Staged);
-        let started = std::time::Instant::now();
-        assert!(
-            !wait(&updater.shared, Duration::from_secs(60)),
-            "queued check wakes wait() without stopping"
-        );
-        assert!(
-            started.elapsed() < Duration::from_secs(1),
-            "wait() returned immediately for the queued check"
-        );
-        assert!(!lock(&updater.shared.core).check_requested);
     }
 
     #[test]
@@ -1455,11 +1443,12 @@ mod tests {
         assert_eq!(updater.status(), DesktopUpdateStatus::ReadyToRestart);
 
         // Background download of a newer release also keeps the older staged
-        // update offered, and a check_now during it is queued.
+        // update offered, and a check_now during it is ignored: the updater
+        // is disabled in Awaz 1.0.0, so no check is queued.
         lock(&updater.shared.core).begin_download();
         assert_eq!(updater.status(), DesktopUpdateStatus::ReadyToRestart);
         updater.check_now();
-        assert!(lock(&updater.shared.core).check_requested);
+        assert!(!lock(&updater.shared.core).check_requested);
 
         // Clicking Restart to update while a background download is running
         // switches status to Downloading for the restart flow.
@@ -1661,17 +1650,11 @@ mod tests {
             "nothing is staged"
         );
         lock(&updater.shared.core).phase = Phase::Staged;
-        updater.check_now();
         assert_eq!(
             updater.status(),
             DesktopUpdateStatus::ReadyToRestart,
-            "a check keeps the staged update offered"
+            "the staged update stays offered"
         );
-        assert!(
-            lock(&updater.shared.core).check_requested,
-            "a staged update still checks"
-        );
-        lock(&updater.shared.core).check_requested = false;
 
         updater.act(&DesktopAction::RestartIntoUpdate).unwrap();
         assert_eq!(updater.status(), DesktopUpdateStatus::Checking);
@@ -1700,19 +1683,14 @@ mod tests {
     }
 
     #[test]
-    fn focusing_the_window_checks_the_dev_channel_at_most_once_a_minute() {
+    fn focusing_the_window_never_checks() {
+        // The updater is disabled in Awaz 1.0.0: focusing the window never
+        // requests a check, however stale the last check is.
         let updater = Updater::idle_checking();
         updater.window_focused();
         assert!(
-            lock(&updater.shared.core).check_requested,
-            "the first focus checks"
-        );
-        lock(&updater.shared.core).check_requested = false;
-        lock(&updater.shared.core).last_check = Some(("dev".into(), std::time::Instant::now()));
-        updater.window_focused();
-        assert!(
             !lock(&updater.shared.core).check_requested,
-            "a check just started"
+            "the first focus checks nothing while the updater is disabled"
         );
         lock(&updater.shared.core).last_check = Some((
             "dev".into(),
@@ -1720,16 +1698,8 @@ mod tests {
         ));
         updater.window_focused();
         assert!(
-            lock(&updater.shared.core).check_requested,
-            "the last check is over a minute old"
-        );
-        lock(&updater.shared.core).check_requested = false;
-        lock(&updater.shared.core).last_check =
-            Some(("stable".into(), std::time::Instant::now() - CHECK_INTERVAL));
-        updater.window_focused();
-        assert!(
             !lock(&updater.shared.core).check_requested,
-            "Stable keeps its hourly checks"
+            "a stale last check still checks nothing"
         );
     }
 

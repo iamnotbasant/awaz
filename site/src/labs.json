@@ -47,7 +47,7 @@
       "oses": [
         "linux"
       ],
-      "summary": "On Wayland, show your words in the text box as you speak, then Hex types the text there",
+      "summary": "On Wayland, show your words in the text box as you speak, then Awaz types the text there",
       "title": "Live typing"
     },
     {
@@ -71,7 +71,7 @@
         "windows",
         "linux"
       ],
-      "summary": "When you switch keyboard language, Hex switches to the speech model you picked for it",
+      "summary": "When you switch keyboard language, Awaz switches to the speech model you picked for it",
       "title": "Switch model with keyboard language"
     },
     {
@@ -106,7 +106,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "While dictating with Pause media: YouTube and other tabs, resumed only if Hex paused them",
+      "summary": "While dictating with Pause media: YouTube and other tabs, resumed only if Awaz paused them",
       "title": "Also pause the browser"
     },
     {
@@ -179,7 +179,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "If another app comes to the front while you dictate, Hex switches back to the app you started in before pasting. If it can't, nothing is pasted and Paste last dictation has the text.",
+      "summary": "If another app comes to the front while you dictate, Awaz switches back to the app you started in before pasting. If it can't, nothing is pasted and Paste last dictation has the text.",
       "title": "Return to app"
     },
     {
@@ -385,7 +385,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Add a Stats button to History that summarizes the dictations you kept, with time saved against your typing speed, the hour you dictate most, a year-long heatmap, and all-time totals kept beyond History's retention (counts only, no text). The hex history stats command prints it too",
+      "summary": "Add a Stats button to History that summarizes the dictations you kept, with time saved against your typing speed, the hour you dictate most, a year-long heatmap, and all-time totals kept beyond History's retention (counts only, no text). The awaz history stats command prints it too",
       "title": "Dictation stats"
     },
     {
@@ -458,7 +458,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Add your own speech model files saved in smaller formats (Q6_K, Q5_K, or Q4_K). They take less space, but Hex hasn't checked them, so accuracy may vary.",
+      "summary": "Add your own speech model files saved in smaller formats (Q6_K, Q5_K, or Q4_K). They take less space, but Awaz hasn't checked them, so accuracy may vary.",
       "title": "Smaller model files"
     },
     {
@@ -483,7 +483,7 @@
         "macos",
         "linux"
       ],
-      "summary": "Use the key left of 1 on ISO keyboards, § or a dead key such as ^, alone as a shortcut; Hex takes it from every app while it's bound",
+      "summary": "Use the key left of 1 on ISO keyboards, § or a dead key such as ^, alone as a shortcut; Awaz takes it from every app while it's bound",
       "title": "§ key alone"
     },
     {
@@ -494,7 +494,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Use the mic key in F5's spot on Mac laptops as a shortcut; once set, only Hex gets it",
+      "summary": "Use the mic key in F5's spot on Mac laptops as a shortcut; once set, only Awaz gets it",
       "title": "Microphone key alone"
     },
     {
@@ -531,7 +531,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Hide Hex's icon from the menu bar. Shortcuts keep working; open Hex again from Finder or Spotlight for Settings",
+      "summary": "Hide Awaz's icon from the menu bar. Shortcuts keep working; open Awaz again from Finder or Spotlight for Settings",
       "title": "Hide menu bar icon"
     },
     {
@@ -597,7 +597,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Press Caps Lock to start dictating and again to finish. Hex keeps Caps Lock off and uses its light while it records and writes the text",
+      "summary": "Press Caps Lock to start dictating and again to finish. Awaz keeps Caps Lock off and uses its light while it records and writes the text",
       "title": "Caps Lock dictation"
     },
     {
@@ -621,7 +621,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Apps that use Hex's local API can ask for text with Global mode's replacements, corrections, rewriting, and transformations applied",
+      "summary": "Apps that use Awaz's local API can ask for text with Global mode's replacements, corrections, rewriting, and transformations applied",
       "title": "Process API transcripts"
     },
     {
@@ -634,7 +634,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Apps that use Hex's local API can ask when each word or phrase starts and ends",
+      "summary": "Apps that use Awaz's local API can ask when each word or phrase starts and ends",
       "title": "Timestamps in API transcripts"
     },
     {
@@ -691,7 +691,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Add Pause Hex to the menu bar. While paused, Hex ignores its shortcuts so other apps get the keys",
+      "summary": "Add Pause Awaz to the menu bar. While paused, Awaz ignores its shortcuts so other apps get the keys",
       "title": "Pause from menu bar"
     },
     {
@@ -704,7 +704,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Say \"rewrite this\" and then what you want; Hex redoes the text with the mode's AI model",
+      "summary": "Say \"rewrite this\" and then what you want; Awaz redoes the text with the mode's AI model",
       "title": "Rewrite by voice"
     },
     {
@@ -805,7 +805,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Hex window to save its transcript as a text file next to it",
+      "summary": "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Awaz window to save its transcript as a text file next to it",
       "title": "Transcribe dropped audio"
     },
     {
@@ -842,7 +842,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Add a line to the end of each dictation, such as \"Sent from Hex\"",
+      "summary": "Add a line to the end of each dictation, such as \"Sent from Awaz\"",
       "title": "Signature"
     },
     {
@@ -914,7 +914,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Say \"my clipboard\" while dictating and Hex pastes what you copied there, in quotes",
+      "summary": "Say \"my clipboard\" while dictating and Awaz pastes what you copied there, in quotes",
       "title": "Clipboard phrase"
     },
     {
@@ -925,7 +925,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Adds a mute button to meeting recordings. Hex keeps recording the call's audio but leaves out your microphone until you unmute.",
+      "summary": "Adds a mute button to meeting recordings. Awaz keeps recording the call's audio but leaves out your microphone until you unmute.",
       "title": "Mute the microphone while recording"
     },
     {
@@ -963,7 +963,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Apps that use Hex's local API can read a recording meeting's microphone and system audio levels, and how far its transcript has got",
+      "summary": "Apps that use Awaz's local API can read a recording meeting's microphone and system audio levels, and how far its transcript has got",
       "title": "Meeting status in the API"
     },
     {
@@ -998,7 +998,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Show only Hex's recording icon in the menu bar while a meeting records, without the elapsed time beside it",
+      "summary": "Show only Awaz's recording icon in the menu bar while a meeting records, without the elapsed time beside it",
       "title": "Hide meeting timer in menu bar"
     },
     {
@@ -1009,7 +1009,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Add Start Dictation to the menu bar, for when the shortcut doesn't reach Hex",
+      "summary": "Add Start Dictation to the menu bar, for when the shortcut doesn't reach Awaz",
       "title": "Dictate from menu bar"
     },
     {
@@ -1020,7 +1020,7 @@
       "oses": [
         "macos"
       ],
-      "summary": "Give the dictation HUD and Hex's floating panels a smoked Liquid Glass shell, and a hover button to lock or finish dictation",
+      "summary": "Give the dictation HUD and Awaz's floating panels a smoked Liquid Glass shell, and a hover button to lock or finish dictation",
       "title": "Liquid Glass HUD"
     },
     {
@@ -1046,7 +1046,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Show Hex's classic slim red recording bar instead of the dot indicator",
+      "summary": "Show Awaz's classic slim red recording bar instead of the dot indicator",
       "title": "Classic indicator"
     },
     {
@@ -1116,7 +1116,7 @@
         "windows",
         "linux"
       ],
-      "summary": "Let apps on this computer see which meeting Hex is recording and when it starts, stops, or fails",
+      "summary": "Let apps on this computer see which meeting Awaz is recording and when it starts, stops, or fails",
       "title": "Meeting events for other apps"
     },
     {

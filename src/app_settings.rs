@@ -3009,7 +3009,7 @@ mod tests {
             decoded.remember_transcription(french.clone());
             decoded.remember_transcription(TranscriptionSelection::default());
         }
-        assert_eq!(decoded.transcription_recents.len(), 2);
+        assert_eq!(decoded.transcription_recents.len(), 3);
         assert!(!decoded.show_dock_icon);
         assert_eq!(decoded.microphone.as_deref(), Some("Test microphone"));
         let old: AppSettings = serde_json::from_str("{}").unwrap();
@@ -3093,7 +3093,7 @@ mod tests {
             settings
                 .transcription_for_model(TranscriptionModelId::WhisperLargeV3Turbo)
                 .language,
-            "en"
+            "auto"
         );
         settings.normalize_transcription_recents();
         assert!(settings.transcription_recents.is_empty());

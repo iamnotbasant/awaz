@@ -1659,7 +1659,10 @@ mod tests {
         );
         assert_eq!(
             routing(AUTO_LANGUAGE),
-            [(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)]
+            [
+                (Qwen3Asr06B, Recommended),
+                (WhisperLargeV3Turbo, Vocabulary)
+            ]
         );
         for language in ["yue", "ko"] {
             assert_eq!(
