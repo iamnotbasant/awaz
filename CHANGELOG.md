@@ -22,3 +22,10 @@ Initial release of **Awaz**, built from upstream [Hex](https://github.com/anomal
 
 - Windows x64 only.
 - Unsigned installer (`AwazSetup.exe`) and binaries (Windows SmartScreen may prompt on first launch).
+
+### CI build (AwazSetup.exe)
+
+- Built by GitHub Actions ("Awaz 1.0.0 build", run 47519691422) from branch `awaz-1.0.0` at commit `140d67b`: https://github.com/iamnotbasant/awaz/actions/runs/47519691422
+- `AwazSetup-1.0.0-windows-x64.exe` — 30,253,182 bytes, SHA-256 `c7215fdd27c68addff24712ac0a6b17dd9cf6f868440b8fb273ad2a4b79d0076` (verified against the artifact's SHA256SUMS; PE32 GUI executable; CI installer tests passed on x64 and ARM64).
+- `AwazSetup-1.0.0-windows-arm64.exe` — 26,781,011 bytes, SHA-256 `a340edd0d1c838864bfb3a860de8791580a516ee5b28330222df5f591cdbcd4a`.
+- That run's check-windows test failures (17 tests asserting old Hex defaults / disabled-updater behaviour) were fixed afterwards in commit `ece9516`; the macOS compile job was also moved from Blacksmith runners (which never pick up jobs in this fork) to GitHub-hosted `macos-26`.
