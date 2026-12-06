@@ -1,6 +1,6 @@
-name: Awaz 1.0.0 build
+name: Awaz 1.0.3 build
 
-# Awaz 1.0.0 (Hex 3.6.1 fork): builds the unsigned Windows x64 + ARM64
+# Awaz 1.0.3 (Hex 3.6.1 fork): builds the unsigned Windows x64 + ARM64
 # executables and wraps them in the per-user AwazSetup installers, then
 # uploads the installers as a GitHub Actions artifact ONLY.
 #
@@ -17,7 +17,7 @@ name: Awaz 1.0.0 build
 #   Windows x64), check-windows (check-windows.yml, full Windows suite),
 #   installers (windows-installers.yml, unsigned, no signed engine).
 # - triggers on push to the awaz-1.0.0 branch (and manual dispatch), not on
-#   dev. Version is fixed at 1.0.0.
+#   dev. Version is fixed at 1.0.3.
 on:
   push:
     branches: [awaz-1.0.0]
@@ -45,7 +45,7 @@ jobs:
     uses: ./.github/workflows/build-desktop.yml
     with:
       sha: ${{ github.sha }}
-      version: 1.0.0
+      version: 1.0.3
       channel: ""
       test-build: true
 
@@ -64,14 +64,14 @@ jobs:
   # AwazSetup installers around the unsigned Windows executables, tested on
   # native x64 and ARM64 runners (install, reinstall, install over another
   # version, uninstall, silently). No signed setup engine: the installers
-  # are unsigned, as 1.0.0 has no signing configured.
+  # are unsigned, as 1.0.3 has no signing configured.
   installers:
     needs: build
     uses: ./.github/workflows/windows-installers.yml
     with:
       sha: ${{ github.sha }}
-      version: 1.0.0
+      version: 1.0.3
       pattern: build-windows-*
       digests: build-windows-x86_64=${{ needs.build.outputs.windows-x64-digest }} build-windows-aarch64=${{ needs.build.outputs.windows-arm64-digest }}
       signed-engine: false
-      artifact-name: AwazSetup-1.0.0-windows-x64
+      artifact-name: AwazSetup-1.0.3-windows-x64

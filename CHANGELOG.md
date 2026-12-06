@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- **Bite-style versioning:** the version now advances by the count of user-requested changes in the batch (1.0.0 + 3 changes = 1.0.3), single digit per field with carry at 10; a failed CI retry never consumes a version, and every version ships with a bullet changelog on GitHub.
+- **Online models in the model picker:** the picker now shows an **Online** section above the local models — "Server — Sarvam Saaras v4" (no download; dictation runs on your Awaz server). Choosing it flips Dictation mode to Server and closes the picker; while Server is on, no local model reads "In use". Local models are unchanged.
+- **Offline / Online toggle in General:** a persisted **Dictation mode** segmented toggle at the top of General (Offline | Online) drives the same Labs › Server mode switch as the Server card's own picker. Offline shows only the offline system (Speech model row, Manage models, downloads) and hides the Server card; Online shows only the online system (Server card with its 4 fields and Check connection) and hides the local-model rows. Nothing is deleted — only shown or hidden — so flipping back to Online finds the saved Server fields untouched, and all previously existing options stay.
+
 ## 1.0.0
 
 Initial release of **Awaz**, built from upstream [Hex](https://github.com/anomalyco/hex) `3.6.1` (`dev` branch, commit `912edffc0302bb66b0586d3e9161f62504b08adc`).
