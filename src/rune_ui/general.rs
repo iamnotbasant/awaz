@@ -933,7 +933,7 @@ pub(super) fn output(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     rows.push(pick_row(
         ui,
         p,
-        "indicator",
+        "dictation-hud",
         &PANEL,
         tr("Dictation HUD"),
         vec![tr("Top"), tr("Bottom"), tr("Off")],

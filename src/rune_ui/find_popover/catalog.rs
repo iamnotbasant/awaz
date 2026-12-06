@@ -179,7 +179,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             tr("Percent of the current output volume"),
         );
     }
-    add(g, "indicator", true, tr("Dictation HUD"), "");
+    add(g, "dictation-hud", true, tr("Dictation HUD"), "");
     if caps.terminal_paste {
         add(
             g,
