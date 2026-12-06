@@ -233,8 +233,13 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
 
 /// The selected speech model's download, while it is not installed, so
 /// Hex can't listen yet. Fixtures that name no installed models say nothing,
-/// so their rows never depend on this machine's models.
+/// so their rows never depend on this machine's models. Server mode never
+/// needs a local model: dictation goes to the remote server, so a missing
+/// download must not say Awaz can't listen there.
 pub(super) fn missing_model(ui: &Ui) -> Option<crate::desktop::onboarding::ModelProgress> {
+    if crate::labs::Feature::ServerMode.on(&ui.settings) {
+        return None;
+    }
     if !ui.live() && ui.picker.installed.is_none() {
         return None;
     }

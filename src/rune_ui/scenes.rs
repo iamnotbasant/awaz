@@ -478,6 +478,13 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = mac_fixture();
         ui.settings.recording_audio_behavior = crate::app_settings::RecordingAudioBehavior::Duck;
     }),
+    // General with Server mode on: the Server card and its Dictation mode
+    // picker always show in General, never only behind Labs.
+    ("mac-settings-server", |ui| {
+        *ui = mac_fixture();
+        ui.settings.labs.server_mode = true;
+        crate::labs::apply(&ui.settings.labs);
+    }),
     ("mac-input-source-models", |ui| {
         use crate::app_settings::KeyboardModelChoice;
         *ui = mac_fixture();

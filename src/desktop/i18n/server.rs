@@ -5,6 +5,8 @@
 /// Columns: Polish, Chinese (Simplified), Japanese, German, Spanish, Ukrainian.
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
+    ("Dictation mode", ["Tryb dyktowania", "听写模式", "音声入力モード", "Diktiermodus", "Modo de dictado", "Режим диктування"]),
+    ("Local", ["Lokalnie", "本地", "ローカル", "Lokal", "Local", "Локально"]),
     ("Server mode", ["Tryb serwera", "服务器模式", "サーバーモード", "Servermodus", "Modo servidor", "Режим сервера"]),
     ("Send dictation to your remote Awaz server instead of running a speech model on this PC", ["Wysyłaj dyktowanie na zdalny serwer Awaz zamiast uruchamiać model mowy na tym komputerze", "将听写发送到远程 Awaz 服务器，而不是在这台电脑上运行语音模型", "この PC で音声モデルを実行する代わりに、リモートの Awaz サーバーに音声入力を送信します", "Diktat an deinen entfernten Awaz-Server senden, statt ein Sprachmodell auf diesem PC auszuführen", "Enviar el dictado a tu servidor remoto de Awaz en lugar de ejecutar un modelo de voz en este PC", "Надсилайте диктування на віддалений сервер Awaz замість запуску мовної моделі на цьому ПК"]),
     ("Server", ["Serwer", "服务器", "サーバー", "Server", "Servidor", "Сервер"]),
@@ -22,6 +24,8 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 /// Brazilian Portuguese, for the strings above.
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
+    ("Dictation mode", "Modo de ditado"),
+    ("Local", "Local"),
     ("Server mode", "Modo servidor"),
     ("Send dictation to your remote Awaz server instead of running a speech model on this PC", "Enviar o ditado para o seu servidor remoto Awaz em vez de executar um modelo de voz neste PC"),
     ("Server", "Servidor"),
@@ -39,6 +43,8 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 /// French, for the strings above.
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
+    ("Dictation mode", "Mode de dictée"),
+    ("Local", "Local"),
     ("Server mode", "Mode serveur"),
     ("Send dictation to your remote Awaz server instead of running a speech model on this PC", "Envoyer la dictée vers votre serveur Awaz distant au lieu d’exécuter un modèle vocal sur ce PC"),
     ("Server", "Serveur"),
@@ -56,6 +62,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 /// Russian, for the strings above.
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
+    ("Dictation mode", "Режим диктовки"),
+    ("Local", "Локально"),
     ("Server mode", "Режим сервера"),
     ("Send dictation to your remote Awaz server instead of running a speech model on this PC", "Отправлять диктовку на удалённый сервер Awaz вместо запуска речевой модели на этом ПК"),
     ("Server", "Сервер"),
@@ -73,6 +81,8 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 /// Hungarian, for the strings above.
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
+    ("Dictation mode", "Diktálási mód"),
+    ("Local", "Helyi"),
     ("Server mode", "Kiszolgáló mód"),
     ("Send dictation to your remote Awaz server instead of running a speech model on this PC", "A diktálást a távoli Awaz-kiszolgálóra küldi, ahelyett hogy beszédmodellt futtatna ezen a PC-n"),
     ("Server", "Kiszolgáló"),
@@ -90,6 +100,8 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
 /// Turkish, for the strings above.
 #[rustfmt::skip]
 pub(super) const TURKISH: &[(&str, &str)] = &[
+    ("Dictation mode", "Dikte modu"),
+    ("Local", "Yerel"),
     ("Server mode", "Sunucu modu"),
     ("Send dictation to your remote Awaz server instead of running a speech model on this PC", "Dikteyi bu bilgisayarda bir konuşma modeli çalıştırmak yerine uzak Awaz sunucunuza gönderin"),
     ("Server", "Sunucu"),

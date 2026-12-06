@@ -1,7 +1,10 @@
-//! General › Server: the remote Awaz server's address and keys, shown only
-//! while Labs › Server mode is on. The address lives in `settings.json`
-//! (saved like any other text field, once typing pauses); the keys live in
-//! Windows Credential Manager, never in settings.
+//! General › Server: the remote Awaz server's address and keys, always
+//! shown in General so the four Koto fields are one tap away — never behind
+//! Labs. The address lives in `settings.json` (saved like any other text
+//! field, once typing pauses); the keys live in Windows Credential Manager,
+//! never in settings. The Dictation mode picker at the top is the same
+//! switch as Labs › Server mode: picking Server sends dictation to the
+//! server instead of a local model, and picking Local turns it off.
 
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
@@ -13,7 +16,7 @@ use super::*;
 use crate::app_settings::{AppSettings, ServerScript};
 use crate::labs::Feature;
 use crate::rune_ui::controls::{nested, section, setting_row};
-use crate::rune_ui::icons::{GLOBE, LANGUAGES, REFRESH, SPARKLES};
+use crate::rune_ui::icons::{GLOBE, LANGUAGES, REFRESH, SPARKLES, WAVE};
 use crate::server_transcription::{CredentialSlot, load_credentials, save_credential};
 
 /// How long after the last keystroke a changed key is written to Windows
@@ -113,13 +116,14 @@ pub(in crate::rune_ui) fn flush_keys(ui: &mut Ui) -> bool {
     save_changed_keys(ui).1
 }
 
-/// The Server card, or nothing while Labs › Server mode is off.
+/// The Server card, always shown in General: the Dictation mode picker
+/// first, then the four fields, so Server mode never hides behind Labs.
+/// Picking Server is the same switch as Labs › Server mode, so the two
+/// stay in sync through the one saved setting.
 #[allow(clippy::vec_init_then_push)]
 pub(super) fn card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
-    if !Feature::ServerMode.on(&ui.settings) {
-        return None;
-    }
     let mut rows = Vec::<CardRow>::new();
+    rows.push(mode_row(ui, p, layer).into());
     rows.push(address_row(ui, p).into());
     rows.push(
         key_row(
@@ -166,6 +170,31 @@ pub(super) fn card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
     rows.push(tidy_row(ui, p).into());
     rows.push(check_row(ui, p).into());
     Some(section(p, "server", tr("Server"), rows))
+}
+
+/// Local or Server (online): where dictation runs. The same switch as
+/// Labs › Server mode, so picking here flips that toggle too, and the
+/// transcription engine follows the one saved setting.
+fn mode_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    icon_row(
+        p,
+        "dictation-mode",
+        &WAVE,
+        tr("Dictation mode"),
+        None,
+        pick_select(
+            ui,
+            p,
+            "dictation-mode",
+            tr("Dictation mode"),
+            vec![tr("Local"), tr("Server")],
+            usize::from(Feature::ServerMode.on(&ui.settings)),
+            |ui: &mut Ui, index: usize| {
+                ui.update(|settings| Feature::ServerMode.set(settings, index == 1));
+            },
+            layer,
+        ),
+    )
 }
 
 fn address_row(ui: &Ui, p: Paint) -> El {

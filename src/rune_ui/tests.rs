@@ -815,6 +815,55 @@ fn chinese_output_controls_mount_only_for_chinese_and_persist_script_and_spacing
     assert_eq!(saved(&zh), 2);
 }
 
+/// General always shows the Server card and its Dictation mode picker,
+/// even with Labs › Server mode off: the four Koto fields are one tap away.
+/// Picking Server flips the same switch Labs holds, and while Server is on,
+/// a missing local model never says Awaz can't listen.
+#[test]
+fn general_always_shows_the_server_card_and_its_mode_picker() {
+    let mut rt = runtime("mac-settings", true, PANE_SIZE);
+    rt.state.picker.installed = Some(Vec::new());
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(!rt.state.settings.labs.server_mode, "off in the fixture");
+    assert!(rt.find("server").is_some(), "Server card shows in General");
+    assert!(rt.find("server-address").is_some(), "address field shows");
+    assert!(rt.find("server-access-key").is_some(), "access key shows");
+    assert!(rt.find("server-sarvam-key").is_some(), "Sarvam key shows");
+    assert!(rt.find("server-gemini-key").is_some(), "Gemini key shows");
+    assert_eq!(
+        a11y_value(&rt, "dictation-mode-control-trigger").as_deref(),
+        Some("Local")
+    );
+    // Local mode, no model installed: the row says no model is installed.
+    assert!(
+        texts(&rt)
+            .iter()
+            .any(|text| text.contains("No speech model installed")),
+        "Local mode names the missing model: {:?}",
+        texts(&rt)
+    );
+    pick(&mut rt, "dictation-mode", 1);
+    assert!(rt.state.settings.labs.server_mode, "picker flips the lab");
+    assert_eq!(
+        a11y_value(&rt, "dictation-mode-control-trigger").as_deref(),
+        Some("Server")
+    );
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(
+        !texts(&rt)
+            .iter()
+            .any(|text| text.contains("No speech model installed")
+                || text.contains("can't listen until the speech model")),
+        "Server mode needs no local model: {:?}",
+        texts(&rt)
+    );
+    pick(&mut rt, "dictation-mode", 0);
+    assert!(!rt.state.settings.labs.server_mode, "picker flips it back");
+    assert!(rt.find("server").is_some(), "card stays in Local too");
+}
+
 #[test]
 fn the_sidebar_always_shows_output() {
     for scene in ["portal", "mac-settings", "mac-production"] {
