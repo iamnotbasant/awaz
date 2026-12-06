@@ -862,6 +862,18 @@ fn general_always_shows_the_server_card_and_its_mode_picker() {
     pick(&mut rt, "dictation-mode", 0);
     assert!(!rt.state.settings.labs.server_mode, "picker flips it back");
     assert!(rt.find("server").is_some(), "card stays in Local too");
+    // Managing models lives in General too: the row opens the same picker
+    // the Speech model row opens, where any installed model can be picked
+    // or deleted.
+    assert!(
+        rt.find("manage-models").is_some(),
+        "Manage models row shows"
+    );
+    tap(&mut rt, "manage-models-control");
+    assert!(
+        rt.state.is_modal(Modal::Picker),
+        "Manage models opens the picker"
+    );
 }
 
 #[test]

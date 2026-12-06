@@ -205,6 +205,27 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         )
         .into(),
     );
+    // Every installed model, in one place: the picker chooses any of them
+    // and deletes a downloaded one after a confirmation (or removes an
+    // import) — the same picker the Speech model row opens, surfaced here
+    // so managing models never hides behind knowing which row to press.
+    rows.push(
+        icon_row(
+            p,
+            "manage-models",
+            &FOLDER,
+            tr("Manage models"),
+            None,
+            button(
+                p,
+                "manage-models-control",
+                tr("Open"),
+                ButtonKind::Secondary,
+                |ui: &mut Ui, _| super::picker::open(ui),
+            ),
+        )
+        .into(),
+    );
     let vocabulary_note = super::vocabulary::unused_note(ui);
     rows.push(
         icon_row(
