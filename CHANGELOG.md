@@ -6,6 +6,14 @@
 - **Online models in the model picker:** the picker now shows an **Online** section above the local models — "Server — Sarvam Saaras v4" (no download; dictation runs on your Awaz server). Choosing it flips Dictation mode to Server and closes the picker; while Server is on, no local model reads "In use". Local models are unchanged.
 - **Offline / Online toggle in General:** a persisted **Dictation mode** segmented toggle at the top of General (Offline | Online) drives the same Labs › Server mode switch as the Server card's own picker. Offline shows only the offline system (Speech model row, Manage models, downloads) and hides the Server card; Online shows only the online system (Server card with its 4 fields and Check connection) and hides the local-model rows. Nothing is deleted — only shown or hidden — so flipping back to Online finds the saved Server fields untouched, and all previously existing options stay.
 
+### CI build (AwazSetup.exe)
+
+- Built by GitHub Actions ("Awaz 1.0.3 build", run 47624252920) from branch `awaz-1.0.0` at commit `ccb3208`: https://github.com/iamnotbasant/awaz/actions/runs/47624252920
+- **All 12 jobs green** — build Windows x64/ARM64, build Linux x64/ARM64, compile Linux/macOS/Windows x64, check-windows x64 + ARM64, installers build + x64/ARM64 installer tests.
+- `AwazSetup-1.0.3-windows-x64.exe` — 30,254,943 bytes, SHA-256 `66dbdc795d40d9b8243f5c9b8559bdb3285872f84ebdc2a002973f86a84a1e4e` (verified against the artifact's SHA256SUMS; PE32 GUI executable; CI installer tests passed on x64 and ARM64).
+- `AwazSetup-1.0.3-windows-arm64.exe` — 26,802,424 bytes, SHA-256 `b0acf7ff408c31473a7aeb08374763731f7330c517b41b9593adf827794237bf`.
+- Two failed runs preceded this one and consumed no version: run 47618152964 (clippy `collapsible_if`, fixed by `da5cf51`) and run 47619508107 (two nextest failures — the find popover focusing the toggle's segment pill instead of the Dictation HUD row, fixed by renaming the row key to `dictation-hud` in `bd916dc`, and the updater test helper staging a stale literal `1.0.0` directory, fixed by staging `crate::VERSION` in `ccb3208`).
+
 ## 1.0.0
 
 Initial release of **Awaz**, built from upstream [Hex](https://github.com/anomalyco/hex) `3.6.1` (`dev` branch, commit `912edffc0302bb66b0586d3e9161f62504b08adc`).
