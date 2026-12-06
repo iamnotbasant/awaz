@@ -86,9 +86,9 @@ fn state(ui: &Ui, def: &ModelDefinition, language: &str) -> State {
         && ui.settings.transcription.language == language
         // A selected import that is missing or changed isn't what Hex runs.
         && (!def.id.is_custom() || def.available())
-        // Server mode dictates through the server: no local model is in
+        // Remote provider dictates over HTTPS: no local model is in
         // use, even the saved one.
-        && !crate::labs::Feature::ServerMode.on(&ui.settings)
+        && !ui.settings.effective_dictation_provider().is_remote()
     {
         State::InUse
     } else if installed {

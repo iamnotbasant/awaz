@@ -1,33 +1,41 @@
-//! General › Server: the remote Awaz server's address and keys, always
-//! shown in General so the four Koto fields are one tap away — never behind
-//! Labs. The address lives in `settings.json` (saved like any other text
-//! field, once typing pauses); the keys live in Windows Credential Manager,
-//! never in settings. The Dictation mode picker at the top is the same
-//! switch as Labs › Server mode: picking Server sends dictation to the
-//! server instead of a local model, and picking Local turns it off.
+//! State, Credential Manager persistence, and live probe workers for the
+//! Models and AI Cleanup panes. Secret keys never touch `settings.json`;
+//! they live in Windows Credential Manager and in-memory `Zeroizing` caches.
 
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use rune::{TextEdit, edit_access};
-use rune_kit::TextInput;
+use rune::TextEdit;
 
 use super::*;
-use crate::app_settings::{AppSettings, ServerScript};
-use crate::labs::Feature;
-use crate::rune_ui::controls::{nested, section, setting_row};
-use crate::rune_ui::icons::{GLOBE, LANGUAGES, REFRESH, SPARKLES, WAVE};
+use crate::app_settings::AppSettings;
 use crate::server_transcription::{CredentialSlot, load_credentials, save_credential};
 
 /// How long after the last keystroke a changed key is written to Windows
 /// Credential Manager, matching the settings draft delay.
 const KEY_SAVE_DELAY: Duration = Duration::from_millis(250);
+const COPIED_FEEDBACK_DURATION: Duration = Duration::from_millis(1_500);
 
-/// A connection check's outcome: the Worker's answer, or the exact
-/// user-facing error.
-type CheckOutcome = Result<String, String>;
+/// A connection check's outcome: `"Connected"` or the exact user-facing error.
+pub(in crate::rune_ui) type CheckOutcome = Result<String, String>;
 
-/// The Server pane's fields and background work.
+/// Live session-only probe status for a model card's dot (never persisted).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(in crate::rune_ui) enum ProbeDot {
+    #[default]
+    Unchecked,
+    Ok,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::rune_ui) enum ModelCard {
+    Local,
+    Server,
+    Groq,
+}
+
+/// The Server, Groq, and AI Cleanup panes' fields and background workers.
 pub(in crate::rune_ui) struct ServerPane {
     pub(in crate::rune_ui) address: TextEdit,
     pub(in crate::rune_ui) access_key: TextEdit,
@@ -38,8 +46,20 @@ pub(in crate::rune_ui) struct ServerPane {
     pub(in crate::rune_ui) saved_keys: SavedKeys,
     /// When a key field last changed without being saved.
     pub(in crate::rune_ui) keys_since: Option<Instant>,
-    /// A connection check in flight, or its outcome since the last render.
+    /// Server (`GET /v1/status`) check in flight or outcome.
     pub(in crate::rune_ui) check: CheckState,
+    /// Groq (`GET /openai/v1/models`) check in flight or outcome.
+    pub(in crate::rune_ui) groq_check: CheckState,
+    /// Live session-only status dots (never persisted across restarts).
+    pub(in crate::rune_ui) local_probe: ProbeDot,
+    pub(in crate::rune_ui) server_probe: ProbeDot,
+    pub(in crate::rune_ui) groq_probe: ProbeDot,
+    pub(in crate::rune_ui) server_probed_once: bool,
+    pub(in crate::rune_ui) groq_probed_once: bool,
+    /// Which model card is currently expanded for editing in Models.
+    pub(in crate::rune_ui) expanded: Option<ModelCard>,
+    /// Which field's Copy icon recently showed a check mark.
+    pub(in crate::rune_ui) copied: Option<(&'static str, Instant)>,
     /// Whether the address field holds typing the saved settings don't have.
     pub(in crate::rune_ui) address_dirty: bool,
 }
@@ -75,41 +95,51 @@ impl ServerPane {
             },
             keys_since: None,
             check: CheckState::Idle,
+            groq_check: CheckState::Idle,
+            local_probe: ProbeDot::Unchecked,
+            server_probe: ProbeDot::Unchecked,
+            groq_probe: ProbeDot::Unchecked,
+            server_probed_once: false,
+            groq_probed_once: false,
+            expanded: None,
+            copied: None,
             address_dirty: false,
         }
     }
 
-    /// Whether the address field differs from the saved address.
     pub(in crate::rune_ui) fn matches_saved(&self, saved: &str) -> bool {
         self.address.text == saved
     }
 
-    /// The address field's current text, for the settings draft.
     pub(in crate::rune_ui) fn project_address(&self) -> String {
         self.address.text.clone()
     }
 
-    /// Whether the address field holds unsaved typing.
     pub(in crate::rune_ui) fn address_dirty(&self) -> bool {
         self.address_dirty
     }
 
-    /// A settings save took the address: the field is clean again.
     pub(in crate::rune_ui) fn committed(&mut self) {
         self.address_dirty = false;
     }
 
-    /// An external save changed the address: rebase the field, dropping a
-    /// stale draft.
     pub(in crate::rune_ui) fn rebase_address(&mut self, saved: &str) {
         self.address = TextEdit::new(saved.to_owned());
         self.address_dirty = false;
     }
 
-    /// Whether a connection check is running, so the window keeps its fast
-    /// tick until the answer arrives.
     pub(in crate::rune_ui) fn checking(&self) -> bool {
         matches!(self.check, CheckState::Checking(_))
+            || matches!(self.groq_check, CheckState::Checking(_))
+    }
+
+    pub(in crate::rune_ui) fn mark_copied(&mut self, key: &'static str) {
+        self.copied = Some((key, Instant::now()));
+    }
+
+    pub(in crate::rune_ui) fn is_copied(&self, key: &'static str) -> bool {
+        self.copied
+            .is_some_and(|(k, at)| k == key && at.elapsed() < COPIED_FEEDBACK_DURATION)
     }
 }
 
@@ -120,202 +150,20 @@ pub(in crate::rune_ui) fn flush_keys(ui: &mut Ui) -> bool {
     save_changed_keys(ui).1
 }
 
-/// The Server card, always shown in General: the Dictation mode picker
-/// first, then the four fields, so Server mode never hides behind Labs.
-/// Picking Server is the same switch as Labs › Server mode, so the two
-/// stay in sync through the one saved setting.
-#[allow(clippy::vec_init_then_push)]
-pub(super) fn card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
-    let mut rows = Vec::<CardRow>::new();
-    rows.push(mode_row(ui, p, layer).into());
-    rows.push(address_row(ui, p).into());
-    rows.push(
-        key_row(
-            ui,
-            p,
-            "server-access-key",
-            tr("Access key"),
-            &ui.server.access_key,
-            |ui| &mut ui.server.access_key,
-        )
-        .into(),
-    );
-    rows.push(
-        key_row(
-            ui,
-            p,
-            "server-sarvam-key",
-            tr("Sarvam API key"),
-            &ui.server.sarvam_api_key,
-            |ui| &mut ui.server.sarvam_api_key,
-        )
-        .into(),
-    );
-    rows.push(
-        key_row(
-            ui,
-            p,
-            "server-gemini-key",
-            tr("Gemini API key (optional)"),
-            &ui.server.gemini_api_key,
-            |ui| &mut ui.server.gemini_api_key,
-        )
-        .into(),
-    );
-    rows.push(
-        nested(note(
-            "server-keys-note",
-            tr("Keys are kept in Windows Credential Manager, never in settings"),
-            p.muted(),
-        ))
-        .into(),
-    );
-    rows.push(script_row(ui, p, layer).into());
-    rows.push(tidy_row(ui, p).into());
-    rows.push(check_row(ui, p).into());
-    Some(section(p, "server", tr("Server"), rows))
-}
-
-/// Local or Server (online): where dictation runs. The same switch as
-/// Labs › Server mode, so picking here flips that toggle too, and the
-/// transcription engine follows the one saved setting.
-fn mode_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    icon_row(
-        p,
-        "dictation-mode",
-        &WAVE,
-        tr("Dictation mode"),
-        None,
-        pick_select(
-            ui,
-            p,
-            "dictation-mode",
-            tr("Dictation mode"),
-            vec![tr("Local"), tr("Server")],
-            usize::from(Feature::ServerMode.on(&ui.settings)),
-            |ui: &mut Ui, index: usize| {
-                ui.update(|settings| Feature::ServerMode.set(settings, index == 1));
-            },
-            layer,
-        ),
-    )
-}
-
-fn address_row(ui: &Ui, p: Paint) -> El {
-    icon_row(
-        p,
-        "server-address",
-        &GLOBE,
-        tr("Server address"),
-        None,
-        TextInput::new(&ui.server.address)
-            .label(tr("Server address"))
-            .placeholder("https://…")
-            .width(Some(320.0))
-            .on_edit(edit_access(|ui: &mut Ui| {
-                ui.server.address_dirty = true;
-                &mut ui.server.address
-            }))
-            .build(p.k)
-            .key("server-address-field"),
-    )
-}
-
-/// A key field, nested under the address row: the secret is masked, and a
-/// change is written to Windows Credential Manager once typing pauses.
-fn key_row(
-    _ui: &Ui,
-    p: Paint,
-    key: &'static str,
-    label: &'static str,
-    field: &TextEdit,
-    access: fn(&mut Ui) -> &mut TextEdit,
-) -> El {
-    nested(setting_row(
-        p,
-        key,
-        label,
-        None,
-        TextInput::new(field)
-            .label(label)
-            .width(Some(320.0))
-            .secure()
-            .on_edit(edit_access(move |ui: &mut Ui| {
-                ui.server.keys_since = Some(Instant::now());
-                access(ui)
-            }))
-            .build(p.k)
-            .key(format!("{key}-field")),
-    ))
-}
-
-fn script_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
-    icon_row(
-        p,
-        "server-script",
-        &LANGUAGES,
-        tr("Server script"),
-        None,
-        pick_select(
-            ui,
-            p,
-            "server-script",
-            tr("Server script"),
-            ServerScript::ALL
-                .iter()
-                .map(|script| script.label())
-                .collect(),
-            ui.settings.server.script.index(),
-            |ui: &mut Ui, index: usize| {
-                ui.update(|settings| settings.server.script = ServerScript::from_index(index));
-            },
-            layer,
-        ),
-    )
-}
-
-fn tidy_row(ui: &Ui, p: Paint) -> El {
-    icon_toggle_row(
-        p,
-        "server-tidy",
-        &SPARKLES,
-        tr("Tidy with Gemini"),
-        None,
-        ui.settings.server.tidy_with_gemini,
-        |ui: &mut Ui| {
-            ui.update(|settings| {
-                settings.server.tidy_with_gemini = !settings.server.tidy_with_gemini;
-            });
-        },
-    )
-}
-
-fn check_row(ui: &Ui, p: Paint) -> El {
-    let (description, color) = match &ui.server.check {
-        CheckState::Idle => (None, p.muted()),
-        CheckState::Checking(_) => (Some(tr("Checking…").to_string()), p.muted()),
-        CheckState::Done(Ok(_)) => (Some(tr("Connected").to_string()), p.muted()),
-        CheckState::Done(Err(error)) => (Some(error.clone()), p.danger()),
+/// Checks whether the selected local speech model file exists and is ready.
+pub(in crate::rune_ui) fn probe_local(ui: &mut Ui) {
+    let ready = ui.picker.selected_ready(&ui.settings);
+    ui.server.local_probe = if ready {
+        ProbeDot::Ok
+    } else {
+        ProbeDot::Failed
     };
-    icon_described_row(
-        p,
-        "server-check",
-        &REFRESH,
-        tr("Connection"),
-        description.map(|copy| (copy, color)),
-        button(
-            p,
-            "server-check-button",
-            tr("Check connection"),
-            ButtonKind::Secondary,
-            |ui: &mut Ui, _: &mut Tx| start_check(ui),
-        ),
-    )
 }
 
 /// Asks `GET /v1/status` with the typed address and access key on a worker
 /// thread, so the UI never blocks on the network.
-fn start_check(ui: &mut Ui) {
+pub(in crate::rune_ui) fn start_server_check(ui: &mut Ui) {
+    ui.server.server_probed_once = true;
     let address = ui.server.address.text.clone();
     let access_key = ui.server.access_key.text.clone();
     let (tx, rx) = channel();
@@ -329,30 +177,69 @@ fn start_check(ui: &mut Ui) {
         }) {
         Ok(_) => ui.server.check = CheckState::Checking(rx),
         Err(_) => {
+            ui.server.server_probe = ProbeDot::Failed;
             ui.server.check =
                 CheckState::Done(Err("Could not start the connection check.".to_owned()));
         }
     }
 }
 
-/// Drains a finished connection check and writes changed keys once typing
-/// pauses. True when the pane changed what the window shows.
+/// Asks `GET https://api.groq.com/openai/v1/models` with the typed Groq key
+/// on a worker thread.
+pub(in crate::rune_ui) fn start_groq_check(ui: &mut Ui) {
+    ui.server.groq_probed_once = true;
+    let api_key = ui.server.groq_api_key.text.clone();
+    let (tx, rx) = channel();
+    match std::thread::Builder::new()
+        .name("awaz-groq-check".to_owned())
+        .spawn(move || {
+            let _ = tx.send(crate::groq_transcription::check_connection(&api_key));
+        }) {
+        Ok(_) => ui.server.groq_check = CheckState::Checking(rx),
+        Err(_) => {
+            ui.server.groq_probe = ProbeDot::Failed;
+            ui.server.groq_check =
+                CheckState::Done(Err("Could not start the connection check.".to_owned()));
+        }
+    }
+}
+
+fn poll_check(state: &mut CheckState, dot: &mut ProbeDot) -> bool {
+    let CheckState::Checking(rx) = state else {
+        return false;
+    };
+    match rx.try_recv() {
+        Ok(outcome) => {
+            *dot = if outcome.is_ok() {
+                ProbeDot::Ok
+            } else {
+                ProbeDot::Failed
+            };
+            *state = CheckState::Done(outcome);
+            true
+        }
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+            *dot = ProbeDot::Failed;
+            *state = CheckState::Done(Err(
+                "The connection check ended before answering.".to_owned()
+            ));
+            true
+        }
+        Err(std::sync::mpsc::TryRecvError::Empty) => false,
+    }
+}
+
+/// Drains finished connection checks, expires copy feedback, and writes
+/// changed keys once typing pauses. True when the pane changed what shows.
 pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     let mut changed = false;
-    if let CheckState::Checking(rx) = &ui.server.check {
-        match rx.try_recv() {
-            Ok(outcome) => {
-                ui.server.check = CheckState::Done(outcome);
-                changed = true;
-            }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                ui.server.check = CheckState::Done(Err(
-                    "The connection check ended before answering.".to_owned(),
-                ));
-                changed = true;
-            }
-            Err(std::sync::mpsc::TryRecvError::Empty) => {}
-        }
+    changed |= poll_check(&mut ui.server.check, &mut ui.server.server_probe);
+    changed |= poll_check(&mut ui.server.groq_check, &mut ui.server.groq_probe);
+    if let Some((_, at)) = ui.server.copied
+        && at.elapsed() >= COPIED_FEEDBACK_DURATION
+    {
+        ui.server.copied = None;
+        changed = true;
     }
     if let Some(since) = ui.server.keys_since
         && Instant::now().duration_since(since) >= KEY_SAVE_DELAY

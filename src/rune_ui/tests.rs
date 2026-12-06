@@ -817,122 +817,143 @@ fn chinese_output_controls_mount_only_for_chinese_and_persist_script_and_spacing
 
 /// General's Offline / Online toggle filters the pane: Offline shows only
 /// the offline system (Speech model row, Manage models) and hides the
-/// Server card; Online shows only the online system (Server card with its
-/// four Koto fields) and hides the local-model rows. The toggle flips the
-/// same switch Labs holds and the Server card's own Dictation mode picker
-/// flips, so all three stay in sync; while Server is on, a missing local
-/// model never says Awaz can't listen, and flipping back to Online finds
-/// the Server card with its fields intact.
+/// General keeps a compact Speech model row that opens the Models pane;
+/// Models lists Local, Server (3 fields + copy + Check connection), and
+/// Add model -> Groq; AI Cleanup holds Tidy + Gemini/Groq provider + key.
 #[test]
-fn general_offline_online_toggle_filters_model_and_server_rows() {
+fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
     rt.state.picker.installed = Some(Vec::new());
     rt.invalidate();
     settle(&mut rt);
-    assert!(!rt.state.settings.labs.server_mode, "off in the fixture");
-    assert!(
-        rt.find("dictation-mode-toggle").is_some(),
-        "Offline/Online toggle shows"
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Local
     );
-    // Offline: the local system shows, the Server card hides.
+    assert!(
+        rt.find("dictation-mode-toggle").is_none(),
+        "Offline/Online toggle was removed from General"
+    );
     assert!(
         rt.find("transcription").is_some(),
-        "Offline shows the Speech model row"
-    );
-    assert!(
-        rt.find("manage-models").is_some(),
-        "Offline shows the Manage models row"
-    );
-    assert!(rt.find("server").is_none(), "Offline hides the Server card");
-    // Local mode, no model installed: the row says no model is installed.
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.contains("No speech model installed")),
-        "Local mode names the missing model: {:?}",
-        texts(&rt)
-    );
-    // Managing models lives in General too: the row opens the same picker
-    // the Speech model row opens, where any installed model can be picked
-    // or deleted.
-    tap(&mut rt, "manage-models-control");
-    assert!(
-        rt.state.is_modal(Modal::Picker),
-        "Manage models opens the picker"
-    );
-    key(&mut rt, Key::Escape, Mods::default());
-    settle(&mut rt);
-    // Online: the Server card shows with its four fields, the local-model
-    // rows hide, and no missing-model warning appears.
-    tap(&mut rt, "dictation-mode-toggle-control/segment1");
-    assert!(rt.state.settings.labs.server_mode, "toggle flips the lab");
-    assert!(rt.find("server").is_some(), "Online shows the Server card");
-    assert!(rt.find("server-address").is_some(), "address field shows");
-    assert!(rt.find("server-access-key").is_some(), "access key shows");
-    assert!(rt.find("server-sarvam-key").is_some(), "Sarvam key shows");
-    assert!(rt.find("server-gemini-key").is_some(), "Gemini key shows");
-    assert_eq!(
-        a11y_value(&rt, "dictation-mode-control-trigger").as_deref(),
-        Some("Server")
-    );
-    assert!(
-        rt.find("transcription").is_none(),
-        "Online hides the Speech model row"
+        "General keeps the compact Speech model row"
     );
     assert!(
         rt.find("manage-models").is_none(),
-        "Online hides the Manage models row"
+        "Manage models moved to Models"
+    );
+    // Pressing the Speech model row in General opens the Models pane.
+    tap(&mut rt, "transcription-control");
+    assert_eq!(rt.state.pane, Pane::Models);
+    assert!(rt.find("model-card-local").is_some(), "Local card shows");
+    assert!(rt.find("model-card-server").is_some(), "Server card shows");
+    assert!(
+        rt.find("add-model-button").is_some(),
+        "Add model button shows"
+    );
+
+    // Local Manage models opens the picker modal.
+    tap(&mut rt, "manage-models-control");
+    assert!(
+        rt.state.is_modal(Modal::Picker),
+        "Manage models opens picker"
+    );
+    key(&mut rt, Key::Escape, Mods::default());
+    settle(&mut rt);
+
+    // Selecting Server expands the Server card with its 3 fields (and no Gemini field).
+    tap(&mut rt, "model-card-server-select");
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Server
+    );
+    assert!(rt.state.settings.labs.server_mode, "Labs server_mode syncs");
+    assert!(rt.find("server-address").is_some(), "address field shows");
+    assert!(rt.find("server-access-key").is_some(), "access key shows");
+    assert!(rt.find("server-sarvam-key").is_some(), "Sarvam key shows");
+    assert!(
+        rt.find("server-address-copy").is_some(),
+        "address copy button shows"
     );
     assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.contains("No speech model installed")
-                || text.contains("can't listen until the speech model")),
-        "Server mode needs no local model: {:?}",
-        texts(&rt)
-    );
-    // The card's own picker still flips the same switch.
-    pick(&mut rt, "dictation-mode", 0);
-    assert!(!rt.state.settings.labs.server_mode, "picker flips it back");
-    assert!(rt.find("server").is_none(), "card hides in Offline again");
-    assert!(
-        rt.find("transcription").is_some(),
-        "Speech model row comes back in Offline"
+        rt.find("server-access-key-copy").is_some(),
+        "access key copy shows"
     );
     assert!(
-        rt.find("manage-models").is_some(),
-        "Manage models row comes back in Offline"
+        rt.find("server-sarvam-key-copy").is_some(),
+        "Sarvam key copy shows"
     );
-    // Back to Online: the Server card returns with its fields.
-    tap(&mut rt, "dictation-mode-toggle-control/segment1");
     assert!(
-        rt.state.settings.labs.server_mode,
-        "toggle flips it on again"
+        rt.find("server-gemini-key").is_none(),
+        "Gemini key moved to AI Cleanup"
     );
-    assert!(rt.find("server").is_some(), "card returns in Online");
-    assert!(rt.find("server-address").is_some(), "address field returns");
+    assert!(
+        rt.find("server-check-button").is_some(),
+        "Check connection shows"
+    );
+
+    // Add model opens the modal and adds Groq.
+    tap(&mut rt, "add-model-button");
+    assert!(rt.state.is_modal(Modal::AddModel));
+    tap(&mut rt, "add-provider-groq");
+    assert!(!rt.state.is_modal(Modal::AddModel));
+    assert!(rt.find("model-card-groq").is_some(), "Groq card added");
+    assert!(rt.find("groq-api-key").is_some(), "Groq key field shows");
+    assert!(rt.find("groq-model").is_some(), "Groq model dropdown shows");
+    assert!(
+        rt.find("groq-check-button").is_some(),
+        "Groq check button shows"
+    );
+
+    // Selecting Groq switches dictation provider to Groq and clears ServerMode.
+    tap(&mut rt, "model-card-groq-select");
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Groq
+    );
+    assert!(!rt.state.settings.labs.server_mode);
+
+    // AI Cleanup pane shows Tidy toggle + Provider selector + key field.
+    tap(&mut rt, "nav-ai-cleanup");
+    assert_eq!(rt.state.pane, Pane::AiCleanup);
+    assert!(rt.find("ai-cleanup-toggle").is_some());
+    assert!(rt.find("ai-cleanup-provider").is_some());
+    pick(&mut rt, "ai-cleanup-provider", 1);
+    assert_eq!(
+        rt.state.settings.server.cleanup_provider,
+        crate::app_settings::CleanupProvider::Gemini
+    );
+    assert!(rt.find("cleanup-gemini-key").is_some());
+    pick(&mut rt, "ai-cleanup-provider", 2);
+    assert_eq!(
+        rt.state.settings.server.cleanup_provider,
+        crate::app_settings::CleanupProvider::Groq
+    );
+    assert!(rt.find("cleanup-groq-key").is_some());
 }
 
-/// The model picker offers the Awaz server as an Online entry in both
-/// views: choosing it flips Dictation mode to Server and closes the
-/// picker, and while Server is on it reads In use while no local model
-/// does.
+/// The model picker offers Server and Groq as Online entries in both views:
+/// choosing one flips the dictation provider and closes the picker, and while
+/// a remote provider is on no local model reads In use.
 #[test]
 fn picker_offers_the_server_as_an_online_model() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    // The saved local model is installed, so it reads In use until
-    // Server takes over.
     rt.state.picker.installed = Some(vec![rt.state.settings.transcription.model]);
     rt.invalidate();
     settle(&mut rt);
-    assert!(!rt.state.settings.labs.server_mode, "off in the fixture");
-    // Compare view: the Online entry sits above the local models, and a
-    // local model is In use first.
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Local
+    );
     picker::open(&mut rt.state);
     rt.invalidate();
     settle(&mut rt);
     assert!(rt.state.is_modal(Modal::Picker), "picker opens");
-    assert!(rt.find("online-server").is_some(), "Online entry shows");
+    assert!(
+        rt.find("online-server").is_some(),
+        "Online server entry shows"
+    );
+    assert!(rt.find("online-groq").is_some(), "Online Groq entry shows");
     assert!(
         rt.find("online-server-use").is_some(),
         "Online entry offers Use"
@@ -940,15 +961,13 @@ fn picker_offers_the_server_as_an_online_model() {
     assert!(
         rt.elements()
             .into_iter()
-            .any(|e| e.text.as_deref() == Some("In use") && !e.path.contains("online-server")),
+            .any(|e| e.text.as_deref() == Some("In use") && !e.path.contains("online-")),
         "a local model reads In use before Server: {:?}",
         texts(&rt)
     );
     tap(&mut rt, "online-server-use");
     assert!(rt.state.settings.labs.server_mode, "Use flips the lab");
     assert!(!rt.state.is_modal(Modal::Picker), "picker closes");
-    // Server on: reopening shows the entry In use, and no local model
-    // reads In use anymore.
     picker::open(&mut rt.state);
     rt.invalidate();
     settle(&mut rt);
@@ -971,12 +990,20 @@ fn picker_offers_the_server_as_an_online_model() {
             .all(|e| e.path.contains("online-server")),
         "no local model reads In use while Server is on"
     );
-    // All view: the Online entry leads there too.
+    tap(&mut rt, "online-groq-use");
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Groq
+    );
+    picker::open(&mut rt.state);
+    rt.invalidate();
+    settle(&mut rt);
     tap(&mut rt, "more-models");
     assert!(
         rt.find("online-server").is_some(),
         "Online entry in All view"
     );
+    assert!(rt.find("online-groq").is_some(), "Groq entry in All view");
 }
 
 #[test]
@@ -1018,9 +1045,13 @@ fn the_modes_editor_lab_brings_modes_back_to_the_sidebar() {
         .position(|pane| *pane == Pane::Output)
         .expect("Output is a main pane");
     assert_eq!(order.get(output + 1), Some(&Pane::Modes));
-    key(&mut rt, Key::Command('3'), Mods::default());
+    key(
+        &mut rt,
+        Key::Command(char::from(b'1' + (output + 1) as u8)),
+        Mods::default(),
+    );
     settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Modes, "Command-3 is Modes now");
+    assert_eq!(rt.state.pane, Pane::Modes, "Command shortcut opens Modes");
     // The menu bar and `hex window show --pane modes` open the editor too.
     show(&mut rt.state, Destination::Modes, &mut rune::Tx::default());
     rt.invalidate();
@@ -3750,7 +3781,7 @@ fn the_sidebar_moves_with_arrows_and_command_numbers() {
         "Tab enters at the current pane"
     );
     key(&mut rt, Key::Down, Mods::default());
-    assert_eq!(rt.state.pane, Pane::Output, "selection follows the arrows");
+    assert_eq!(rt.state.pane, Pane::Models, "selection follows the arrows");
     let command = Mods {
         cmd: true,
         ..Mods::default()
@@ -3807,8 +3838,8 @@ fn toggle_rows_take_focus_and_flip_on_space() {
 
 #[test]
 fn the_picker_keeps_focus_inside_and_escape_returns_it() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    tab_to(&mut rt, "transcription-control");
+    let mut rt = runtime("mac-models", true, GOLDEN_SIZE);
+    tab_to(&mut rt, "manage-models-control");
     key(&mut rt, Key::Text(" ".into()), Mods::default());
     settle(&mut rt);
     assert!(rt.state.is_modal(Modal::Picker));
@@ -3823,7 +3854,7 @@ fn the_picker_keeps_focus_inside_and_escape_returns_it() {
     key(&mut rt, Key::Escape, Mods::default());
     settle(&mut rt);
     assert!(!rt.state.is_modal(Modal::Picker));
-    assert!(focused(&rt).ends_with("transcription-control"));
+    assert!(focused(&rt).ends_with("manage-models-control"));
 }
 
 #[test]
@@ -3849,6 +3880,8 @@ fn settings_opens_the_picker_and_names_the_model_and_language_apart() {
         "{shown:?}"
     );
     tap(&mut rt, "transcription-control");
+    assert_eq!(rt.state.pane, Pane::Models);
+    tap(&mut rt, "manage-models-control");
     assert!(rt.state.is_modal(Modal::Picker));
 }
 

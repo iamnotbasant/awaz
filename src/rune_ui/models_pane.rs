@@ -1,0 +1,665 @@
+//! The Models pane: model cards for Local, Server (Sarvam Saaras v4), and
+//! Groq (Whisper), live session-only health dots, field copy buttons, honest
+//! daily usage counters, and the Add Model modal sheet.
+
+use std::time::Instant;
+
+use rune::{El, TextEdit, Tx, edit_access, row, text};
+use rune_kit::{ControlSize, IconButton, IconButtonVariant, TextInput};
+
+use super::controls::{
+    ButtonKind, CardRow, ModalWidth, Paint, button, card, icon_described_row, icon_row,
+    modal_panel, modal_sheet, nested, note, section, setting_row, status_dot,
+};
+use super::general::pick_select;
+use super::general::server::{
+    CheckState, ModelCard, ProbeDot, probe_local, start_groq_check, start_server_check,
+};
+use super::icons::{FOLDER, GLOBE, REFRESH, WAVE, ZAP};
+use super::lists::status_pill;
+use super::{Modal, Ui, scroll_body};
+use crate::app_settings::{DictationProvider, GroqModel, ServerScript};
+use crate::desktop::i18n::{tr, tr_fill};
+use crate::transcription::models as transcription_models;
+
+const SARVAM_DASHBOARD_URL: &str = "https://dashboard.sarvam.ai/";
+const GROQ_CONSOLE_URL: &str = "https://console.groq.com/";
+/// Sarvam STT approximate billing rate: ₹30 / hour = ₹0.50 / min.
+const SARVAM_INR_PER_MINUTE: f64 = 0.50;
+
+pub(super) fn on_open(ui: &mut Ui) {
+    probe_local(ui);
+    if !ui.live() {
+        return;
+    }
+    match ui.server.expanded {
+        Some(ModelCard::Server) => maybe_probe_server(ui),
+        Some(ModelCard::Groq) => maybe_probe_groq(ui),
+        _ => match ui.settings.effective_dictation_provider() {
+            DictationProvider::Server => maybe_probe_server(ui),
+            DictationProvider::Groq => maybe_probe_groq(ui),
+            DictationProvider::Local => {}
+        },
+    }
+}
+
+fn maybe_probe_server(ui: &mut Ui) {
+    if ui.live()
+        && !ui.server.server_probed_once
+        && !ui.server.address.text.trim().is_empty()
+        && !ui.server.access_key.text.trim().is_empty()
+    {
+        start_server_check(ui);
+    }
+}
+
+fn maybe_probe_groq(ui: &mut Ui) {
+    if ui.live() && !ui.server.groq_probed_once && !ui.server.groq_api_key.text.trim().is_empty() {
+        start_groq_check(ui);
+    }
+}
+
+pub(super) fn header_actions(_ui: &Ui, p: Paint) -> Vec<El> {
+    vec![button(
+        p,
+        "add-model-button",
+        tr("Add model"),
+        ButtonKind::Secondary,
+        |ui: &mut Ui, _| ui.open_modal(Modal::AddModel),
+    )]
+}
+
+pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    let mut content = super::controls::page("content");
+    content = content.child(local_card(ui, p));
+    content = content.child(server_card(ui, p, layer));
+    if groq_visible(ui) {
+        content = content.child(groq_card(ui, p, layer));
+    }
+    scroll_body(p.k, "scroll", content)
+}
+
+fn groq_visible(ui: &Ui) -> bool {
+    ui.settings.server.groq_added
+        || ui.settings.effective_dictation_provider() == DictationProvider::Groq
+        || !ui.server.groq_api_key.text.trim().is_empty()
+}
+
+fn probe_color(p: Paint, dot: ProbeDot) -> rune::Color {
+    match dot {
+        ProbeDot::Ok => p.success(),
+        ProbeDot::Unchecked => p.faint(),
+        ProbeDot::Failed => p.danger(),
+    }
+}
+
+fn probe_status_text(dot: ProbeDot) -> &'static str {
+    match dot {
+        ProbeDot::Ok => tr("Ready"),
+        ProbeDot::Unchecked => tr("Not checked"),
+        ProbeDot::Failed => tr("Needs attention"),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn model_card_header(
+    p: Paint,
+    key: &'static str,
+    icon: &'static rune::Icon,
+    title: &'static str,
+    subtitle: String,
+    dot: ProbeDot,
+    selected: bool,
+    expanded: bool,
+    on_select: fn(&mut Ui),
+    on_edit: fn(&mut Ui),
+) -> El {
+    let dot_label = probe_status_text(dot);
+    let status = row()
+        .key(format!("{key}-status"))
+        .gap(6.0)
+        .center_y()
+        .child(status_dot(probe_color(p, dot)))
+        .child(
+            text(dot_label)
+                .key("status-label")
+                .font(p.k.ty.small)
+                .color(p.muted())
+                .a11y_hidden(),
+        );
+    let select_btn = if selected {
+        status_pill(
+            p,
+            &format!("{key}-active"),
+            tr("In use"),
+            super::lists::Tone::Success,
+        )
+    } else {
+        button(
+            p,
+            &format!("{key}-select"),
+            tr("Select"),
+            ButtonKind::Secondary,
+            move |ui: &mut Ui, _| on_select(ui),
+        )
+    };
+    let edit_btn = button(
+        p,
+        &format!("{key}-edit"),
+        if expanded { tr("Done") } else { tr("Edit") },
+        ButtonKind::Secondary,
+        move |ui: &mut Ui, _| on_edit(ui),
+    );
+    let controls = row()
+        .key(format!("{key}-actions"))
+        .gap(8.0)
+        .center_y()
+        .child(status)
+        .child(select_btn)
+        .child(edit_btn);
+    icon_row(p, key, icon, title, Some(subtitle.as_str()), controls)
+}
+
+fn local_card(ui: &Ui, p: Paint) -> El {
+    let active = ui.settings.effective_dictation_provider() == DictationProvider::Local;
+    let expanded = ui.server.expanded == Some(ModelCard::Local);
+    let model = transcription_models::definition(ui.settings.transcription.model);
+    let ready = ui.picker.selected_ready(&ui.settings);
+    let subtitle = if ready || ui.server.local_probe == ProbeDot::Ok {
+        model.name.to_string()
+    } else {
+        tr("No speech model installed").to_owned()
+    };
+    let mut rows: Vec<CardRow> = vec![
+        model_card_header(
+            p,
+            "model-card-local",
+            &WAVE,
+            tr("Local models"),
+            subtitle,
+            ui.server.local_probe,
+            active,
+            expanded,
+            |ui| {
+                ui.update(|s| s.set_dictation_provider(DictationProvider::Local));
+                probe_local(ui);
+            },
+            |ui| {
+                probe_local(ui);
+                ui.server.expanded =
+                    (ui.server.expanded != Some(ModelCard::Local)).then_some(ModelCard::Local);
+            },
+        )
+        .into(),
+    ];
+    if expanded || active {
+        rows.push(
+            nested(icon_row(
+                p,
+                "manage-models",
+                &FOLDER,
+                tr("Manage models"),
+                Some(model.name.as_ref()),
+                button(
+                    p,
+                    "manage-models-control",
+                    tr("Manage models"),
+                    ButtonKind::Secondary,
+                    |ui: &mut Ui, _| super::picker::open(ui),
+                ),
+            ))
+            .into(),
+        );
+    }
+    section(p, "local-models-section", tr("Local"), rows)
+}
+
+fn server_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    let active = ui.settings.effective_dictation_provider() == DictationProvider::Server;
+    let expanded = ui.server.expanded == Some(ModelCard::Server);
+    let subtitle = if ui.settings.server.address.trim().is_empty() {
+        tr("Remote Sarvam transcription via your Awaz server").to_owned()
+    } else {
+        ui.settings.server.address.trim().to_owned()
+    };
+    let mut rows: Vec<CardRow> = vec![
+        model_card_header(
+            p,
+            "model-card-server",
+            &GLOBE,
+            tr("Server — Sarvam Saaras v4"),
+            subtitle,
+            ui.server.server_probe,
+            active,
+            expanded,
+            |ui| {
+                ui.update(|s| s.set_dictation_provider(DictationProvider::Server));
+                ui.server.expanded = Some(ModelCard::Server);
+                maybe_probe_server(ui);
+            },
+            |ui| {
+                let open = ui.server.expanded != Some(ModelCard::Server);
+                ui.server.expanded = open.then_some(ModelCard::Server);
+                if open {
+                    maybe_probe_server(ui);
+                }
+            },
+        )
+        .into(),
+    ];
+    if expanded {
+        rows.push(
+            nested(field_with_copy_row(
+                ui,
+                p,
+                "server-address",
+                tr("Server address"),
+                &ui.server.address,
+                Some("https://…"),
+                false,
+                |ui| {
+                    ui.server.address_dirty = true;
+                    &mut ui.server.address
+                },
+                ui.server.address.text.clone(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(field_with_copy_row(
+                ui,
+                p,
+                "server-access-key",
+                tr("Access key"),
+                &ui.server.access_key,
+                None,
+                true,
+                |ui| {
+                    ui.server.keys_since = Some(Instant::now());
+                    &mut ui.server.access_key
+                },
+                ui.server.access_key.text.clone(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(field_with_copy_row(
+                ui,
+                p,
+                "server-sarvam-key",
+                tr("Sarvam API key"),
+                &ui.server.sarvam_api_key,
+                None,
+                true,
+                |ui| {
+                    ui.server.keys_since = Some(Instant::now());
+                    &mut ui.server.sarvam_api_key
+                },
+                ui.server.sarvam_api_key.text.clone(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(note(
+                "server-keys-note",
+                tr("Keys are kept in Windows Credential Manager, never in settings"),
+                p.muted(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(setting_row(
+                p,
+                "server-script",
+                tr("Server script"),
+                None,
+                pick_select(
+                    ui,
+                    p,
+                    "server-script",
+                    tr("Server script"),
+                    ServerScript::ALL
+                        .iter()
+                        .map(|script| script.label())
+                        .collect(),
+                    ui.settings.server.script.index(),
+                    |ui: &mut Ui, index: usize| {
+                        ui.update(|settings| {
+                            settings.server.script = ServerScript::from_index(index);
+                        });
+                    },
+                    layer,
+                ),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(check_connection_row(
+                ui,
+                p,
+                &ui.server.check,
+                "server-check",
+                start_server_check,
+            ))
+            .into(),
+        );
+        if crate::server_transcription::sarvam_credits_exhausted() {
+            rows.push(
+                nested(note(
+                    "sarvam-credits-exhausted",
+                    tr("Sarvam credits exhausted — top up in Sarvam dashboard"),
+                    p.danger(),
+                ))
+                .into(),
+            );
+        }
+        rows.push(nested(sarvam_usage_row(ui, p)).into());
+    }
+    section(p, "server-models-section", tr("Server"), rows)
+}
+
+fn groq_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    let active = ui.settings.effective_dictation_provider() == DictationProvider::Groq;
+    let expanded = ui.server.expanded == Some(ModelCard::Groq);
+    let subtitle = ui.settings.server.groq_model.label().to_owned();
+    let mut rows: Vec<CardRow> = vec![
+        model_card_header(
+            p,
+            "model-card-groq",
+            &ZAP,
+            tr("Groq — Whisper"),
+            subtitle,
+            ui.server.groq_probe,
+            active,
+            expanded,
+            |ui| {
+                ui.update(|s| s.set_dictation_provider(DictationProvider::Groq));
+                ui.server.expanded = Some(ModelCard::Groq);
+                maybe_probe_groq(ui);
+            },
+            |ui| {
+                let open = ui.server.expanded != Some(ModelCard::Groq);
+                ui.server.expanded = open.then_some(ModelCard::Groq);
+                if open {
+                    maybe_probe_groq(ui);
+                }
+            },
+        )
+        .into(),
+    ];
+    if expanded {
+        rows.push(
+            nested(field_with_copy_row(
+                ui,
+                p,
+                "groq-api-key",
+                tr("Groq API key"),
+                &ui.server.groq_api_key,
+                Some("gsk_…"),
+                true,
+                |ui| {
+                    ui.server.keys_since = Some(Instant::now());
+                    &mut ui.server.groq_api_key
+                },
+                ui.server.groq_api_key.text.clone(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(setting_row(
+                p,
+                "groq-model",
+                tr("Groq model"),
+                None,
+                pick_select(
+                    ui,
+                    p,
+                    "groq-model",
+                    tr("Groq model"),
+                    GroqModel::ALL.iter().map(|m| m.label()).collect(),
+                    ui.settings.server.groq_model.index(),
+                    |ui: &mut Ui, index: usize| {
+                        ui.update(|settings| {
+                            settings.server.groq_model = GroqModel::from_index(index);
+                        });
+                    },
+                    layer,
+                ),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(check_connection_row(
+                ui,
+                p,
+                &ui.server.groq_check,
+                "groq-check",
+                start_groq_check,
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(note(
+                "groq-limits-hint",
+                tr("Free tier (from 14 Dec 2026): 10 req/min, 100 req/day · Whisper 30 min/hr, 2 hr/day"),
+                p.muted(),
+            ))
+            .into(),
+        );
+        rows.push(nested(groq_usage_row(ui, p)).into());
+    }
+    section(p, "groq-models-section", tr("Groq"), rows)
+}
+
+fn sarvam_usage_row(ui: &Ui, p: Paint) -> El {
+    let usage = current_usage(ui);
+    let mins = (usage.sarvam_audio_ms as f64) / 60_000.0;
+    let rupees = mins * SARVAM_INR_PER_MINUTE;
+    let copy = format!(
+        "{}: {:.1} min audio ≈ ₹{:.2}",
+        tr("Today from this app"),
+        mins,
+        rupees
+    );
+    setting_row(
+        p,
+        "sarvam-usage",
+        tr("Usage"),
+        Some(copy.as_str()),
+        button(
+            p,
+            "sarvam-dashboard-link",
+            tr("Open Sarvam Dashboard"),
+            ButtonKind::Secondary,
+            |ui: &mut Ui, _| open_external(ui, SARVAM_DASHBOARD_URL),
+        ),
+    )
+}
+
+fn groq_usage_row(ui: &Ui, p: Paint) -> El {
+    let usage = current_usage(ui);
+    let mins = (usage.groq_audio_ms as f64) / 60_000.0;
+    let remaining = match usage.groq_remaining_requests {
+        Some(n) => format!("{n}"),
+        None => "—".to_owned(),
+    };
+    let copy = format!(
+        "{}: {remaining} · {}: {mins:.1} min (limit 2 h/day)",
+        tr("Requests remaining today"),
+        tr("Audio today")
+    );
+    setting_row(
+        p,
+        "groq-usage",
+        tr("Usage"),
+        Some(copy.as_str()),
+        button(
+            p,
+            "groq-console-link",
+            tr("Open Groq Console"),
+            ButtonKind::Secondary,
+            |ui: &mut Ui, _| open_external(ui, GROQ_CONSOLE_URL),
+        ),
+    )
+}
+
+pub(super) fn current_usage(ui: &Ui) -> crate::app_settings::ProviderUsage {
+    let live = crate::server_transcription::usage_snapshot();
+    if ui.live() {
+        live
+    } else {
+        let today = crate::history::stats::local_day(crate::history::now_ms());
+        let saved = ui.settings.server.usage.for_day(today);
+        crate::app_settings::ProviderUsage {
+            day: today,
+            sarvam_audio_ms: saved.sarvam_audio_ms.max(live.sarvam_audio_ms),
+            groq_audio_ms: saved.groq_audio_ms.max(live.groq_audio_ms),
+            groq_remaining_requests: saved
+                .groq_remaining_requests
+                .or(live.groq_remaining_requests),
+            groq_remaining_tokens: saved.groq_remaining_tokens.or(live.groq_remaining_tokens),
+            gemini_tokens: saved.gemini_tokens.max(live.gemini_tokens),
+        }
+    }
+}
+
+pub(super) fn open_external(ui: &mut Ui, url: &str) {
+    if ui.live()
+        && let Err(error) = crate::desktop::opencode_catalog::open_url(url)
+    {
+        ui.error = Some(format!("{error:#}"));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn field_with_copy_row(
+    ui: &Ui,
+    p: Paint,
+    key: &'static str,
+    label: &'static str,
+    field: &TextEdit,
+    placeholder: Option<&'static str>,
+    secure: bool,
+    access: fn(&mut Ui) -> &mut TextEdit,
+    copy_value: String,
+) -> El {
+    let mut input = TextInput::new(field).label(label).width(Some(284.0));
+    if let Some(placeholder) = placeholder {
+        input = input.placeholder(placeholder);
+    }
+    if secure {
+        input = input.secure();
+    }
+    let input_el = input
+        .on_edit(edit_access(access))
+        .build(p.k)
+        .key(format!("{key}-field"));
+    let glyph = if ui.server.is_copied(key) {
+        p.k.glyph.check_small
+    } else {
+        &rune_theme_opencode::icons::OUTLINE_COPY
+    };
+    let copy_btn = IconButton::new(glyph)
+        .variant(IconButtonVariant::Neutral)
+        .control_size(ControlSize::Large)
+        .label(tr_fill("Copy {}", label))
+        .on_press_tx(move |ui: &mut Ui, tx: &mut Tx| {
+            tx.copy(copy_value.clone());
+            ui.server.mark_copied(key);
+        })
+        .build(p.k)
+        .key(format!("{key}-copy"));
+    let control = row()
+        .key(format!("{key}-controls"))
+        .gap(8.0)
+        .center_y()
+        .child(input_el)
+        .child(copy_btn);
+    setting_row(p, key, label, None, control)
+}
+
+fn check_connection_row(
+    _ui: &Ui,
+    p: Paint,
+    state: &CheckState,
+    key: &'static str,
+    start: fn(&mut Ui),
+) -> El {
+    let (description, color) = match state {
+        CheckState::Idle => (None, p.muted()),
+        CheckState::Checking(_) => (Some(tr("Checking…").to_string()), p.muted()),
+        CheckState::Done(Ok(_)) => (Some(tr("Connected").to_string()), p.muted()),
+        CheckState::Done(Err(error)) => (Some(error.clone()), p.danger()),
+    };
+    icon_described_row(
+        p,
+        key,
+        &REFRESH,
+        tr("Connection"),
+        description.map(|copy| (copy, color)),
+        button(
+            p,
+            &format!("{key}-button"),
+            tr("Check connection"),
+            ButtonKind::Secondary,
+            move |ui: &mut Ui, _| start(ui),
+        ),
+    )
+}
+
+pub(super) fn close_add_model(ui: &mut Ui) {
+    ui.close_modal_if(Modal::AddModel);
+}
+
+/// Modal sheet listing cloud providers available to add to Models.
+pub(super) fn add_model_modal(ui: &Ui, p: Paint) -> [El; 2] {
+    let added = groq_visible(ui);
+    let groq_row = icon_row(
+        p,
+        "add-provider-groq-row",
+        &ZAP,
+        tr("Groq — Whisper"),
+        Some(tr(
+            "Fast cloud Whisper transcription (whisper-large-v3-turbo / whisper-large-v3)",
+        )),
+        button(
+            p,
+            "add-provider-groq",
+            if added { tr("Open") } else { tr("Add") },
+            ButtonKind::Primary,
+            |ui: &mut Ui, _| {
+                ui.update(|s| s.server.groq_added = true);
+                ui.server.expanded = Some(ModelCard::Groq);
+                close_add_model(ui);
+            },
+        ),
+    );
+    let body = vec![card(
+        p,
+        "add-model-providers",
+        vec![
+            CardRow::from(groq_row),
+            CardRow::from(note(
+                "add-model-more-note",
+                tr("More providers coming soon"),
+                p.muted(),
+            )),
+        ],
+    )];
+    let footer = vec![button(
+        p,
+        "add-model-close",
+        tr("Close"),
+        ButtonKind::Secondary,
+        |ui: &mut Ui, _| close_add_model(ui),
+    )];
+    let panel = modal_panel(
+        p,
+        "add-model-modal",
+        tr("Add model"),
+        ModalWidth::Narrow,
+        body,
+        footer,
+    );
+    modal_sheet(p, "add-model", panel, close_add_model)
+}

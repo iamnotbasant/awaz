@@ -10,6 +10,7 @@
 //! design language (`rune-theme-opencode`); see `docs/design-system.md`.
 
 mod activity;
+mod ai_cleanup;
 mod calls;
 #[cfg(hex_capture)]
 pub(crate) mod capture_capsule;
@@ -48,6 +49,7 @@ pub(crate) use meetings_host::{meeting_edit_failed, meeting_failed, meeting_sett
 mod model_details;
 mod model_import;
 mod models;
+mod models_pane;
 mod modes;
 mod notes_writer;
 mod onboarding;
@@ -755,7 +757,13 @@ impl Ui {
     fn needs_fast_tick(&self) -> bool {
         let live_pane = matches!(
             self.pane,
-            Pane::History | Pane::Meetings | Pane::Activity | Pane::Modes | Pane::Output
+            Pane::Models
+                | Pane::AiCleanup
+                | Pane::History
+                | Pane::Meetings
+                | Pane::Activity
+                | Pane::Modes
+                | Pane::Output
         );
         #[cfg(hex_capture)]
         let live_pane = live_pane || self.pane == Pane::Annotate;
@@ -1129,6 +1137,7 @@ impl Ui {
         };
         match old {
             Modal::Picker => picker::on_close(self),
+            Modal::AddModel => {}
             Modal::Explainer => {}
             Modal::SoundSets => sound_sets::on_close(self),
             Modal::Vocabulary => vocabulary::on_close(self),
@@ -1171,6 +1180,7 @@ impl Ui {
         }
         self.pane = pane;
         match pane {
+            Pane::Models => models_pane::on_open(self),
             Pane::History => self.history.reload(self.settings.labs.history_stats),
             Pane::HudLab => self.ask(platform::PlatformRequest::ConfigureHud(self.platform.hud)),
             #[cfg(hex_capture)]
@@ -1488,6 +1498,11 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let (actions, body) = match ui.pane {
         _ if ui.labs_open => (vec![labs::tabs(ui, p)], labs::page(ui, p, cx, &mut layer)),
         Pane::General => (Vec::new(), general::pane(ui, p, &mut layer)),
+        Pane::Models => (
+            models_pane::header_actions(ui, p),
+            models_pane::pane(ui, p, &mut layer),
+        ),
+        Pane::AiCleanup => (Vec::new(), ai_cleanup::pane(ui, p, &mut layer)),
         Pane::Output => (
             Vec::new(),
             output::pane(ui, p, cx.is_reduced_motion(), &mut layer),
@@ -1549,6 +1564,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     explainer::sync_reduced_motion(ui, cx);
     match ui.modal {
         Some(Modal::Picker) => layer.extend(picker::modal(ui, p)),
+        Some(Modal::AddModel) => layer.extend(models_pane::add_model_modal(ui, p)),
         Some(Modal::Explainer) => layer.extend(explainer::modal(ui, cx, p)),
         Some(Modal::SoundSets) => layer.extend(sound_sets::modal(ui, p)),
         Some(Modal::Vocabulary) => layer.extend(vocabulary::modal(ui, p)),

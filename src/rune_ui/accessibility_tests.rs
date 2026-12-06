@@ -341,6 +341,9 @@ fn the_model_picker_is_a_named_modal_dialog() {
     let mut rt = runtime("portal");
     assert!(rt.accessibility_action("transcription-control", Action::Click, None));
     settle(&mut rt);
+    assert_eq!(rt.state.pane, Pane::Models);
+    assert!(rt.accessibility_action("manage-models-control", Action::Click, None));
+    settle(&mut rt);
     assert!(rt.state.is_modal(Modal::Picker));
     let picker = node(&rt, "transcription-picker");
     assert_eq!(picker["role"], "dialog");

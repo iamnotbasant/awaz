@@ -331,7 +331,7 @@ impl Feature {
                 "For apps using Awaz's local API: awaz status and /control also name a transcribing meeting by its id (a recording or stopping one is always named), and GET /meetings/events?events=lifecycle also sends meeting.starting, meeting.started, meeting.stopping, meeting.transcribing, meeting.discarded, and meeting.failed beside meeting.finished. Only ids leave Awaz, never a title, path, transcript, error, or audio. Off, status and the events stream are as before"
             }
             Self::ServerMode => {
-                "Configure a remote Awaz server in General › Server to transcribe dictations over HTTPS and optionally tidy them with Gemini instead of loading a local speech model (Windows)"
+                "Configure a remote Awaz server in Models › Server to transcribe dictations over HTTPS instead of loading a local speech model (Windows)"
             }
         }
     }

@@ -43,7 +43,7 @@ pub(super) static LABS_ICON: Icon = Icon {
 /// while its lab is on, History, Meetings, Annotate, and Voice Filter while
 /// its lab or driver is on.
 pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
-    let mut panes = vec![Pane::General, Pane::Output];
+    let mut panes = vec![Pane::General, Pane::Models, Pane::AiCleanup, Pane::Output];
     if Pane::Modes.shown(ui) {
         panes.push(Pane::Modes);
     }

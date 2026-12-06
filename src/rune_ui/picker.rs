@@ -461,39 +461,71 @@ pub(super) fn choose(ui: &mut Ui, model: &ModelDefinition) {
 /// closes — nothing to download, so there is no preparation to watch.
 pub(super) fn choose_server(ui: &mut Ui) {
     ui.picker.clear_deletion();
-    ui.update(|settings| crate::labs::Feature::ServerMode.set(settings, true));
+    ui.update(|settings| {
+        settings.set_dictation_provider(crate::app_settings::DictationProvider::Server);
+    });
+    close(ui);
+}
+
+/// Picks Groq in the Online section: Dictation mode becomes Groq and the
+/// picker closes.
+pub(super) fn choose_groq(ui: &mut Ui) {
+    ui.picker.clear_deletion();
+    ui.update(|settings| {
+        settings.set_dictation_provider(crate::app_settings::DictationProvider::Groq);
+    });
     close(ui);
 }
 
 /// The Online section at the top of both picker views: the configured
-/// Awaz server as a selectable model. Choosing it flips Dictation mode
-/// to Server and closes the picker; while Server is on it reads In use.
-/// No download, no local model file: dictation goes to the server.
+/// remote providers (Awaz server and Groq Whisper). Choosing one sets it
+/// as the dictation provider and closes the picker.
 pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
-    let online = crate::labs::Feature::ServerMode.on(&ui.settings);
-    let mut copy = col().key("copy").grow(1.0).shrink().gap(2.0).child(
-        text(tr("Server — Sarvam Saaras v4"))
-            .key("name")
-            .font(p.k.ty.ui_medium)
-            .color(p.text()),
-    );
-    copy = copy.child(
-        text(tr("No download — dictation runs on your Awaz server"))
-            .key("blurb")
-            .font(p.k.ty.small)
-            .color(p.muted())
-            .wrap(),
-    );
-    let action = if online {
-        facts::in_use(p)
-    } else {
-        button(
-            p,
-            "online-server-use",
-            tr("Use"),
-            ButtonKind::Secondary,
-            |ui: &mut Ui, _| choose_server(ui),
-        )
+    let provider = ui.settings.effective_dictation_provider();
+    let row_entry = |row_key: &'static str,
+                     use_key: &'static str,
+                     title: &'static str,
+                     blurb: &'static str,
+                     in_use: bool,
+                     on_use: fn(&mut Ui)| {
+        let copy = col()
+            .key("copy")
+            .grow(1.0)
+            .shrink()
+            .gap(2.0)
+            .child(
+                text(title)
+                    .key("name")
+                    .font(p.k.ty.ui_medium)
+                    .color(p.text()),
+            )
+            .child(
+                text(blurb)
+                    .key("blurb")
+                    .font(p.k.ty.small)
+                    .color(p.muted())
+                    .wrap(),
+            );
+        let action = if in_use {
+            facts::in_use(p)
+        } else {
+            button(
+                p,
+                use_key,
+                tr("Use"),
+                ButtonKind::Secondary,
+                move |ui: &mut Ui, _| on_use(ui),
+            )
+        };
+        row()
+            .key(row_key)
+            .role("listitem")
+            .label(title)
+            .py(12.0)
+            .gap(16.0)
+            .center_y()
+            .child(copy)
+            .child(action)
     };
     col()
         .key("online-models")
@@ -501,17 +533,22 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
         .label(tr("Online"))
         .px(pad)
         .child(group_label(p, "heading", tr("Online"), true).px(0.0))
-        .child(
-            row()
-                .key("online-server")
-                .role("listitem")
-                .label(tr("Server — Sarvam Saaras v4"))
-                .py(12.0)
-                .gap(16.0)
-                .center_y()
-                .child(copy)
-                .child(action),
-        )
+        .child(row_entry(
+            "online-server",
+            "online-server-use",
+            tr("Server — Sarvam Saaras v4"),
+            tr("No download — dictation runs on your Awaz server"),
+            provider == crate::app_settings::DictationProvider::Server,
+            choose_server,
+        ))
+        .child(row_entry(
+            "online-groq",
+            "online-groq-use",
+            tr("Groq — Whisper"),
+            tr("No download — dictation runs on Groq Whisper API"),
+            provider == crate::app_settings::DictationProvider::Groq,
+            choose_groq,
+        ))
 }
 
 /// Switches dictation to `language`: keeps the current model when it speaks

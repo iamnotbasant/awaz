@@ -47,9 +47,7 @@ pub(super) use self::shortcuts::shortcut_rows;
 
 pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
     let model = transcription_models::definition(ui.settings.transcription.model);
-    // The toggle at the top of General flips this same switch; while it
-    // is on, the local-model rows hide (see mode_toggle).
-    let online = crate::labs::Feature::ServerMode.on(&ui.settings);
+    let provider = ui.settings.effective_dictation_provider();
     let mut rows = Vec::<CardRow>::new();
     if ui.records_shortcuts() {
         rows.extend(shortcut_rows(
@@ -125,13 +123,23 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
     }
     rows.push(language_row(ui, p, layer).into());
     rows.extend(chinese::rows(ui, p, layer));
+    let model_label = match provider {
+        crate::app_settings::DictationProvider::Local => model.name.as_ref(),
+        crate::app_settings::DictationProvider::Server => tr("Server — Sarvam Saaras v4"),
+        crate::app_settings::DictationProvider::Groq => tr("Groq — Whisper"),
+    };
     let picker_button = value_button(
         p,
         "transcription-control",
         tr("Speech model"),
-        model.name.as_ref(),
+        model_label,
         &rune_theme_opencode::icons::CHEVRON_RIGHT,
-        super::picker::open,
+        |ui: &mut Ui| {
+            ui.open = None;
+            ui.close_dialogs();
+            ui.pane = Pane::Models;
+            super::models_pane::on_open(ui);
+        },
     );
     // A model whose file is already here is checked, not downloaded: say
     // that instead of showing a download bar at zero.
@@ -197,45 +205,17 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         (None, _) => (s::transcription_status(ui, p), picker_button),
     };
 
-    // Online hides the local system: the Speech model row (and its
-    // download) belongs to Offline only.
-    if !online {
-        rows.push(
-            icon_described_row(
-                p,
-                "transcription",
-                &WAVE,
-                tr("Speech model"),
-                description,
-                control,
-            )
-            .into(),
-        );
-    }
-    // Every installed model, in one place: the picker chooses any of them
-    // and deletes a downloaded one after a confirmation (or removes an
-    // import) — the same picker the Speech model row opens, surfaced here
-    // so managing models never hides behind knowing which row to press.
-    // Online hides it too: the picker is for local models.
-    if !online {
-        rows.push(
-            icon_row(
-                p,
-                "manage-models",
-                &FOLDER,
-                tr("Manage models"),
-                None,
-                button(
-                    p,
-                    "manage-models-control",
-                    tr("Open"),
-                    ButtonKind::Secondary,
-                    |ui: &mut Ui, _| super::picker::open(ui),
-                ),
-            )
-            .into(),
-        );
-    }
+    rows.push(
+        icon_described_row(
+            p,
+            "transcription",
+            &WAVE,
+            tr("Speech model"),
+            description,
+            control,
+        )
+        .into(),
+    );
     let vocabulary_note = super::vocabulary::unused_note(ui);
     rows.push(
         icon_row(
@@ -268,7 +248,7 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
 /// needs a local model: dictation goes to the remote server, so a missing
 /// download must not say Awaz can't listen there.
 pub(super) fn missing_model(ui: &Ui) -> Option<crate::desktop::onboarding::ModelProgress> {
-    if crate::labs::Feature::ServerMode.on(&ui.settings) {
+    if ui.settings.effective_dictation_provider().is_remote() {
         return None;
     }
     if !ui.live() && ui.picker.installed.is_none() {

@@ -264,7 +264,7 @@ pub(crate) fn transcribe_clip_samples(samples: &[f32], language: &str) -> Result
             audio_ms,
             model,
             lang,
-            |delay| std::thread::sleep(delay),
+            std::thread::sleep,
         )?;
         if !part.trim().is_empty() {
             parts.push(part);

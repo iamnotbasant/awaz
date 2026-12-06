@@ -811,6 +811,8 @@ mod tests {
         include_str!("../rune_ui/onboarding_kit/stories.rs"),
         include_str!("../rune_ui/onboarding_kit/versus.rs"),
         include_str!("../rune_ui/output.rs"),
+        include_str!("../rune_ui/models_pane.rs"),
+        include_str!("../rune_ui/ai_cleanup.rs"),
         include_str!("../rune_ui/screenshot_thumbnail.rs"),
         include_str!("../rune_ui/screenshot_thumbnail/files.rs"),
         #[cfg(hex_capture)]

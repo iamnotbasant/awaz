@@ -478,12 +478,90 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = mac_fixture();
         ui.settings.recording_audio_behavior = crate::app_settings::RecordingAudioBehavior::Duck;
     }),
-    // General with Server mode on: the Server card and its Dictation mode
-    // picker always show in General, never only behind Labs.
+    // General with Server mode on: compact Speech model row reflects the active
+    // remote provider and opens the Models pane.
     ("mac-settings-server", |ui| {
         *ui = mac_fixture();
-        ui.settings.labs.server_mode = true;
+        ui.settings
+            .set_dictation_provider(crate::app_settings::DictationProvider::Server);
         crate::labs::apply(&ui.settings.labs);
+    }),
+    // Models pane: Local, Server, and Groq cards with live status dots.
+    ("mac-models", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.settings.server.groq_added = true;
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        ui.server.server_probe = general::server::ProbeDot::Ok;
+        ui.server.groq_probe = general::server::ProbeDot::Unchecked;
+        ui.server.expanded = None;
+    }),
+    // Models pane with the Server card expanded (3 fields + copy + Check connection).
+    ("mac-models-server", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.settings
+            .set_dictation_provider(crate::app_settings::DictationProvider::Server);
+        ui.settings.server.address = "https://awaz-worker.example.workers.dev".into();
+        ui.server.address = rune::TextEdit::new(ui.settings.server.address.clone());
+        ui.server.access_key = rune::TextEdit::new("dummy-access-key");
+        ui.server.sarvam_api_key = rune::TextEdit::new("dummy-sarvam-key");
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        ui.server.server_probe = general::server::ProbeDot::Ok;
+        ui.server.check = general::server::CheckState::Done(Ok("Connected".into()));
+        ui.server.expanded = Some(general::server::ModelCard::Server);
+        ui.settings.server.usage = crate::app_settings::ProviderUsage {
+            day: crate::history::stats::local_day(crate::history::now_ms()),
+            sarvam_audio_ms: 150_000,
+            ..Default::default()
+        };
+    }),
+    // Models pane with the Add Model modal open (Groq + more providers note).
+    ("mac-models-add", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        ui.open_modal(Modal::AddModel);
+    }),
+    // AI Cleanup pane with Groq selected and daily usage visible.
+    ("mac-ai-cleanup", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::AiCleanup;
+        ui.settings.server.cleanup_enabled = true;
+        ui.settings.server.cleanup_provider = crate::app_settings::CleanupProvider::Groq;
+        ui.server.groq_api_key = rune::TextEdit::new("gsk_dummy_key");
+        ui.settings.server.usage = crate::app_settings::ProviderUsage {
+            day: crate::history::stats::local_day(crate::history::now_ms()),
+            groq_remaining_requests: Some(94),
+            groq_audio_ms: 270_000,
+            ..Default::default()
+        };
+    }),
+    // Models pane with Groq expanded and daily usage visible.
+    ("mac-models-usage", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.settings.server.groq_added = true;
+        ui.settings
+            .set_dictation_provider(crate::app_settings::DictationProvider::Groq);
+        ui.server.groq_api_key = rune::TextEdit::new("gsk_dummy_key");
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        ui.server.server_probe = general::server::ProbeDot::Ok;
+        ui.server.groq_probe = general::server::ProbeDot::Ok;
+        ui.server.groq_check = general::server::CheckState::Done(Ok("Connected".into()));
+        ui.server.expanded = Some(general::server::ModelCard::Groq);
+        ui.settings.server.usage = crate::app_settings::ProviderUsage {
+            day: crate::history::stats::local_day(crate::history::now_ms()),
+            sarvam_audio_ms: 150_000,
+            groq_audio_ms: 360_000,
+            groq_remaining_requests: Some(92),
+            groq_remaining_tokens: Some(18_500),
+            gemini_tokens: 1_240,
+        };
     }),
     ("mac-input-source-models", |ui| {
         use crate::app_settings::KeyboardModelChoice;
