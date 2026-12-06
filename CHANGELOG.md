@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.1
+
+Bite-style versioning: `1.0.3 + 8` changes = `1.1.1` (single digit per field, carry at 10; failed CI retries never consume a version). Vocabulary (General › Vocabulary) and History search (History search bar) remain in place as before.
+
+- **Sidebar Models section:** added a dedicated **Models** pane (`Local`, `Server — Sarvam Saaras v4`, and `Groq — Whisper` cards with **Select** / **Edit** actions) replacing the General Offline/Online toggle; General now keeps a compact **Speech model** row that opens **Models**, and `DictationProvider` (`Local` | `Server` | `Groq`) persists across restarts while keeping Labs › Server mode synced.
+- **Server card edit, copy/paste, and Check connection:** clicking **Edit** or **Select** on the Server card expands its three connection fields (**Server address**, **Access key**, **Sarvam API key** — with the Gemini field moved to AI Cleanup), each paired with a one-click clipboard copy button alongside normal paste, plus **Check connection** (`GET /v1/status`).
+- **Add Model sheet + Groq Whisper dictation:** added the top-right **Add model** button opening a provider modal (currently **Groq — Whisper**, with a note for future providers), Groq model selection (`whisper-large-v3-turbo` default / `whisper-large-v3`), Credential Manager key storage, Online picker integration, ~28 s pause-aware WAV chunking (`POST /openai/v1/audio/transcriptions`), `429 Retry-After` handling, and free-tier rate-limit hints.
+- **AI Cleanup sidebar pane:** added a dedicated **AI Cleanup** pane below **Models** with a **Tidy transcripts** toggle, **Off / Gemini / Groq** provider selector, Credential Manager API key inputs with copy buttons (reusing the Groq key when set), and automatic migration from legacy `tidy_with_gemini`.
+- **Provider-routed AI Cleanup polish:** post-dictation cleanup now routes through the selected provider — **Gemini** via the Awaz Worker (`POST /v1/polish`) or **Groq** directly (`POST /openai/v1/chat/completions`, `openai/gpt-oss-120b`) — failing open to raw transcript text on error, missing key, or Off.
+- **Live session-only status dots on model cards:** each model card shows a green (**Ready**), grey (**Not checked**), or red (**Needs attention**) dot backed by in-memory session probes (local model presence, `GET /v1/status`, `GET /openai/v1/models`) triggered when opening/checking a card rather than trusting saved keys alone.
+- **Honest per-provider daily usage counters:** tracks daily in-app usage locally in settings (resetting each day, with no fake remaining-balance bars) — Sarvam audio minutes & estimated ₹ cost (`₹0.50/min`) plus `402` exhausted banner, Groq `x-ratelimit-remaining-requests` header + audio minutes against the 2 h/day limit, and Gemini `usageMetadata` token counts, each with a dashboard/console link.
+- **Removed Annotate from Windows builds:** restricted `hex_capture` in `build.rs` to macOS and Linux (`macos | linux`) and gated Windows dictation/input/rune integration cleanly so Windows builds ship without unused Scrawl capture code while keeping `screenshot_thumbnail` intact.
+
 ## 1.0.3
 
 - **Bite-style versioning:** the version now advances by the count of user-requested changes in the batch (1.0.0 + 3 changes = 1.0.3), single digit per field with carry at 10; a failed CI retry never consumes a version, and every version ships with a bullet changelog on GitHub.
