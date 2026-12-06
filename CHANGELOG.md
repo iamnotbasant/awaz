@@ -4,12 +4,14 @@
 
 Bite-style versioning: `1.1.1 + 6` changes = `1.1.7` (single digit per field, carry at 10; failed CI retries never consume a version).
 
-- **Server card renamed to "Sarvam":** the Models card is now **Sarvam — Saaras v4** (subtitle "Sarvam Saaras v4 · Cloudflare Worker") in the pane, the General Speech model row, and the picker Online section. Settings keys, Credential Manager slots, and the Worker URL are unchanged, so saved setups keep working.
+- **Server card renamed to "Sarvam":** the Models card is now **Sarvam — Saaras v4** (subtitle shows the Worker address, or "Remote Sarvam transcription via your Awaz server" until one is set) in the pane, the General Speech model row, and the picker Online section. Settings keys, Credential Manager slots, and the Worker URL are unchanged, so saved setups keep working.
 - **Groq card renamed to "Grok":** the Models card is now **Grok** (subtitle "Groq Whisper · groq.com"). "Grok" is a display name only — the provider, endpoint (`api.groq.com`), key, and Whisper models stay Groq's; xAI Grok has no speech-to-text API.
 - **Every model gets its own card:** Models is now a flat list of cards — **Sarvam**, **Grok**, **Gemini** (new: dictation via the Gemini API, `gemini-2.5-flash`), **Whisper** (new: Groq Whisper engine, labelled on the card), **Local**, and custom connectors. **Add model** creates a new separate card; no model hides inside another card. Sarvam does not run Whisper, so the Whisper card routes to Groq Whisper and says so.
 - **AI Cleanup always shows the Gemini key:** the Gemini API key field is visible in AI Cleanup even while the provider is Off (with a hint to select Gemini), and a saved Gemini key auto-selects the Gemini provider once. The Groq key follows the same pattern. The key still lives only in AI Cleanup, not on the Server card.
 - **Custom connectors (SayIt-style):** build your own providers in Models — display name, kind (Transcription / Cleanup / Both), base URL, API key (Credential Manager), model id, OpenAI-compatible style — with Test connection, a green/grey/red status dot, and edit/delete (delete asks first). A transcription connector appears as its own Models card and in the General/picker selectors; a cleanup connector appears in AI Cleanup's provider list.
 - **New black-and-white logo:** a simple, modern three-bar soundwave mark (black bars on white) replaces the old Hex mark everywhere — app icon (`.ico`, 16–256), installer icon, tray mark, and the animated in-app logo on the ready screen.
+
+CI build run `47657434114` (head `593c611`): **12/12 green**. Installers: `AwazSetup-1.1.7-windows-x64.exe` (28,679,698 bytes, SHA-256 `e3392627e6c1f8da51ac05286ab52ad4af24406ed8c3ca48af6880b60e473cc8`), `AwazSetup-1.1.7-windows-arm64.exe` (25,422,934 bytes, SHA-256 `d49f679119152a597e0cbf6fbd30e038d417d609c3a04c1d881123839d25c14d`), verified against the artifact `SHA256SUMS`, both PE32 GUI. Two failed runs (`47654029758`, `47655115172`) did not consume a version: a clippy `too_many_arguments` in the custom card header, the release workflow still stamping 1.1.1, dead enum helpers, and `models_pane.rs` over the 1,500-line code-shape cap.
 
 ## 1.1.1
 
