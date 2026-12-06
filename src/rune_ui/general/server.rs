@@ -259,10 +259,28 @@ fn poll_check(state: &mut CheckState, dot: &mut ProbeDot) -> bool {
     }
 }
 
+/// One-time migration: a saved Gemini key with cleanup Off means the user
+/// already set Gemini up once, so select it as the cleanup provider. Runs
+/// once (`cleanup_auto_select_done`) so turning cleanup Off afterwards stays
+/// Off. Cleanup itself stays disabled until the user flips its toggle.
+fn maybe_auto_select_cleanup_provider(ui: &mut Ui) -> bool {
+    if ui.settings.server.cleanup_auto_select_done
+        || ui.settings.server.cleanup_provider != crate::app_settings::CleanupProvider::Off
+        || ui.server.gemini_api_key.text.trim().is_empty()
+    {
+        return false;
+    }
+    ui.update(|settings| {
+        settings.server.cleanup_provider = crate::app_settings::CleanupProvider::Gemini;
+        settings.server.cleanup_auto_select_done = true;
+    })
+}
+
 /// Drains finished connection checks, expires copy feedback, and writes
 /// changed keys once typing pauses. True when the pane changed what shows.
 pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     let mut changed = false;
+    changed |= maybe_auto_select_cleanup_provider(ui);
     changed |= poll_check(&mut ui.server.check, &mut ui.server.server_probe);
     changed |= poll_check(&mut ui.server.groq_check, &mut ui.server.groq_probe);
     changed |= poll_check(&mut ui.server.gemini_check, &mut ui.server.gemini_probe);

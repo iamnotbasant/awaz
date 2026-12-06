@@ -76,6 +76,7 @@ const INTERNAL: &[&str] = &[
     "mouse_shortcut_notice",
     "labs.groups",
     "server.usage",
+    "server.cleanup_auto_select_done",
 ];
 
 /// Settings another `hex` command edits instead (`hex vocabulary`).

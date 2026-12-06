@@ -967,6 +967,15 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     assert_eq!(rt.state.pane, Pane::AiCleanup);
     assert!(rt.find("ai-cleanup-toggle").is_some());
     assert!(rt.find("ai-cleanup-provider").is_some());
+    // Both provider keys stay visible even while cleanup is Off.
+    assert!(
+        rt.find("cleanup-gemini-key").is_some(),
+        "Gemini key always visible in AI Cleanup"
+    );
+    assert!(
+        rt.find("cleanup-groq-key").is_some(),
+        "Groq key always visible in AI Cleanup"
+    );
     pick(&mut rt, "ai-cleanup-provider", 1);
     assert_eq!(
         rt.state.settings.server.cleanup_provider,

@@ -74,72 +74,93 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 .into(),
             );
         }
-        CleanupProvider::Gemini => {
-            rows.push(
-                nested(field_with_copy_row(
-                    ui,
-                    p,
-                    "cleanup-gemini-key",
-                    tr("Gemini API key"),
-                    &ui.server.gemini_api_key,
-                    None,
-                    true,
-                    |ui| {
-                        ui.server.keys_since = Some(Instant::now());
-                        &mut ui.server.gemini_api_key
-                    },
-                    ui.server.gemini_api_key.text.clone(),
-                ))
-                .into(),
-            );
-            rows.push(
-                nested(note(
-                    "cleanup-gemini-note",
-                    tr("Uses your Awaz server's /v1/polish endpoint with your Gemini key"),
-                    p.muted(),
-                ))
-                .into(),
-            );
-            if ui.settings.server.address.trim().is_empty()
-                || ui.server.access_key.text.trim().is_empty()
-            {
-                rows.push(
-                    nested(note(
-                        "cleanup-gemini-server-hint",
-                        tr("Configure Server address and Access key in Models › Sarvam"),
-                        p.warning(),
-                    ))
-                    .into(),
-                );
-            }
-        }
-        CleanupProvider::Groq => {
-            rows.push(
-                nested(field_with_copy_row(
-                    ui,
-                    p,
-                    "cleanup-groq-key",
-                    tr("Groq API key"),
-                    &ui.server.groq_api_key,
-                    Some("gsk_…"),
-                    true,
-                    |ui| {
-                        ui.server.keys_since = Some(Instant::now());
-                        &mut ui.server.groq_api_key
-                    },
-                    ui.server.groq_api_key.text.clone(),
-                ))
-                .into(),
-            );
+        CleanupProvider::Gemini | CleanupProvider::Groq => {}
+    }
+
+    // Both provider keys are always visible, so a saved key is never hidden
+    // behind the provider selector.
+    rows.push(
+        nested(field_with_copy_row(
+            ui,
+            p,
+            "cleanup-gemini-key",
+            tr("Gemini API key"),
+            &ui.server.gemini_api_key,
+            None,
+            true,
+            |ui| {
+                ui.server.keys_since = Some(Instant::now());
+                &mut ui.server.gemini_api_key
+            },
+            ui.server.gemini_api_key.text.clone(),
+        ))
+        .into(),
+    );
+    rows.push(
+        nested(note(
+            "cleanup-gemini-note",
+            tr("Uses your Awaz server's /v1/polish endpoint with your Gemini key"),
+            p.muted(),
+        ))
+        .into(),
+    );
+    if provider == CleanupProvider::Gemini {
+        if ui.settings.server.address.trim().is_empty()
+            || ui.server.access_key.text.trim().is_empty()
+        {
             rows.push(
                 nested(note(
-                    "cleanup-groq-note",
-                    tr("Uses Groq openai/gpt-oss-120b directly (reuses your Groq key)"),
-                    p.muted(),
+                    "cleanup-gemini-server-hint",
+                    tr("Configure Server address and Access key in Models › Sarvam"),
+                    p.warning(),
                 ))
                 .into(),
             );
         }
+    } else {
+        rows.push(
+            nested(note(
+                "cleanup-gemini-select-hint",
+                tr("Select Gemini above to use this key for cleanup"),
+                p.muted(),
+            ))
+            .into(),
+        );
+    }
+    rows.push(
+        nested(field_with_copy_row(
+            ui,
+            p,
+            "cleanup-groq-key",
+            tr("Groq API key"),
+            &ui.server.groq_api_key,
+            Some("gsk_…"),
+            true,
+            |ui| {
+                ui.server.keys_since = Some(Instant::now());
+                &mut ui.server.groq_api_key
+            },
+            ui.server.groq_api_key.text.clone(),
+        ))
+        .into(),
+    );
+    rows.push(
+        nested(note(
+            "cleanup-groq-note",
+            tr("Uses Groq openai/gpt-oss-120b directly (reuses your Groq key)"),
+            p.muted(),
+        ))
+        .into(),
+    );
+    if provider != CleanupProvider::Groq {
+        rows.push(
+            nested(note(
+                "cleanup-groq-select-hint",
+                tr("Select Groq above to use this key for cleanup"),
+                p.muted(),
+            ))
+            .into(),
+        );
     }
 
     let mut content = super::controls::page("content").child(section(

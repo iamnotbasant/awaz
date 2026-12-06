@@ -194,6 +194,10 @@ pub struct ServerSettings {
     pub whisper_added: bool,
     pub cleanup_provider: CleanupProvider,
     pub cleanup_enabled: bool,
+    /// Set once the one-time Gemini auto-select has run (or was skipped
+    /// because no Gemini key was saved): the user can turn cleanup Off
+    /// afterwards without it switching back on.
+    pub cleanup_auto_select_done: bool,
     pub usage: ProviderUsage,
     /// Retired in 1.1.1: migrated once to `cleanup_provider` / `cleanup_enabled`.
     #[serde(default, skip_serializing)]
