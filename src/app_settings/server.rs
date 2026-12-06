@@ -88,6 +88,7 @@ pub enum CleanupProvider {
 }
 
 impl CleanupProvider {
+    #[cfg(test)]
     pub const ALL: [Self; 4] = [Self::Off, Self::Gemini, Self::Groq, Self::Custom];
 
     pub const fn label(self) -> &'static str {
@@ -96,19 +97,6 @@ impl CleanupProvider {
             Self::Gemini => "Gemini",
             Self::Groq => "Groq",
             Self::Custom => "Custom",
-        }
-    }
-
-    pub const fn index(self) -> usize {
-        self as usize
-    }
-
-    pub const fn from_index(index: usize) -> Self {
-        match index {
-            1 => Self::Gemini,
-            2 => Self::Groq,
-            3 => Self::Custom,
-            _ => Self::Off,
         }
     }
 }
@@ -124,28 +112,6 @@ pub enum ConnectorKind {
 }
 
 impl ConnectorKind {
-    pub const ALL: [Self; 3] = [Self::Transcription, Self::Cleanup, Self::Both];
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Transcription => "Transcription",
-            Self::Cleanup => "Cleanup",
-            Self::Both => "Both",
-        }
-    }
-
-    pub const fn index(self) -> usize {
-        self as usize
-    }
-
-    pub const fn from_index(index: usize) -> Self {
-        match index {
-            1 => Self::Cleanup,
-            2 => Self::Both,
-            _ => Self::Transcription,
-        }
-    }
-
     pub const fn is_transcription(self) -> bool {
         matches!(self, Self::Transcription | Self::Both)
     }

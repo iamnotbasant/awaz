@@ -16,6 +16,7 @@ mod calls;
 pub(crate) mod capture_capsule;
 mod compositor;
 mod controls;
+mod custom_connectors;
 #[cfg(target_os = "macos")]
 pub(crate) mod deep_link;
 mod drop_transcribe;
@@ -1566,7 +1567,9 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     match ui.modal {
         Some(Modal::Picker) => layer.extend(picker::modal(ui, p)),
         Some(Modal::AddModel) => layer.extend(models_pane::add_model_modal(ui, p)),
-        Some(Modal::CustomConnector) => layer.extend(models_pane::custom_connector_modal(ui, p)),
+        Some(Modal::CustomConnector) => {
+            layer.extend(custom_connectors::custom_connector_modal(ui, p))
+        }
         Some(Modal::Explainer) => layer.extend(explainer::modal(ui, cx, p)),
         Some(Modal::SoundSets) => layer.extend(sound_sets::modal(ui, p)),
         Some(Modal::Vocabulary) => layer.extend(vocabulary::modal(ui, p)),
