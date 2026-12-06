@@ -423,8 +423,8 @@ impl SfxTrack {
         }
     }
 
-    /// `"Hex is ready"` finale: one rising note as each of the logo's
-    /// hexagons lands, resolving on the last; Reduced Motion shows the logo
+    /// `"Awaz is ready"` finale: one rising note as each of the logo's
+    /// bars lands, resolving on the last; Reduced Motion shows the logo
     /// built, with only the last.
     pub(crate) fn on_ready(&mut self, now: f64, reduced: bool) {
         if reduced {

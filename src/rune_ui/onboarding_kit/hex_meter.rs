@@ -1,6 +1,5 @@
-//! The Hex mark: a thin single-hexagon outline matching Round 3 of the icon
-//! (`t573`, Hairline), built from one swappable [`HexGlyphSpec`], and the
-//! full three-hexagon logo `"Hex is ready"` builds.
+//! The Awaz mark: three soundwave bars matching the app icon, and the
+//! full three-bar logo `"Awaz is ready"` builds.
 
 use rune::{El, LineCap, Shape, canvas};
 
@@ -151,23 +150,23 @@ pub(crate) fn hex_meter(p: Paint, key: &str, size: f32, progress: f32, closed: f
         .label(format!("{}%", (progress.clamp(0.0, 1.0) * 100.0).round()))
 }
 
-/// When each of the logo's hexagons lands on `"Hex is ready"`, outside in,
+/// When each of the logo's bars lands on `"Awaz is ready"`, left to right,
 /// in seconds after the page appears; each sounds one rising note.
 pub(crate) const BUILD_AT: [f64; 3] = [0.0, 0.15, 0.30];
-/// When the last hexagon has settled.
+/// When the last bar has settled.
 pub(crate) const BUILD_SECS: f64 = 0.30 + SETTLE.0 * 1.5;
-/// Each hexagon's spring: duration and bounce.
+/// Each bar's spring: duration and bounce.
 const SETTLE: (f64, f64) = (0.36, 0.12);
-/// How long a hexagon takes to appear as it starts to settle.
+/// How long a bar takes to appear as it starts to settle.
 const APPEAR: f64 = 0.08;
 
-/// The app icon's three hexagons, in half the mark's size: the outline's and
-/// middle line's centres, the filled centre's radius, and the lines' width.
-const OUTER: f32 = 0.965;
-const MIDDLE: f32 = 0.617;
-const INNER: f32 = 0.305;
-const LINE: f32 = 0.109;
-/// How far beyond its place each hexagon starts, as a fraction of its size.
+/// The Awaz mark's three soundwave bars, as fractions of the mark's size:
+/// each bar's centre offset from the middle, its height, and the shared
+/// half-width. Bottoms align; the middle bar is the tallest.
+const BAR_OFFSETS: [f32; 3] = [-0.23, 0.0, 0.23];
+const BAR_HEIGHTS: [f32; 3] = [0.36, 0.58, 0.36];
+const BAR_HALF_WIDTH: f32 = 0.082;
+/// How far beyond its place each bar starts, as a fraction of its size.
 const TRAVEL: [f32; 3] = [0.12, 0.22, 0.45];
 
 /// Progress of a critically-ish damped spring from 0 to 1 at `t` seconds.
@@ -183,41 +182,10 @@ fn settle(t: f64) -> f32 {
     (1.0 - decay * ((damped * t).cos() + zeta * omega / damped * (damped * t).sin())) as f32
 }
 
-/// A pointy-top hexagon around `centre` with corners rounded by `corner`.
-fn rounded_hex(centre: Point, radius: f32, corner: f32) -> Vec<Point> {
-    let v: Vec<Point> = (0..6)
-        .map(|i| {
-            let a = (i as f32 * 60.0 - 90.0).to_radians();
-            [centre[0] + radius * a.cos(), centre[1] + radius * a.sin()]
-        })
-        .collect();
-    let r = corner.min(radius * 0.4);
-    let mut pts = Vec::with_capacity(6 * 7);
-    for i in 0..6 {
-        let (prev, curr, next) = (v[(i + 5) % 6], v[i], v[(i + 1) % 6]);
-        let toward = |to: Point| {
-            let d = [to[0] - curr[0], to[1] - curr[1]];
-            let len = d[0].hypot(d[1]).max(1e-4);
-            [curr[0] + d[0] / len * r, curr[1] + d[1] / len * r]
-        };
-        let (a, b) = (toward(prev), toward(next));
-        for step in 0..=6 {
-            let u = step as f32 / 6.0;
-            let inv = 1.0 - u;
-            pts.push([
-                inv * inv * a[0] + 2.0 * inv * u * curr[0] + u * u * b[0],
-                inv * inv * a[1] + 2.0 * inv * u * curr[1] + u * u * b[1],
-            ]);
-        }
-    }
-    pts
-}
-
-/// The Hex logo for `"Hex is ready"`, built outside in `age` seconds after
-/// the page appears: the outline, the middle line, then the filled centre,
-/// each springing in from just beyond its place. `handed`: the outline
-/// arrives from the download pill already drawn. Reduced Motion shows it
-/// built.
+/// The Awaz logo for `"Awaz is ready"`, built left to right in `age` seconds
+/// after the page appears: three soundwave bars, each springing in from just
+/// beyond its place. `handed`: the first bar arrives from the download pill
+/// already drawn. Reduced Motion shows it built.
 pub(crate) fn hex_logo(
     p: Paint,
     key: &str,
@@ -230,7 +198,6 @@ pub(crate) fn hex_logo(
     let total = size + 2.0 * pad;
     let half = size * 0.5;
     let centre = [total * 0.5, total * 0.5];
-    let line = LINE * half;
     let stage = |i: usize| -> (f32, f32) {
         if reduced || (i == 0 && handed) {
             return (1.0, 1.0);
@@ -240,21 +207,43 @@ pub(crate) fn hex_logo(
         (1.0 + TRAVEL[i] * (1.0 - settle(t)), shown)
     };
 
-    let (scale, shown) = stage(0);
-    let outline = rounded_hex(centre, OUTER * half * scale, line * 0.9);
-    let mut shape =
-        Shape::new().stroke_with(outline, true, line, LineCap::Round, p.text().alpha(shown));
-    let (scale, shown) = stage(1);
-    if shown > 0.0 {
-        let ring = rounded_hex(centre, MIDDLE * half * scale, line * 0.8);
-        shape = shape.stroke_with(ring, true, line, LineCap::Round, p.text().alpha(shown));
-    }
-    let (scale, shown) = stage(2);
-    if shown > 0.0 {
-        let core = rounded_hex(centre, INNER * half * scale, line * 0.75);
-        shape = shape.fill(core, p.text().alpha(shown));
+    let mut shape = Shape::new();
+    for i in 0..3 {
+        let (scale, shown) = stage(i);
+        if shown <= 0.0 {
+            continue;
+        }
+        let height = BAR_HEIGHTS[i] * size;
+        // Bottoms align on the middle bar's foot.
+        let bottom = centre[1] + BAR_HEIGHTS[1] * half;
+        let bar_cy = bottom - height * 0.5;
+        let half_h = height * 0.5 * scale;
+        let bar = capsule(
+            centre[0] + BAR_OFFSETS[i] * size,
+            bar_cy - half_h,
+            bar_cy + half_h,
+            BAR_HALF_WIDTH * size * scale,
+        );
+        shape = shape.fill(bar, p.text().alpha(shown));
     }
     canvas(shape).key(key).size(total, total).label("Awaz")
+}
+
+/// A vertical capsule (rounded bar) centred at `cx`, spanning `y0..y1`.
+fn capsule(cx: f32, y0: f32, y1: f32, r: f32) -> Vec<Point> {
+    let mut pts = Vec::with_capacity(15);
+    // Top semicircle, left to right.
+    for i in 0..=6 {
+        let a = std::f32::consts::PI + (i as f32 / 6.0) * std::f32::consts::PI;
+        pts.push([cx + r * a.cos(), (y0 + r) + r * a.sin()]);
+    }
+    // Bottom semicircle, right to left.
+    for i in 0..=6 {
+        let a = (i as f32 / 6.0) * std::f32::consts::PI;
+        pts.push([cx + r * a.cos(), (y1 - r) + r * a.sin()]);
+    }
+    pts.push(pts[0]);
+    pts
 }
 
 fn meter_shape(p: Paint, size: f32, progress: f32, closed: f32) -> Shape {
@@ -299,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn the_logo_builds_outside_in_and_settles() {
+    fn the_logo_builds_left_to_right_and_settles() {
         assert_eq!(settle(-0.1), 0.0);
         let peak = (1..200)
             .map(|i| settle(i as f64 / 200.0))
@@ -314,10 +303,14 @@ mod tests {
                 .windows(2)
                 .all(|w| (0.12..=0.18).contains(&(w[1] - w[0])))
         );
-        // A hexagon starting out never touches the one outside it.
+        // A bar starting out never touches its neighbour.
         const {
-            assert!(OUTER - LINE / 2.0 > MIDDLE * (1.0 + TRAVEL[1]) + LINE / 2.0);
-            assert!(MIDDLE - LINE / 2.0 > INNER * (1.0 + TRAVEL[2]));
+            assert!(
+                BAR_OFFSETS[1] - BAR_OFFSETS[0] > BAR_HALF_WIDTH * (2.0 + TRAVEL[0] + TRAVEL[1])
+            );
+            assert!(
+                BAR_OFFSETS[2] - BAR_OFFSETS[1] > BAR_HALF_WIDTH * (2.0 + TRAVEL[1] + TRAVEL[2])
+            );
         }
     }
 

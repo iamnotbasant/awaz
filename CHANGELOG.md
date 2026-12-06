@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.7
+
+Bite-style versioning: `1.1.1 + 6` changes = `1.1.7` (single digit per field, carry at 10; failed CI retries never consume a version).
+
+- **Server card renamed to "Sarvam":** the Models card is now **Sarvam — Saaras v4** (subtitle "Sarvam Saaras v4 · Cloudflare Worker") in the pane, the General Speech model row, and the picker Online section. Settings keys, Credential Manager slots, and the Worker URL are unchanged, so saved setups keep working.
+- **Groq card renamed to "Grok":** the Models card is now **Grok** (subtitle "Groq Whisper · groq.com"). "Grok" is a display name only — the provider, endpoint (`api.groq.com`), key, and Whisper models stay Groq's; xAI Grok has no speech-to-text API.
+- **Every model gets its own card:** Models is now a flat list of cards — **Sarvam**, **Grok**, **Gemini** (new: dictation via the Gemini API, `gemini-2.5-flash`), **Whisper** (new: Groq Whisper engine, labelled on the card), **Local**, and custom connectors. **Add model** creates a new separate card; no model hides inside another card. Sarvam does not run Whisper, so the Whisper card routes to Groq Whisper and says so.
+- **AI Cleanup always shows the Gemini key:** the Gemini API key field is visible in AI Cleanup even while the provider is Off (with a hint to select Gemini), and a saved Gemini key auto-selects the Gemini provider once. The Groq key follows the same pattern. The key still lives only in AI Cleanup, not on the Server card.
+- **Custom connectors (SayIt-style):** build your own providers in Models — display name, kind (Transcription / Cleanup / Both), base URL, API key (Credential Manager), model id, OpenAI-compatible style — with Test connection, a green/grey/red status dot, and edit/delete (delete asks first). A transcription connector appears as its own Models card and in the General/picker selectors; a cleanup connector appears in AI Cleanup's provider list.
+- **New black-and-white logo:** a simple, modern three-bar soundwave mark (black bars on white) replaces the old Hex mark everywhere — app icon (`.ico`, 16–256), installer icon, tray mark, and the animated in-app logo on the ready screen.
+
 ## 1.1.1
 
 Bite-style versioning: `1.0.3 + 8` changes = `1.1.1` (single digit per field, carry at 10; failed CI retries never consume a version). Vocabulary (General › Vocabulary) and History search (History search bar) remain in place as before.

@@ -56,7 +56,7 @@ DisableWelcomePage=yes
 UninstallFilesDir={app}\uninstall
 UninstallDisplayName=Awaz
 UninstallDisplayIcon={app}\uninstall\awaz.ico
-SetupIconFile=..\..\resources\windows\hex.ico
+SetupIconFile=..\..\resources\windows\awaz.ico
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
@@ -86,7 +86,7 @@ Source: "{#Executable}"; DestDir: "{app}\versions\{#AppVersion}"; DestName: "awa
 Source: "{#Console}"; DestDir: "{app}\versions\{#AppVersion}"; DestName: "awaz.com"; Flags: ignoreversion
 Source: "{#Console}"; DestDir: "{app}\bin"; DestName: "awaz.com"; Flags: ignoreversion
 #endif
-Source: "..\..\resources\windows\hex.ico"; DestDir: "{app}\uninstall"; DestName: "awaz.ico"; Flags: ignoreversion
+Source: "..\..\resources\windows\awaz.ico"; DestDir: "{app}\uninstall"; DestName: "awaz.ico"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Awaz"; Filename: "{app}\versions\{#AppVersion}\awaz.exe"; Parameters: "app"; WorkingDir: "{%USERPROFILE|{app}}"; Comment: "Awaz managed install"

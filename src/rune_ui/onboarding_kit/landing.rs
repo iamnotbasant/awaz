@@ -203,9 +203,9 @@ impl Home {
     }
 }
 
-/// Final `"Hex is ready"` landing: the Hex logo builds outside in (its
-/// outline arriving from the top pill when `matched`), followed by
-/// staggered copy and where Hex lives. `age`: seconds since the page
+/// Final `"Awaz is ready"` landing: the Awaz logo builds left to right (its
+/// first bar arriving from the top pill when `matched`), followed by
+/// staggered copy and where Awaz lives. `age`: seconds since the page
 /// appeared; `toggle`: the shortcut taps to start rather than holds.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn ready(
