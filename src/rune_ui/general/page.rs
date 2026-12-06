@@ -17,10 +17,10 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     content = content.children(basics(ui, p, layer));
     // Online shows the Server card; Offline hides it, and the toggle above
     // is the same switch as the card's own Dictation mode picker.
-    if crate::labs::Feature::ServerMode.on(&ui.settings) {
-        if let Some(card) = server::card(ui, p, layer) {
-            content = content.child(card);
-        }
+    if crate::labs::Feature::ServerMode.on(&ui.settings)
+        && let Some(card) = server::card(ui, p, layer)
+    {
+        content = content.child(card);
     }
     content = content.child(advanced_toggle(ui, p, Pane::General));
     if advanced_open(ui, Pane::General) {
