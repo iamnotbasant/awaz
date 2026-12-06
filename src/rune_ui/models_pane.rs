@@ -227,7 +227,7 @@ fn server_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             p,
             "model-card-server",
             &GLOBE,
-            tr("Server — Sarvam Saaras v4"),
+            tr("Sarvam — Saaras v4"),
             subtitle,
             ui.server.server_probe,
             active,
@@ -355,7 +355,7 @@ fn server_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         }
         rows.push(nested(sarvam_usage_row(ui, p)).into());
     }
-    section(p, "server-models-section", tr("Server"), rows)
+    section(p, "server-models-section", tr("Sarvam"), rows)
 }
 
 fn groq_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -367,7 +367,7 @@ fn groq_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             p,
             "model-card-groq",
             &ZAP,
-            tr("Groq — Whisper"),
+            tr("Grok — Whisper"),
             subtitle,
             ui.server.groq_probe,
             active,
@@ -448,7 +448,7 @@ fn groq_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         );
         rows.push(nested(groq_usage_row(ui, p)).into());
     }
-    section(p, "groq-models-section", tr("Groq"), rows)
+    section(p, "groq-models-section", tr("Grok"), rows)
 }
 
 fn sarvam_usage_row(ui: &Ui, p: Paint) -> El {
@@ -618,7 +618,7 @@ pub(super) fn add_model_modal(ui: &Ui, p: Paint) -> [El; 2] {
         p,
         "add-provider-groq-row",
         &ZAP,
-        tr("Groq — Whisper"),
+        tr("Grok — Whisper"),
         Some(tr(
             "Fast cloud Whisper transcription (whisper-large-v3-turbo / whisper-large-v3)",
         )),

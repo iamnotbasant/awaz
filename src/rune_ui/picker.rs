@@ -536,7 +536,7 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
         .child(row_entry(
             "online-server",
             "online-server-use",
-            tr("Server — Sarvam Saaras v4"),
+            tr("Sarvam — Saaras v4"),
             tr("No download — dictation runs on your Awaz server"),
             provider == crate::app_settings::DictationProvider::Server,
             choose_server,
@@ -544,7 +544,7 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
         .child(row_entry(
             "online-groq",
             "online-groq-use",
-            tr("Groq — Whisper"),
+            tr("Grok — Whisper"),
             tr("No download — dictation runs on Groq Whisper API"),
             provider == crate::app_settings::DictationProvider::Groq,
             choose_groq,

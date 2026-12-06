@@ -125,8 +125,8 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
     rows.extend(chinese::rows(ui, p, layer));
     let model_label = match provider {
         crate::app_settings::DictationProvider::Local => model.name.as_ref(),
-        crate::app_settings::DictationProvider::Server => tr("Server — Sarvam Saaras v4"),
-        crate::app_settings::DictationProvider::Groq => tr("Groq — Whisper"),
+        crate::app_settings::DictationProvider::Server => tr("Sarvam — Saaras v4"),
+        crate::app_settings::DictationProvider::Groq => tr("Grok — Whisper"),
     };
     let picker_button = value_button(
         p,

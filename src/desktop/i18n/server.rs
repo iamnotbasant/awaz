@@ -59,6 +59,11 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Gemini usage", ["Użycie Gemini", "Gemini 用量", "Gemini の使用状況", "Gemini-Nutzung", "Uso de Gemini", "Використання Gemini"]),
     ("Open Google AI Studio", ["Otwórz Google AI Studio", "打开 Google AI Studio", "Google AI Studio を開く", "Google AI Studio öffnen", "Abrir Google AI Studio", "Відкрити Google AI Studio"]),
     ("Groq usage", ["Użycie Groq", "Groq 用量", "Groq の使用状況", "Groq-Nutzung", "Uso de Groq", "Використання Groq"]),
+    ("Sarvam — Saaras v4", ["Sarvam — Saaras v4", "Sarvam — Saaras v4", "Sarvam — Saaras v4", "Sarvam — Saaras v4", "Sarvam — Saaras v4", "Sarvam — Saaras v4"]),
+    ("Grok — Whisper", ["Grok — Whisper", "Grok — Whisper", "Grok — Whisper", "Grok — Whisper", "Grok — Whisper", "Grok — Whisper"]),
+    ("Sarvam", ["Sarvam", "Sarvam", "Sarvam", "Sarvam", "Sarvam", "Sarvam"]),
+    ("Grok", ["Grok", "Grok", "Grok", "Grok", "Grok", "Grok"]),
+    ("Configure Server address and Access key in Models › Sarvam", ["Skonfiguruj adres serwera i klucz dostępu w Modele › Sarvam", "请在 模型 › Sarvam 中配置服务器地址和访问密钥", "モデル › Sarvam でサーバーアドレスとアクセスキーを設定してください", "Serveradresse und Zugriffsschlüssel unter Modelle › Sarvam konfigurieren", "Configura la dirección del servidor y la clave de acceso en Modelos › Sarvam", "Налаштуйте адресу сервера та ключ доступу в Моделі › Sarvam"]),
     ("Sarvam credits exhausted — top up in Sarvam dashboard", ["Kredyty Sarvam wyczerpane — doładuj w panelu Sarvam", "Sarvam 额度已用尽 — 请在 Sarvam 控制台充值", "Sarvam のクレジットが不足しています — Sarvam ダッシュボードで補充してください", "Sarvam-Guthaben erschöpft — im Sarvam-Dashboard aufladen", "Créditos de Sarvam agotados — recarga en el panel de Sarvam", "Кредити Sarvam вичерпано — поповніть на панелі Sarvam"]),
 ];
 
@@ -119,6 +124,11 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Gemini usage", "Utilização Gemini"),
     ("Open Google AI Studio", "Abrir Google AI Studio"),
     ("Groq usage", "Utilização Groq"),
+    ("Sarvam — Saaras v4", "Sarvam — Saaras v4"),
+    ("Grok — Whisper", "Grok — Whisper"),
+    ("Sarvam", "Sarvam"),
+    ("Grok", "Grok"),
+    ("Configure Server address and Access key in Models › Sarvam", "Configure o endereço do servidor e a chave de acesso em Modelos › Sarvam"),
     ("Sarvam credits exhausted — top up in Sarvam dashboard", "Créditos Sarvam esgotados — recarregue no painel Sarvam"),
 ];
 
@@ -179,6 +189,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Gemini usage", "Utilisation Gemini"),
     ("Open Google AI Studio", "Ouvrir Google AI Studio"),
     ("Groq usage", "Utilisation Groq"),
+    ("Sarvam — Saaras v4", "Sarvam — Saaras v4"),
+    ("Grok — Whisper", "Grok — Whisper"),
+    ("Sarvam", "Sarvam"),
+    ("Grok", "Grok"),
+    ("Configure Server address and Access key in Models › Sarvam", "Configurez l’adresse du serveur et la clé d’accès dans Modèles › Sarvam"),
     ("Sarvam credits exhausted — top up in Sarvam dashboard", "Crédits Sarvam épuisés — rechargez sur le tableau de bord Sarvam"),
 ];
 
@@ -239,6 +254,11 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Gemini usage", "Использование Gemini"),
     ("Open Google AI Studio", "Открыть Google AI Studio"),
     ("Groq usage", "Использование Groq"),
+    ("Sarvam — Saaras v4", "Sarvam — Saaras v4"),
+    ("Grok — Whisper", "Grok — Whisper"),
+    ("Sarvam", "Sarvam"),
+    ("Grok", "Grok"),
+    ("Configure Server address and Access key in Models › Sarvam", "Настройте адрес сервера и ключ доступа в Модели › Sarvam"),
     ("Sarvam credits exhausted — top up in Sarvam dashboard", "Кредиты Sarvam исчерпаны — пополните в панели Sarvam"),
 ];
 
@@ -299,6 +319,11 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Gemini usage", "Gemini-használat"),
     ("Open Google AI Studio", "Google AI Studio megnyitása"),
     ("Groq usage", "Groq-használat"),
+    ("Sarvam — Saaras v4", "Sarvam — Saaras v4"),
+    ("Grok — Whisper", "Grok — Whisper"),
+    ("Sarvam", "Sarvam"),
+    ("Grok", "Grok"),
+    ("Configure Server address and Access key in Models › Sarvam", "Állítsa be a kiszolgáló címét és a hozzáférési kulcsot a Modellek › Sarvam alatt"),
     ("Sarvam credits exhausted — top up in Sarvam dashboard", "A Sarvam-egyenleg elfogyott — töltse fel a Sarvam irányítópulton"),
 ];
 
@@ -359,5 +384,10 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("Gemini usage", "Gemini kullanımı"),
     ("Open Google AI Studio", "Google AI Studio'yu Aç"),
     ("Groq usage", "Groq kullanımı"),
+    ("Sarvam — Saaras v4", "Sarvam — Saaras v4"),
+    ("Grok — Whisper", "Grok — Whisper"),
+    ("Sarvam", "Sarvam"),
+    ("Grok", "Grok"),
+    ("Configure Server address and Access key in Models › Sarvam", "Sunucu adresini ve erişim anahtarını Modeller › Sarvam bölümünde yapılandırın"),
     ("Sarvam credits exhausted — top up in Sarvam dashboard", "Sarvam kredisi tükendi — Sarvam panosundan yükleyin"),
 ];

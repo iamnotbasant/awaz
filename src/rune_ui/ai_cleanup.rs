@@ -106,7 +106,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 rows.push(
                     nested(note(
                         "cleanup-gemini-server-hint",
-                        tr("Configure Server address and Access key in Models › Server"),
+                        tr("Configure Server address and Access key in Models › Sarvam"),
                         p.warning(),
                     ))
                     .into(),
