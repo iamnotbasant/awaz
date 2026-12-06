@@ -114,6 +114,12 @@ pub(crate) fn remote_model_label() -> Option<String> {
         DictationProvider::Groq if crate::groq_transcription::is_configured() => {
             Some(crate::groq_transcription::model_label().to_owned())
         }
+        DictationProvider::Gemini if crate::gemini_transcription::is_configured() => {
+            Some(crate::gemini_transcription::model_label().to_owned())
+        }
+        DictationProvider::Whisper if crate::groq_transcription::is_configured() => {
+            Some(crate::groq_transcription::model_label().to_owned())
+        }
         _ => None,
     }
 }
@@ -125,6 +131,13 @@ pub(crate) fn transcribe_remote_clip_samples(
     match dictation_provider() {
         DictationProvider::Server => transcribe_clip_samples(samples, language),
         DictationProvider::Groq => {
+            crate::groq_transcription::transcribe_clip_samples(samples, language)
+        }
+        DictationProvider::Gemini => {
+            crate::gemini_transcription::transcribe_clip_samples(samples, language)
+        }
+        // Whisper runs on the Groq Whisper API (same key and model as Groq).
+        DictationProvider::Whisper => {
             crate::groq_transcription::transcribe_clip_samples(samples, language)
         }
         DictationProvider::Local => Err(NOT_CONFIGURED_ERROR.to_owned()),

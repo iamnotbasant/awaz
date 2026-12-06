@@ -13,11 +13,21 @@ pub enum DictationProvider {
     Local = 0,
     Server = 1,
     Groq = 2,
+    /// Gemini API dictation (`gemini-2.5-flash`, direct, no Awaz server).
+    Gemini = 3,
+    /// Whisper dictation via the Groq Whisper API (same key/model as Groq).
+    Whisper = 4,
 }
 
 impl DictationProvider {
     #[cfg(test)]
-    pub const ALL: [Self; 3] = [Self::Local, Self::Server, Self::Groq];
+    pub const ALL: [Self; 5] = [
+        Self::Local,
+        Self::Server,
+        Self::Groq,
+        Self::Gemini,
+        Self::Whisper,
+    ];
 
     pub const fn is_remote(self) -> bool {
         !matches!(self, Self::Local)
@@ -180,6 +190,8 @@ pub struct ServerSettings {
     pub script: ServerScript,
     pub groq_model: GroqModel,
     pub groq_added: bool,
+    pub gemini_added: bool,
+    pub whisper_added: bool,
     pub cleanup_provider: CleanupProvider,
     pub cleanup_enabled: bool,
     pub usage: ProviderUsage,
@@ -208,6 +220,12 @@ impl super::AppSettings {
         self.server.provider = provider;
         if provider == DictationProvider::Groq {
             self.server.groq_added = true;
+        }
+        if provider == DictationProvider::Gemini {
+            self.server.gemini_added = true;
+        }
+        if provider == DictationProvider::Whisper {
+            self.server.whisper_added = true;
         }
         crate::labs::Feature::ServerMode.set_field(self, provider == DictationProvider::Server);
     }

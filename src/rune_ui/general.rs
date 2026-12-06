@@ -127,6 +127,8 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         crate::app_settings::DictationProvider::Local => model.name.as_ref(),
         crate::app_settings::DictationProvider::Server => tr("Sarvam — Saaras v4"),
         crate::app_settings::DictationProvider::Groq => tr("Grok — Whisper"),
+        crate::app_settings::DictationProvider::Gemini => tr("Gemini — gemini-2.5-flash"),
+        crate::app_settings::DictationProvider::Whisper => tr("Whisper — Groq"),
     };
     let picker_button = value_button(
         p,

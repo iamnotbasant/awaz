@@ -1,6 +1,7 @@
-//! The Models pane: model cards for Local, Server (Sarvam Saaras v4), and
-//! Groq (Whisper), live session-only health dots, field copy buttons, honest
-//! daily usage counters, and the Add Model modal sheet.
+//! The Models pane: model cards for Local, Server (Sarvam Saaras v4), Groq
+//! (Whisper), Gemini, and Whisper (Groq), live session-only health dots,
+//! field copy buttons, honest daily usage counters, and the Add Model modal
+//! sheet.
 
 use std::time::Instant;
 
@@ -13,9 +14,10 @@ use super::controls::{
 };
 use super::general::pick_select;
 use super::general::server::{
-    CheckState, ModelCard, ProbeDot, probe_local, start_groq_check, start_server_check,
+    CheckState, ModelCard, ProbeDot, probe_local, start_gemini_check, start_groq_check,
+    start_server_check,
 };
-use super::icons::{FOLDER, GLOBE, REFRESH, WAVE, ZAP};
+use super::icons::{FOLDER, GLOBE, REFRESH, SPARKLES, WAVE, ZAP};
 use super::lists::status_pill;
 use super::{Modal, Ui, scroll_body};
 use crate::app_settings::{DictationProvider, GroqModel, ServerScript};
@@ -24,6 +26,7 @@ use crate::transcription::models as transcription_models;
 
 const SARVAM_DASHBOARD_URL: &str = "https://dashboard.sarvam.ai/";
 const GROQ_CONSOLE_URL: &str = "https://console.groq.com/";
+const GEMINI_STUDIO_URL: &str = "https://aistudio.google.com/";
 /// Sarvam STT approximate billing rate: ₹30 / hour = ₹0.50 / min.
 const SARVAM_INR_PER_MINUTE: f64 = 0.50;
 
@@ -35,9 +38,13 @@ pub(super) fn on_open(ui: &mut Ui) {
     match ui.server.expanded {
         Some(ModelCard::Server) => maybe_probe_server(ui),
         Some(ModelCard::Groq) => maybe_probe_groq(ui),
+        Some(ModelCard::Gemini) => maybe_probe_gemini(ui),
+        Some(ModelCard::Whisper) => maybe_probe_groq(ui),
         _ => match ui.settings.effective_dictation_provider() {
             DictationProvider::Server => maybe_probe_server(ui),
             DictationProvider::Groq => maybe_probe_groq(ui),
+            DictationProvider::Gemini => maybe_probe_gemini(ui),
+            DictationProvider::Whisper => maybe_probe_groq(ui),
             DictationProvider::Local => {}
         },
     }
@@ -59,6 +66,15 @@ fn maybe_probe_groq(ui: &mut Ui) {
     }
 }
 
+fn maybe_probe_gemini(ui: &mut Ui) {
+    if ui.live()
+        && !ui.server.gemini_probed_once
+        && !ui.server.gemini_api_key.text.trim().is_empty()
+    {
+        start_gemini_check(ui);
+    }
+}
+
 pub(super) fn header_actions(_ui: &Ui, p: Paint) -> Vec<El> {
     vec![button(
         p,
@@ -76,6 +92,12 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if groq_visible(ui) {
         content = content.child(groq_card(ui, p, layer));
     }
+    if gemini_visible(ui) {
+        content = content.child(gemini_card(ui, p, layer));
+    }
+    if whisper_visible(ui) {
+        content = content.child(whisper_card(ui, p, layer));
+    }
     scroll_body(p.k, "scroll", content)
 }
 
@@ -83,6 +105,17 @@ fn groq_visible(ui: &Ui) -> bool {
     ui.settings.server.groq_added
         || ui.settings.effective_dictation_provider() == DictationProvider::Groq
         || !ui.server.groq_api_key.text.trim().is_empty()
+}
+
+fn gemini_visible(ui: &Ui) -> bool {
+    ui.settings.server.gemini_added
+        || ui.settings.effective_dictation_provider() == DictationProvider::Gemini
+        || !ui.server.gemini_api_key.text.trim().is_empty()
+}
+
+fn whisper_visible(ui: &Ui) -> bool {
+    ui.settings.server.whisper_added
+        || ui.settings.effective_dictation_provider() == DictationProvider::Whisper
 }
 
 fn probe_color(p: Paint, dot: ProbeDot) -> rune::Color {
@@ -451,6 +484,169 @@ fn groq_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     section(p, "groq-models-section", tr("Grok"), rows)
 }
 
+fn gemini_card(ui: &Ui, p: Paint, _layer: &mut Vec<El>) -> El {
+    let active = ui.settings.effective_dictation_provider() == DictationProvider::Gemini;
+    let expanded = ui.server.expanded == Some(ModelCard::Gemini);
+    let subtitle = crate::gemini_transcription::GEMINI_TRANSCRIBE_MODEL.to_owned();
+    let mut rows: Vec<CardRow> = vec![
+        model_card_header(
+            p,
+            "model-card-gemini",
+            &SPARKLES,
+            tr("Gemini — gemini-2.5-flash"),
+            subtitle,
+            ui.server.gemini_probe,
+            active,
+            expanded,
+            |ui| {
+                ui.update(|s| s.set_dictation_provider(DictationProvider::Gemini));
+                ui.server.expanded = Some(ModelCard::Gemini);
+                maybe_probe_gemini(ui);
+            },
+            |ui| {
+                let open = ui.server.expanded != Some(ModelCard::Gemini);
+                ui.server.expanded = open.then_some(ModelCard::Gemini);
+                if open {
+                    maybe_probe_gemini(ui);
+                }
+            },
+        )
+        .into(),
+    ];
+    if expanded {
+        rows.push(
+            nested(field_with_copy_row(
+                ui,
+                p,
+                "gemini-api-key",
+                tr("Gemini API key"),
+                &ui.server.gemini_api_key,
+                Some("AIza…"),
+                true,
+                |ui| {
+                    ui.server.keys_since = Some(Instant::now());
+                    &mut ui.server.gemini_api_key
+                },
+                ui.server.gemini_api_key.text.clone(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(note(
+                "gemini-direct-note",
+                tr("Transcribes with your Gemini API key — no Awaz server needed"),
+                p.muted(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(check_connection_row(
+                ui,
+                p,
+                &ui.server.gemini_check,
+                "gemini-check",
+                start_gemini_check,
+            ))
+            .into(),
+        );
+        rows.push(nested(gemini_usage_row(ui, p)).into());
+    }
+    section(p, "gemini-models-section", tr("Gemini"), rows)
+}
+
+fn whisper_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    let active = ui.settings.effective_dictation_provider() == DictationProvider::Whisper;
+    let expanded = ui.server.expanded == Some(ModelCard::Whisper);
+    let subtitle = tr("Engine: Groq Whisper").to_owned();
+    let mut rows: Vec<CardRow> = vec![
+        model_card_header(
+            p,
+            "model-card-whisper",
+            &WAVE,
+            tr("Whisper — Groq"),
+            subtitle,
+            ui.server.groq_probe,
+            active,
+            expanded,
+            |ui| {
+                ui.update(|s| s.set_dictation_provider(DictationProvider::Whisper));
+                ui.server.expanded = Some(ModelCard::Whisper);
+                maybe_probe_groq(ui);
+            },
+            |ui| {
+                let open = ui.server.expanded != Some(ModelCard::Whisper);
+                ui.server.expanded = open.then_some(ModelCard::Whisper);
+                if open {
+                    maybe_probe_groq(ui);
+                }
+            },
+        )
+        .into(),
+    ];
+    if expanded {
+        rows.push(
+            nested(field_with_copy_row(
+                ui,
+                p,
+                "whisper-groq-key",
+                tr("Groq API key"),
+                &ui.server.groq_api_key,
+                Some("gsk_…"),
+                true,
+                |ui| {
+                    ui.server.keys_since = Some(Instant::now());
+                    &mut ui.server.groq_api_key
+                },
+                ui.server.groq_api_key.text.clone(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(setting_row(
+                p,
+                "whisper-model",
+                tr("Groq model"),
+                None,
+                pick_select(
+                    ui,
+                    p,
+                    "whisper-model",
+                    tr("Groq model"),
+                    GroqModel::ALL.iter().map(|m| m.label()).collect(),
+                    ui.settings.server.groq_model.index(),
+                    |ui: &mut Ui, index: usize| {
+                        ui.update(|settings| {
+                            settings.server.groq_model = GroqModel::from_index(index);
+                        });
+                    },
+                    layer,
+                ),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(check_connection_row(
+                ui,
+                p,
+                &ui.server.groq_check,
+                "whisper-check",
+                start_groq_check,
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(note(
+                "whisper-limits-hint",
+                tr("Free tier (from 14 Dec 2026): 10 req/min, 100 req/day · Whisper 30 min/hr, 2 hr/day"),
+                p.muted(),
+            ))
+            .into(),
+        );
+        rows.push(nested(groq_usage_row(ui, p)).into());
+    }
+    section(p, "whisper-models-section", tr("Whisper"), rows)
+}
+
 fn sarvam_usage_row(ui: &Ui, p: Paint) -> El {
     let usage = current_usage(ui);
     let mins = (usage.sarvam_audio_ms as f64) / 60_000.0;
@@ -499,6 +695,28 @@ fn groq_usage_row(ui: &Ui, p: Paint) -> El {
             tr("Open Groq Console"),
             ButtonKind::Secondary,
             |ui: &mut Ui, _| open_external(ui, GROQ_CONSOLE_URL),
+        ),
+    )
+}
+
+fn gemini_usage_row(ui: &Ui, p: Paint) -> El {
+    let usage = current_usage(ui);
+    let copy = format!(
+        "{}: {} tokens",
+        tr("Tokens today (from this app)"),
+        usage.gemini_tokens
+    );
+    setting_row(
+        p,
+        "gemini-usage",
+        tr("Usage"),
+        Some(copy.as_str()),
+        button(
+            p,
+            "gemini-studio-link",
+            tr("Open Google AI Studio"),
+            ButtonKind::Secondary,
+            |ui: &mut Ui, _| open_external(ui, GEMINI_STUDIO_URL),
         ),
     )
 }
@@ -634,11 +852,51 @@ pub(super) fn add_model_modal(ui: &Ui, p: Paint) -> [El; 2] {
             },
         ),
     );
+    let gemini_added = gemini_visible(ui);
+    let gemini_row = icon_row(
+        p,
+        "add-provider-gemini-row",
+        &SPARKLES,
+        tr("Gemini — gemini-2.5-flash"),
+        Some(tr("Cloud transcription with Gemini (gemini-2.5-flash)")),
+        button(
+            p,
+            "add-provider-gemini",
+            if gemini_added { tr("Open") } else { tr("Add") },
+            ButtonKind::Primary,
+            |ui: &mut Ui, _| {
+                ui.update(|s| s.server.gemini_added = true);
+                ui.server.expanded = Some(ModelCard::Gemini);
+                close_add_model(ui);
+            },
+        ),
+    );
+    let whisper_added = whisper_visible(ui);
+    let whisper_row = icon_row(
+        p,
+        "add-provider-whisper-row",
+        &WAVE,
+        tr("Whisper — Groq"),
+        Some(tr("Whisper speech-to-text, powered by Groq")),
+        button(
+            p,
+            "add-provider-whisper",
+            if whisper_added { tr("Open") } else { tr("Add") },
+            ButtonKind::Primary,
+            |ui: &mut Ui, _| {
+                ui.update(|s| s.server.whisper_added = true);
+                ui.server.expanded = Some(ModelCard::Whisper);
+                close_add_model(ui);
+            },
+        ),
+    );
     let body = vec![card(
         p,
         "add-model-providers",
         vec![
             CardRow::from(groq_row),
+            CardRow::from(gemini_row),
+            CardRow::from(whisper_row),
             CardRow::from(note(
                 "add-model-more-note",
                 tr("More providers coming soon"),

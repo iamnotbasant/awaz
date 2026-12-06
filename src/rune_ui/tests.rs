@@ -913,6 +913,55 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     );
     assert!(!rt.state.settings.labs.server_mode);
 
+    // Add model also adds Gemini: its own card with its own key field.
+    tap(&mut rt, "add-model-button");
+    assert!(rt.state.is_modal(Modal::AddModel));
+    tap(&mut rt, "add-provider-gemini");
+    assert!(!rt.state.is_modal(Modal::AddModel));
+    assert!(rt.find("model-card-gemini").is_some(), "Gemini card added");
+    assert!(
+        rt.find("gemini-api-key").is_some(),
+        "Gemini key field shows"
+    );
+    assert!(
+        rt.find("gemini-check-button").is_some(),
+        "Gemini check button shows"
+    );
+    tap(&mut rt, "model-card-gemini-select");
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Gemini
+    );
+    assert!(!rt.state.settings.labs.server_mode);
+
+    // And Whisper: its own card reusing the Groq key and model.
+    tap(&mut rt, "add-model-button");
+    assert!(rt.state.is_modal(Modal::AddModel));
+    tap(&mut rt, "add-provider-whisper");
+    assert!(!rt.state.is_modal(Modal::AddModel));
+    assert!(
+        rt.find("model-card-whisper").is_some(),
+        "Whisper card added"
+    );
+    assert!(
+        rt.find("whisper-groq-key").is_some(),
+        "Whisper Groq key field shows"
+    );
+    assert!(
+        rt.find("whisper-model").is_some(),
+        "Whisper model dropdown shows"
+    );
+    assert!(
+        rt.find("whisper-check-button").is_some(),
+        "Whisper check button shows"
+    );
+    tap(&mut rt, "model-card-whisper-select");
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Whisper
+    );
+    assert!(!rt.state.settings.labs.server_mode);
+
     // AI Cleanup pane shows Tidy toggle + Provider selector + key field.
     tap(&mut rt, "nav-ai-cleanup");
     assert_eq!(rt.state.pane, Pane::AiCleanup);

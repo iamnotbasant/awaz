@@ -33,6 +33,8 @@ pub(in crate::rune_ui) enum ModelCard {
     Local,
     Server,
     Groq,
+    Gemini,
+    Whisper,
 }
 
 /// The Server, Groq, and AI Cleanup panes' fields and background workers.
@@ -50,12 +52,16 @@ pub(in crate::rune_ui) struct ServerPane {
     pub(in crate::rune_ui) check: CheckState,
     /// Groq (`GET /openai/v1/models`) check in flight or outcome.
     pub(in crate::rune_ui) groq_check: CheckState,
+    /// Gemini (`GET /v1beta/models/gemini-2.5-flash`) check in flight or outcome.
+    pub(in crate::rune_ui) gemini_check: CheckState,
     /// Live session-only status dots (never persisted across restarts).
     pub(in crate::rune_ui) local_probe: ProbeDot,
     pub(in crate::rune_ui) server_probe: ProbeDot,
     pub(in crate::rune_ui) groq_probe: ProbeDot,
+    pub(in crate::rune_ui) gemini_probe: ProbeDot,
     pub(in crate::rune_ui) server_probed_once: bool,
     pub(in crate::rune_ui) groq_probed_once: bool,
+    pub(in crate::rune_ui) gemini_probed_once: bool,
     /// Which model card is currently expanded for editing in Models.
     pub(in crate::rune_ui) expanded: Option<ModelCard>,
     /// Which field's Copy icon recently showed a check mark.
@@ -96,11 +102,14 @@ impl ServerPane {
             keys_since: None,
             check: CheckState::Idle,
             groq_check: CheckState::Idle,
+            gemini_check: CheckState::Idle,
             local_probe: ProbeDot::Unchecked,
             server_probe: ProbeDot::Unchecked,
             groq_probe: ProbeDot::Unchecked,
+            gemini_probe: ProbeDot::Unchecked,
             server_probed_once: false,
             groq_probed_once: false,
+            gemini_probed_once: false,
             expanded: None,
             copied: None,
             address_dirty: false,
@@ -131,6 +140,7 @@ impl ServerPane {
     pub(in crate::rune_ui) fn checking(&self) -> bool {
         matches!(self.check, CheckState::Checking(_))
             || matches!(self.groq_check, CheckState::Checking(_))
+            || matches!(self.gemini_check, CheckState::Checking(_))
     }
 
     pub(in crate::rune_ui) fn mark_copied(&mut self, key: &'static str) {
@@ -204,6 +214,26 @@ pub(in crate::rune_ui) fn start_groq_check(ui: &mut Ui) {
     }
 }
 
+/// Asks `GET /v1beta/models/gemini-2.5-flash` with the typed Gemini key on a
+/// worker thread.
+pub(in crate::rune_ui) fn start_gemini_check(ui: &mut Ui) {
+    ui.server.gemini_probed_once = true;
+    let api_key = ui.server.gemini_api_key.text.clone();
+    let (tx, rx) = channel();
+    match std::thread::Builder::new()
+        .name("awaz-gemini-check".to_owned())
+        .spawn(move || {
+            let _ = tx.send(crate::gemini_transcription::check_connection(&api_key));
+        }) {
+        Ok(_) => ui.server.gemini_check = CheckState::Checking(rx),
+        Err(_) => {
+            ui.server.gemini_probe = ProbeDot::Failed;
+            ui.server.gemini_check =
+                CheckState::Done(Err("Could not start the connection check.".to_owned()));
+        }
+    }
+}
+
 fn poll_check(state: &mut CheckState, dot: &mut ProbeDot) -> bool {
     let CheckState::Checking(rx) = state else {
         return false;
@@ -235,6 +265,7 @@ pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     let mut changed = false;
     changed |= poll_check(&mut ui.server.check, &mut ui.server.server_probe);
     changed |= poll_check(&mut ui.server.groq_check, &mut ui.server.groq_probe);
+    changed |= poll_check(&mut ui.server.gemini_check, &mut ui.server.gemini_probe);
     if let Some((_, at)) = ui.server.copied
         && at.elapsed() >= COPIED_FEEDBACK_DURATION
     {

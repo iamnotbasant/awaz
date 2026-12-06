@@ -477,6 +477,26 @@ pub(super) fn choose_groq(ui: &mut Ui) {
     close(ui);
 }
 
+/// Picks Gemini in the Online section: Dictation mode becomes Gemini and the
+/// picker closes.
+pub(super) fn choose_gemini(ui: &mut Ui) {
+    ui.picker.clear_deletion();
+    ui.update(|settings| {
+        settings.set_dictation_provider(crate::app_settings::DictationProvider::Gemini);
+    });
+    close(ui);
+}
+
+/// Picks Whisper in the Online section: Dictation mode becomes Whisper and
+/// the picker closes.
+pub(super) fn choose_whisper(ui: &mut Ui) {
+    ui.picker.clear_deletion();
+    ui.update(|settings| {
+        settings.set_dictation_provider(crate::app_settings::DictationProvider::Whisper);
+    });
+    close(ui);
+}
+
 /// The Online section at the top of both picker views: the configured
 /// remote providers (Awaz server and Groq Whisper). Choosing one sets it
 /// as the dictation provider and closes the picker.
@@ -548,6 +568,22 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
             tr("No download — dictation runs on Groq Whisper API"),
             provider == crate::app_settings::DictationProvider::Groq,
             choose_groq,
+        ))
+        .child(row_entry(
+            "online-gemini",
+            "online-gemini-use",
+            tr("Gemini — gemini-2.5-flash"),
+            tr("No download — dictation runs on Gemini"),
+            provider == crate::app_settings::DictationProvider::Gemini,
+            choose_gemini,
+        ))
+        .child(row_entry(
+            "online-whisper",
+            "online-whisper-use",
+            tr("Whisper — Groq"),
+            tr("No download — dictation runs on Whisper (Groq)"),
+            provider == crate::app_settings::DictationProvider::Whisper,
+            choose_whisper,
         ))
 }
 

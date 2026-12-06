@@ -518,13 +518,52 @@ pub(super) const SCENES: &[Scene] = &[
             ..Default::default()
         };
     }),
-    // Models pane with the Add Model modal open (Groq + more providers note).
+    // Models pane with the Add Model modal open (Groq + Gemini + Whisper rows).
     ("mac-models-add", |ui| {
         *ui = mac_fixture();
         ui.pane = Pane::Models;
         ui.picker.installed = Some(vec![ui.settings.transcription.model]);
         ui.server.local_probe = general::server::ProbeDot::Ok;
         ui.open_modal(Modal::AddModel);
+    }),
+    // Models pane with the Gemini card expanded (key + check + usage).
+    ("mac-models-gemini", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.settings
+            .set_dictation_provider(crate::app_settings::DictationProvider::Gemini);
+        ui.server.gemini_api_key = rune::TextEdit::new("AIza_dummy_key");
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        ui.server.server_probe = general::server::ProbeDot::Ok;
+        ui.server.gemini_probe = general::server::ProbeDot::Ok;
+        ui.server.gemini_check = general::server::CheckState::Done(Ok("Connected".into()));
+        ui.server.expanded = Some(general::server::ModelCard::Gemini);
+        ui.settings.server.usage = crate::app_settings::ProviderUsage {
+            day: crate::history::stats::local_day(crate::history::now_ms()),
+            gemini_tokens: 1_240,
+            ..Default::default()
+        };
+    }),
+    // Models pane with the Whisper card expanded (Groq key + model + usage).
+    ("mac-models-whisper", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.settings
+            .set_dictation_provider(crate::app_settings::DictationProvider::Whisper);
+        ui.server.groq_api_key = rune::TextEdit::new("gsk_dummy_key");
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        ui.server.server_probe = general::server::ProbeDot::Ok;
+        ui.server.groq_probe = general::server::ProbeDot::Ok;
+        ui.server.groq_check = general::server::CheckState::Done(Ok("Connected".into()));
+        ui.server.expanded = Some(general::server::ModelCard::Whisper);
+        ui.settings.server.usage = crate::app_settings::ProviderUsage {
+            day: crate::history::stats::local_day(crate::history::now_ms()),
+            groq_audio_ms: 360_000,
+            groq_remaining_requests: Some(92),
+            ..Default::default()
+        };
     }),
     // AI Cleanup pane with Groq selected and daily usage visible.
     ("mac-ai-cleanup", |ui| {

@@ -1011,8 +1011,8 @@ pub(super) const KEYS: &[Key] = &[
     ),
     key(
         "server.provider",
-        Kind::Choice(&["local", "server", "groq"]),
-        "Dictation speech provider: local, server (Sarvam Saaras v4), or groq (Whisper) (Windows)",
+        Kind::Choice(&["local", "server", "groq", "gemini", "whisper"]),
+        "Dictation speech provider: local, server (Sarvam Saaras v4), groq (Whisper), gemini (Gemini API), or whisper (Groq Whisper) (Windows)",
     ),
     key(
         "server.address",
@@ -1033,6 +1033,16 @@ pub(super) const KEYS: &[Key] = &[
         "server.groq_added",
         Kind::Bool,
         "Whether the Groq provider card is shown in Models (Windows)",
+    ),
+    key(
+        "server.gemini_added",
+        Kind::Bool,
+        "Whether the Gemini provider card is shown in Models (Windows)",
+    ),
+    key(
+        "server.whisper_added",
+        Kind::Bool,
+        "Whether the Whisper provider card is shown in Models (Windows)",
     ),
     key(
         "server.cleanup_provider",

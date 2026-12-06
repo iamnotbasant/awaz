@@ -24,6 +24,10 @@ impl ServerCredentials {
     pub(crate) fn has_groq(&self) -> bool {
         !self.groq_api_key.trim().is_empty()
     }
+
+    pub(crate) fn has_gemini(&self) -> bool {
+        !self.gemini_api_key.trim().is_empty()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
