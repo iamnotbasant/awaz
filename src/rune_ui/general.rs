@@ -47,6 +47,9 @@ pub(super) use self::shortcuts::shortcut_rows;
 
 pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
     let model = transcription_models::definition(ui.settings.transcription.model);
+    // The toggle at the top of General flips this same switch; while it
+    // is on, the local-model rows hide (see mode_toggle).
+    let online = crate::labs::Feature::ServerMode.on(&ui.settings);
     let mut rows = Vec::<CardRow>::new();
     if ui.records_shortcuts() {
         rows.extend(shortcut_rows(
@@ -194,38 +197,45 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         (None, _) => (s::transcription_status(ui, p), picker_button),
     };
 
-    rows.push(
-        icon_described_row(
-            p,
-            "transcription",
-            &WAVE,
-            tr("Speech model"),
-            description,
-            control,
-        )
-        .into(),
-    );
+    // Online hides the local system: the Speech model row (and its
+    // download) belongs to Offline only.
+    if !online {
+        rows.push(
+            icon_described_row(
+                p,
+                "transcription",
+                &WAVE,
+                tr("Speech model"),
+                description,
+                control,
+            )
+            .into(),
+        );
+    }
     // Every installed model, in one place: the picker chooses any of them
     // and deletes a downloaded one after a confirmation (or removes an
     // import) — the same picker the Speech model row opens, surfaced here
     // so managing models never hides behind knowing which row to press.
-    rows.push(
-        icon_row(
-            p,
-            "manage-models",
-            &FOLDER,
-            tr("Manage models"),
-            None,
-            button(
+    // Online hides it too: the picker is for local models.
+    if !online {
+        rows.push(
+            icon_row(
                 p,
-                "manage-models-control",
-                tr("Open"),
-                ButtonKind::Secondary,
-                |ui: &mut Ui, _| super::picker::open(ui),
-            ),
-        )
-        .into(),
-    );
+                "manage-models",
+                &FOLDER,
+                tr("Manage models"),
+                None,
+                button(
+                    p,
+                    "manage-models-control",
+                    tr("Open"),
+                    ButtonKind::Secondary,
+                    |ui: &mut Ui, _| super::picker::open(ui),
+                ),
+            )
+            .into(),
+        );
+    }
     let vocabulary_note = super::vocabulary::unused_note(ui);
     rows.push(
         icon_row(

@@ -1,6 +1,6 @@
 //! General's always-visible basics and per-window Advanced fold.
 use super::*;
-use crate::rune_ui::controls::section;
+use crate::rune_ui::controls::{icon_row, section, segmented};
 use crate::rune_ui::{platform_settings as os, scroll_body};
 
 pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -13,9 +13,14 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if !ui.records_shortcuts() {
         content = content.child(s::desktop_commands(ui, p));
     }
+    content = content.child(mode_toggle(ui, p));
     content = content.children(basics(ui, p, layer));
-    if let Some(card) = server::card(ui, p, layer) {
-        content = content.child(card);
+    // Online shows the Server card; Offline hides it, and the toggle above
+    // is the same switch as the card's own Dictation mode picker.
+    if crate::labs::Feature::ServerMode.on(&ui.settings) {
+        if let Some(card) = server::card(ui, p, layer) {
+            content = content.child(card);
+        }
     }
     content = content.child(advanced_toggle(ui, p, Pane::General));
     if advanced_open(ui, Pane::General) {
@@ -30,6 +35,34 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         }
     }
     scroll_body(p.k, "scroll", content)
+}
+
+/// The Offline / Online toggle at the top of General: the same switch as
+/// Labs › Server mode and the Server card's Dictation mode picker, so all
+/// three stay in sync. Offline shows the local system (speech model,
+/// downloads); Online shows the Server card. The Server setting itself
+/// stays on under the hood: flipping back to Online finds its saved
+/// fields untouched.
+pub(super) fn mode_toggle(ui: &Ui, p: Paint) -> El {
+    let online = crate::labs::Feature::ServerMode.on(&ui.settings);
+    let row: CardRow = icon_row(
+        p,
+        "dictation-mode-toggle-row",
+        &WAVE,
+        tr("Dictation mode"),
+        None,
+        segmented(
+            p,
+            "dictation-mode-toggle-control",
+            &[tr("Offline"), tr("Online")],
+            usize::from(online),
+            |ui: &mut Ui, index: usize| {
+                ui.update(|settings| crate::labs::Feature::ServerMode.set(settings, index == 1));
+            },
+        ),
+    )
+    .into();
+    section(p, "dictation-mode-toggle", tr("Dictation mode"), vec![row])
 }
 
 /// Toggle's cancel shortcut. A shortcuts portal would hold its key from

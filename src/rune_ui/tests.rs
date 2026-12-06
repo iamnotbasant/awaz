@@ -815,26 +815,35 @@ fn chinese_output_controls_mount_only_for_chinese_and_persist_script_and_spacing
     assert_eq!(saved(&zh), 2);
 }
 
-/// General always shows the Server card and its Dictation mode picker,
-/// even with Labs › Server mode off: the four Koto fields are one tap away.
-/// Picking Server flips the same switch Labs holds, and while Server is on,
-/// a missing local model never says Awaz can't listen.
+/// General's Offline / Online toggle filters the pane: Offline shows only
+/// the offline system (Speech model row, Manage models) and hides the
+/// Server card; Online shows only the online system (Server card with its
+/// four Koto fields) and hides the local-model rows. The toggle flips the
+/// same switch Labs holds and the Server card's own Dictation mode picker
+/// flips, so all three stay in sync; while Server is on, a missing local
+/// model never says Awaz can't listen, and flipping back to Online finds
+/// the Server card with its fields intact.
 #[test]
-fn general_always_shows_the_server_card_and_its_mode_picker() {
+fn general_offline_online_toggle_filters_model_and_server_rows() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
     rt.state.picker.installed = Some(Vec::new());
     rt.invalidate();
     settle(&mut rt);
     assert!(!rt.state.settings.labs.server_mode, "off in the fixture");
-    assert!(rt.find("server").is_some(), "Server card shows in General");
-    assert!(rt.find("server-address").is_some(), "address field shows");
-    assert!(rt.find("server-access-key").is_some(), "access key shows");
-    assert!(rt.find("server-sarvam-key").is_some(), "Sarvam key shows");
-    assert!(rt.find("server-gemini-key").is_some(), "Gemini key shows");
-    assert_eq!(
-        a11y_value(&rt, "dictation-mode-control-trigger").as_deref(),
-        Some("Local")
+    assert!(
+        rt.find("dictation-mode-toggle").is_some(),
+        "Offline/Online toggle shows"
     );
+    // Offline: the local system shows, the Server card hides.
+    assert!(
+        rt.find("transcription").is_some(),
+        "Offline shows the Speech model row"
+    );
+    assert!(
+        rt.find("manage-models").is_some(),
+        "Offline shows the Manage models row"
+    );
+    assert!(rt.find("server").is_none(), "Offline hides the Server card");
     // Local mode, no model installed: the row says no model is installed.
     assert!(
         texts(&rt)
@@ -843,14 +852,37 @@ fn general_always_shows_the_server_card_and_its_mode_picker() {
         "Local mode names the missing model: {:?}",
         texts(&rt)
     );
-    pick(&mut rt, "dictation-mode", 1);
-    assert!(rt.state.settings.labs.server_mode, "picker flips the lab");
+    // Managing models lives in General too: the row opens the same picker
+    // the Speech model row opens, where any installed model can be picked
+    // or deleted.
+    tap(&mut rt, "manage-models-control");
+    assert!(
+        rt.state.is_modal(Modal::Picker),
+        "Manage models opens the picker"
+    );
+    key(&mut rt, Key::Escape, Mods::default());
+    settle(&mut rt);
+    // Online: the Server card shows with its four fields, the local-model
+    // rows hide, and no missing-model warning appears.
+    tap(&mut rt, "dictation-mode-toggle-control/segment1");
+    assert!(rt.state.settings.labs.server_mode, "toggle flips the lab");
+    assert!(rt.find("server").is_some(), "Online shows the Server card");
+    assert!(rt.find("server-address").is_some(), "address field shows");
+    assert!(rt.find("server-access-key").is_some(), "access key shows");
+    assert!(rt.find("server-sarvam-key").is_some(), "Sarvam key shows");
+    assert!(rt.find("server-gemini-key").is_some(), "Gemini key shows");
     assert_eq!(
         a11y_value(&rt, "dictation-mode-control-trigger").as_deref(),
         Some("Server")
     );
-    rt.invalidate();
-    settle(&mut rt);
+    assert!(
+        rt.find("transcription").is_none(),
+        "Online hides the Speech model row"
+    );
+    assert!(
+        rt.find("manage-models").is_none(),
+        "Online hides the Manage models row"
+    );
     assert!(
         !texts(&rt)
             .iter()
@@ -859,21 +891,26 @@ fn general_always_shows_the_server_card_and_its_mode_picker() {
         "Server mode needs no local model: {:?}",
         texts(&rt)
     );
+    // The card's own picker still flips the same switch.
     pick(&mut rt, "dictation-mode", 0);
     assert!(!rt.state.settings.labs.server_mode, "picker flips it back");
-    assert!(rt.find("server").is_some(), "card stays in Local too");
-    // Managing models lives in General too: the row opens the same picker
-    // the Speech model row opens, where any installed model can be picked
-    // or deleted.
+    assert!(rt.find("server").is_none(), "card hides in Offline again");
+    assert!(
+        rt.find("transcription").is_some(),
+        "Speech model row comes back in Offline"
+    );
     assert!(
         rt.find("manage-models").is_some(),
-        "Manage models row shows"
+        "Manage models row comes back in Offline"
     );
-    tap(&mut rt, "manage-models-control");
+    // Back to Online: the Server card returns with its fields.
+    tap(&mut rt, "dictation-mode-toggle-control/segment1");
     assert!(
-        rt.state.is_modal(Modal::Picker),
-        "Manage models opens the picker"
+        rt.state.settings.labs.server_mode,
+        "toggle flips it on again"
     );
+    assert!(rt.find("server").is_some(), "card returns in Online");
+    assert!(rt.find("server-address").is_some(), "address field returns");
 }
 
 #[test]
