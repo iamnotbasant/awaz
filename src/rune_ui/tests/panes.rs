@@ -810,8 +810,14 @@ fn general_hides_advanced_options_until_asked() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
     assert!(rt.find("shortcut-mode").is_some(), "under the shortcut");
     assert!(rt.find("avoid-bluetooth-microphone").is_none());
+    // The Server card and the Manage models row sit above Advanced, so its
+    // toggle (and its rows) start below the fold at this window size: scroll
+    // each one into view before tapping or asserting it.
+    scroll_into_view(&mut rt, "advanced-toggle", "scroll");
     tap(&mut rt, "advanced-toggle");
+    scroll_into_view(&mut rt, "avoid-bluetooth-microphone", "scroll");
     assert!(rt.find("avoid-bluetooth-microphone").is_some());
+    scroll_into_view(&mut rt, "advanced-toggle", "scroll");
     tap(&mut rt, "advanced-toggle");
     assert!(rt.find("avoid-bluetooth-microphone").is_none());
     assert!(
