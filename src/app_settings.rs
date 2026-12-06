@@ -1903,6 +1903,7 @@ mod tests {
     /// turning either on can't leave the record shortcut dead and let
     /// Annotate record the whole screen. Other shortcuts see the record key
     /// only while a recording is available.
+    #[cfg(hex_capture)]
     #[test]
     fn the_record_shortcut_and_annotates_capture_shortcuts_never_share_a_key() {
         let key = |label: &str| HotkeyKey {
@@ -1967,6 +1968,7 @@ mod tests {
     /// load: Annotate's shortcut isn't filtered at runtime, so the chord
     /// would still record the whole screen, and a replay saved on the record
     /// chord turned replay off even with the Lab off (its default).
+    #[cfg(hex_capture)]
     #[test]
     fn a_saved_record_shortcut_sharing_annotates_chord_is_cleared_on_load() {
         let dir = TestSettingsDir::new("record-shortcut-overlap");

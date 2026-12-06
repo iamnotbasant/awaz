@@ -831,6 +831,7 @@ impl PlatformHost {
                     )
                     .map_err(|error| format!("{error:#}"))?;
                 }
+                #[cfg(hex_capture)]
                 if let PlatformRequest::Scrawl(request) = request {
                     scrawl_request(request);
                 }
@@ -853,7 +854,7 @@ impl PlatformHost {
             // refreshes every frame.
             #[cfg(target_os = "linux")]
             Self::Local(_) => scrawl_poll(state) | poll_voice_filter(state, true),
-            #[cfg(target_os = "windows")]
+            #[cfg(all(target_os = "windows", hex_capture))]
             Self::Local(_) => scrawl_poll(state),
             _ => false,
         }
@@ -882,7 +883,7 @@ impl PlatformHost {
 /// The Annotate pane on Linux and Windows. Linux's portal asks for the screen at each capture and
 /// Windows asks nothing, so nothing is granted ahead of time, and Scrawl's
 /// own app is macOS's.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(not(target_os = "macos"), hex_capture))]
 fn scrawl_poll(state: &mut PlatformState) -> bool {
     if state.scrawl.is_some() {
         return false;
@@ -893,7 +894,7 @@ fn scrawl_poll(state: &mut PlatformState) -> bool {
 
 /// Reveals the captures folder. Choosing another is the window's own
 /// (`scrawl::folder`), since it saves the settings here.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(not(target_os = "macos"), hex_capture))]
 fn scrawl_request(request: ScrawlRequest) {
     if request == ScrawlRequest::RevealFolder {
         let folder = crate::app_settings::capture_settings().captures_dir();

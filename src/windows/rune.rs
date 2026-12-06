@@ -103,6 +103,7 @@ pub(crate) enum ShortcutTarget {
     Dictation,
     PasteLast,
     /// Annotate (the `capture` experiment).
+    #[cfg(hex_capture)]
     Capture,
     /// Dictate without processing.
     RawDictation,

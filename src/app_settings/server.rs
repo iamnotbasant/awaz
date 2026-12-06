@@ -16,15 +16,8 @@ pub enum DictationProvider {
 }
 
 impl DictationProvider {
+    #[cfg(test)]
     pub const ALL: [Self; 3] = [Self::Local, Self::Server, Self::Groq];
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Local => "Local",
-            Self::Server => "Server — Sarvam Saaras v4",
-            Self::Groq => "Groq — Whisper",
-        }
-    }
 
     pub const fn is_remote(self) -> bool {
         !matches!(self, Self::Local)
