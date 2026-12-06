@@ -769,14 +769,17 @@ fn restart_script(pid: u32) -> String {
 mod tests {
     use super::*;
 
-    /// A profile with `<profile>\hex\versions\3.3.0\hex.exe`, the layout both
-    /// Setup.exe and install-windows.ps1 create (#1352).
+    /// A profile with `<profile>\awaz\versions\<running>\awaz.exe`, the layout
+    /// both Setup.exe and install-windows.ps1 create (#1352). The running
+    /// version's directory, not a stale literal: `activate` never prunes
+    /// the running version, so the helper stages that one as the previous
+    /// install.
     fn installed(name: &str) -> (PathBuf, PathBuf, PathBuf) {
         let profile = std::env::temp_dir().join(format!("awaz-win-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&profile);
         let support = profile.join("awaz");
-        fs::create_dir_all(support.join(r"versions\1.0.0")).unwrap();
-        let executable = support.join(r"versions\1.0.0\awaz.exe");
+        fs::create_dir_all(support.join(format!(r"versions\{}", crate::VERSION))).unwrap();
+        let executable = support.join(format!(r"versions\{}\awaz.exe", crate::VERSION));
         fs::write(&executable, b"awaz").unwrap();
         let canonical = |path: &Path| path.canonicalize().unwrap();
         (
