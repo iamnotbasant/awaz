@@ -20,7 +20,7 @@ use rune_kit::{ControlSize, IconButton, IconButtonVariant, Placement, Select, Se
 use super::controls::{
     ButtonKind, Paint, button, modal_sheet, pressable_row, row_switch, segmented,
 };
-use super::lists::{Tone, error_panel};
+use super::lists::{Tone, error_panel, group_label};
 use super::{Modal, Request, Ui};
 use crate::app_settings::AppSettings;
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
@@ -455,6 +455,63 @@ pub(super) fn choose(ui: &mut Ui, model: &ModelDefinition) {
         model: model.id,
         language: chosen_language,
     });
+}
+
+/// Picks the Online entry: Dictation mode becomes Server and the picker
+/// closes — nothing to download, so there is no preparation to watch.
+pub(super) fn choose_server(ui: &mut Ui) {
+    ui.picker.clear_deletion();
+    ui.update(|settings| crate::labs::Feature::ServerMode.set(settings, true));
+    close(ui);
+}
+
+/// The Online section at the top of both picker views: the configured
+/// Awaz server as a selectable model. Choosing it flips Dictation mode
+/// to Server and closes the picker; while Server is on it reads In use.
+/// No download, no local model file: dictation goes to the server.
+pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
+    let online = crate::labs::Feature::ServerMode.on(&ui.settings);
+    let mut copy = col().key("copy").grow(1.0).shrink().gap(2.0).child(
+        text(tr("Server — Sarvam Saaras v4"))
+            .key("name")
+            .font(p.k.ty.ui_medium)
+            .color(p.text()),
+    );
+    copy = copy.child(
+        text(tr("No download — dictation runs on your Awaz server"))
+            .key("blurb")
+            .font(p.k.ty.small)
+            .color(p.muted())
+            .wrap(),
+    );
+    let action = if online {
+        facts::in_use(p)
+    } else {
+        button(
+            p,
+            "online-server-use",
+            tr("Use"),
+            ButtonKind::Secondary,
+            |ui: &mut Ui, _| choose_server(ui),
+        )
+    };
+    col()
+        .key("online-models")
+        .role("list")
+        .label(tr("Online"))
+        .px(pad)
+        .child(group_label(p, "heading", tr("Online"), true).px(0.0))
+        .child(
+            row()
+                .key("online-server")
+                .role("listitem")
+                .label(tr("Server — Sarvam Saaras v4"))
+                .py(12.0)
+                .gap(16.0)
+                .center_y()
+                .child(copy)
+                .child(action),
+        )
 }
 
 /// Switches dictation to `language`: keeps the current model when it speaks

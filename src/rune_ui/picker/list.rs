@@ -19,6 +19,9 @@ const PROGRESS_WIDTH: f32 = 196.0;
 
 pub(super) fn body(ui: &Ui, p: Paint, entries: &[Entry], language: &str) -> El {
     let mut body = col().key("all-view").px(16.0).pb(16.0);
+    // The Online entry first: the configured Awaz server, selectable like
+    // any model. The view's own padding covers it, so it takes none.
+    body = body.child(picker::online_section(ui, p, 0.0));
     // Files other apps downloaded that aren't catalog models; a catalog
     // one shows on its own row. Labs › Downloaded models only leaves them out.
     if !picker::downloaded_filter(ui)

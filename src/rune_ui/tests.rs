@@ -913,6 +913,72 @@ fn general_offline_online_toggle_filters_model_and_server_rows() {
     assert!(rt.find("server-address").is_some(), "address field returns");
 }
 
+/// The model picker offers the Awaz server as an Online entry in both
+/// views: choosing it flips Dictation mode to Server and closes the
+/// picker, and while Server is on it reads In use while no local model
+/// does.
+#[test]
+fn picker_offers_the_server_as_an_online_model() {
+    let mut rt = runtime("mac-settings", true, PANE_SIZE);
+    // The saved local model is installed, so it reads In use until
+    // Server takes over.
+    rt.state.picker.installed = Some(vec![rt.state.settings.transcription.model]);
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(!rt.state.settings.labs.server_mode, "off in the fixture");
+    // Compare view: the Online entry sits above the local models, and a
+    // local model is In use first.
+    picker::open(&mut rt.state);
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(rt.state.is_modal(Modal::Picker), "picker opens");
+    assert!(rt.find("online-server").is_some(), "Online entry shows");
+    assert!(
+        rt.find("online-server-use").is_some(),
+        "Online entry offers Use"
+    );
+    assert!(
+        rt.elements()
+            .into_iter()
+            .any(|e| e.text.as_deref() == Some("In use") && !e.path.contains("online-server")),
+        "a local model reads In use before Server: {:?}",
+        texts(&rt)
+    );
+    tap(&mut rt, "online-server-use");
+    assert!(rt.state.settings.labs.server_mode, "Use flips the lab");
+    assert!(!rt.state.is_modal(Modal::Picker), "picker closes");
+    // Server on: reopening shows the entry In use, and no local model
+    // reads In use anymore.
+    picker::open(&mut rt.state);
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(rt.find("online-server").is_some(), "Online entry returns");
+    assert!(
+        rt.find("online-server-use").is_none(),
+        "no Use while Server is on"
+    );
+    assert!(
+        texts_under(&rt, "online-server")
+            .iter()
+            .any(|text| text == "In use"),
+        "Online entry reads In use: {:?}",
+        texts_under(&rt, "online-server")
+    );
+    assert!(
+        rt.elements()
+            .into_iter()
+            .filter(|e| e.text.as_deref() == Some("In use"))
+            .all(|e| e.path.contains("online-server")),
+        "no local model reads In use while Server is on"
+    );
+    // All view: the Online entry leads there too.
+    tap(&mut rt, "more-models");
+    assert!(
+        rt.find("online-server").is_some(),
+        "Online entry in All view"
+    );
+}
+
 #[test]
 fn the_sidebar_always_shows_output() {
     for scene in ["portal", "mac-settings", "mac-production"] {

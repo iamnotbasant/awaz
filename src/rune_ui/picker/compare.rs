@@ -275,7 +275,10 @@ pub(super) fn body(ui: &Ui, p: Paint, entries: &[Entry], language: &str) -> El {
         table = table.child(column);
     }
 
-    let mut body = col().key("compare-view").child(table);
+    let mut body = col()
+        .key("compare-view")
+        .child(picker::online_section(ui, p, PAD))
+        .child(table);
     let rest = entries.len().saturating_sub(shown.len());
     if rest > 0 {
         body = body.child(
