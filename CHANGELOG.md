@@ -26,8 +26,8 @@ Initial release of **Awaz**, built from upstream [Hex](https://github.com/anomal
 
 ### CI build (AwazSetup.exe)
 
-- Built by GitHub Actions ("Awaz 1.0.0 build", run 47539359475) from branch `awaz-1.0.0` at commit `8065b41`: https://github.com/iamnotbasant/awaz/actions/runs/47539359475
+- Built by GitHub Actions ("Awaz 1.0.0 build", run 47607839689) from branch `awaz-1.0.0` at commit `355e4a7`: https://github.com/iamnotbasant/awaz/actions/runs/47607839689
 - **All 12 jobs green** — build Windows x64/ARM64, build Linux x64/ARM64, compile Linux/macOS/Windows x64, check-windows x64 + ARM64, installers build + x64/ARM64 installer tests.
-- `AwazSetup-1.0.0-windows-x64.exe` — 30,260,870 bytes, SHA-256 `a20e6caea9cd99f1b3cc6cc172dfa9e2fc4f5cb04f530199aa47aefc6ef65843` (verified against the artifact's SHA256SUMS; PE32 GUI executable; UTF-16 strings show Awaz / Awaz Setup / 1.0.0; no anoma.ly, no hex.exe strings; CI installer tests passed on x64 and ARM64).
-- `AwazSetup-1.0.0-windows-arm64.exe` — 26,795,560 bytes, SHA-256 `88c7305951a96e76f63cab10ce5772b40cfb7901a1a9497bf9235fe987e8b880`.
-- The last three failing jobs from earlier runs were fixed in commits `f039a5d` and `8065b41`: check-windows test #8 (the Windows-only window-sized hover region from `recording_window_pointer` is exempted in the test — it is intentional Windows behaviour, not a leak), the macOS `channel` import and unused `DesktopUpdateStatus` import, four macOS dead-code errors (`ServerScript::from_api` deleted; `#[allow(dead_code)]` on the disabled updater's macOS functions). The macOS compile job was also moved from Blacksmith runners (which never pick up jobs in this fork) to GitHub-hosted `macos-26`.
+- `AwazSetup-1.0.0-windows-x64.exe` — 30,276,500 bytes, SHA-256 `cdcd20a8e5ad65b33a55a778da9588de79bc8a6be26bf5d309017b3308456a67` (verified against the artifact's SHA256SUMS; PE32 GUI executable; CI installer tests passed on x64 and ARM64).
+- `AwazSetup-1.0.0-windows-arm64.exe` — 26,832,316 bytes, SHA-256 `6b3fd9b846bcbfa8f9a95e96eede271763061b5fd7debd072e1d384ba8b73224`.
+- This build adds the Server card to General (commit `e87c50f`), the Manage models row (commit `372e684`), and the Advanced-options test scroll fix (commit `355e4a7`). The previous build (run 47539359475, commit `8065b41`) had `AwazSetup-1.0.0-windows-x64.exe` — 30,260,870 bytes, SHA-256 `a20e6caea9cd99f1b3cc6cc172dfa9e2fc4f5cb04f530199aa47aefc6ef65843`.
