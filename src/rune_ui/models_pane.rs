@@ -774,6 +774,7 @@ fn custom_card(ui: &Ui, p: Paint, connector: &CustomConnector) -> El {
     section(p, &format!("{key}-section"), tr("Custom"), rows)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn custom_card_header(
     p: Paint,
     key: &str,
