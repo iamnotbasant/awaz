@@ -27,6 +27,7 @@ use crate::dictation::DictationFlavour;
 use crate::dictation::ShortcutMode;
 
 mod activity;
+#[cfg(hex_capture)]
 mod capsule;
 mod disposition;
 mod modifier_chord;
@@ -289,6 +290,7 @@ struct CallbackState {
     annotate_trigger_vk: Option<u32>,
     annotate_trigger_down: bool,
     /// Escape went down to stop Annotate's drawing; its release is ours too.
+    #[cfg_attr(not(hex_capture), allow(dead_code))]
     drawing_escape_down: bool,
     /// Toggle mode's cancel shortcut, Hex's only while a recording runs.
     cancel: Option<WindowsHotkey>,
@@ -730,12 +732,15 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         event.time
     };
     // The capture capsule's keys, once no shortcut of Hex's claimed them (#2113).
+    #[cfg(hex_capture)]
     let handled = capsule::settle(
         process_button(vk, left_control, is_down, time, key_down),
         event.vkCode,
         event.scanCode,
         is_down,
     );
+    #[cfg(not(hex_capture))]
+    let handled = process_button(vk, left_control, is_down, time, key_down);
     if handled.ends_continuation(is_down, ModifierState::is_modifier(vk), event.dwExtraInfo) {
         activity::invalidate();
     }
@@ -818,10 +823,12 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
     if code == HC_ACTION as i32 {
         // SAFETY: Windows supplies a live MSLLHOOKSTRUCT for this callback.
         let event = unsafe { &*(lparam as *const MSLLHOOKSTRUCT) };
+        #[cfg(hex_capture)]
         if crate::capture_host::wants_input() {
             report_pointer(wparam as u32, event);
         }
         // A press may fold the capsule's list or search; the click still lands (#2113).
+        #[cfg(hex_capture)]
         capsule::press(wparam as u32);
         if let Some((vk, down)) = mouse_message(wparam as u32, event.mouseData) {
             // A mouse event settles stale Left Ctrl bits too: a release can
@@ -842,6 +849,7 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
 /// What a recording Annotate capture takes from the mouse hook: every move,
 /// click, and wheel turn, in physical screen pixels as the engine's Windows
 /// target frames are. The event still reaches the app beneath.
+#[cfg(hex_capture)]
 fn report_pointer(message: u32, event: &MSLLHOOKSTRUCT) {
     use crate::capture_host::{Tapped, report_input};
     use scrawl_capture::hosted_input::HostInput;
@@ -884,6 +892,7 @@ fn report_pointer(message: u32, event: &MSLLHOOKSTRUCT) {
 
 /// A modifier changed while an Annotate capture records: Shift alone inks.
 /// `held` includes the change, which the async key state does not yet.
+#[cfg(hex_capture)]
 fn report_modifiers(held: &ModifierState) {
     use crate::capture_host::{Tapped, report_input};
     use scrawl_capture::hosted_input::HostInput;
@@ -907,6 +916,7 @@ fn report_modifiers(held: &ModifierState) {
 
 /// The modifiers held now, as the engine names them: the Windows key is its
 /// Command, Alt its Option.
+#[cfg(hex_capture)]
 fn held_modifiers() -> scrawl_capture::hosted_input::Modifiers {
     scrawl_capture::hosted_input::Modifiers {
         command: key_down(VK_LWIN) || key_down(VK_RWIN),
@@ -985,6 +995,7 @@ fn process_button(
                     crate::rune_hud::prepare_gpu,
                 );
             }
+            #[cfg(hex_capture)]
             if modifier_event && crate::capture_host::wants_input() {
                 report_modifiers(&state.modifiers);
             }
@@ -1039,6 +1050,7 @@ fn process_button(
             }
             // Escape stops Annotate's drawing, never its recording, when no
             // dictation takes it.
+            #[cfg(hex_capture)]
             if vk == u32::from(VK_ESCAPE)
                 && state.capture.is_idle()
                 && (state.drawing_escape_down || (is_down && crate::capture_host::exit_drawing()))

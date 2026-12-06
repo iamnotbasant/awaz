@@ -249,6 +249,7 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
     crate::rune_ui::live_text::install(&mut app, crate::rune_hud::live_text_place);
     // The capture capsule, picker, and ink; the runtime thread keeps them to
     // follow Show in screen recordings.
+    #[cfg(hex_capture)]
     let capture_overlays =
         crate::rune_ui::capture_capsule::feed::CaptureOverlays::install(&mut app);
     let meetings = crate::meeting::runtime::Meetings::install(&mut app, shutdown)
@@ -318,6 +319,7 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
                 &runtime_shared,
                 shutdown,
                 hud,
+                #[cfg(hex_capture)]
                 capture_overlays,
                 runtime_tray.as_deref(),
                 dictations,
@@ -405,6 +407,7 @@ fn run_runtime(
     shared: &Shared,
     shutdown: &AtomicBool,
     indicator: crate::rune_hud::HudSender,
+    #[cfg(hex_capture)]
     mut capture_overlays: crate::rune_ui::capture_capsule::feed::CaptureOverlays,
     tray: Option<&rune::Tray>,
     dictations: crate::dictation::service::DictationQueue,
@@ -456,6 +459,7 @@ fn run_runtime(
         host.refresh();
         // Rune makes each overlay window per show from the options it kept at
         // install, so follow the setting here, as macOS's pump does.
+        #[cfg(hex_capture)]
         capture_overlays.follow_recordings();
         let published = Arc::new(host.publish());
         let changed = {
@@ -692,6 +696,7 @@ impl crate::control::host::Host for WindowsControl {
 
     /// `hex annotate`: recording commands wait for the listener's capture
     /// host; the captures folder is read here.
+    #[cfg(hex_capture)]
     fn annotate(&self, command: crate::control::ControlCommand) -> ControlReply {
         use crate::capture_host::{self as capture, CaptureCommand, CaptureControl};
         use crate::control::ControlCommand as C;

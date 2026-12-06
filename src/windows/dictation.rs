@@ -193,9 +193,12 @@ impl WindowsDictationConfig {
                 .active_model_switch_hotkey()
                 .map(WindowsHotkey::from),
             meeting_hotkey: settings.active_meeting_hotkey().map(WindowsHotkey::from),
+            #[cfg(hex_capture)]
             annotate_hotkey: settings
                 .capture_on()
                 .then(|| WindowsHotkey::from(&settings.capture.hotkey)),
+            #[cfg(not(hex_capture))]
+            annotate_hotkey: None,
             cancel_hotkey: settings.active_cancel_hotkey().map(WindowsHotkey::from),
             double_tap_lock: settings.double_tap_lock,
             double_tap_only: settings.double_tap_only,
@@ -327,10 +330,14 @@ pub fn run(
     let mut model = crate::transcription::local_transcriber::ModelSwap::new(selection);
     // The `capture` experiment: its host, the audio it copies from this
     // listener's microphone, and the capsule's commands.
+    #[cfg(hex_capture)]
     let timeline = crate::capture_host::ListenerTimeline::default();
+    #[cfg(hex_capture)]
     let environment = crate::capture_host::Environment;
+    #[cfg(hex_capture)]
     let mut capture_host =
         crate::capture_host::CaptureHost::start(Some(engine.clone()), &environment);
+    #[cfg(hex_capture)]
     let capture_controls = crate::capture_host::listen_for_controls();
     let (jobs, job_receiver) = mpsc::sync_channel::<OutputJob>(2);
     let (result_sender, results) = mpsc::channel();
@@ -387,11 +394,15 @@ pub fn run(
     // closed microphone at once when the lab is off.
     macro_rules! release_microphone {
         () => {
+            #[cfg(hex_capture)]
+            let capture_wants_audio = timeline.wants_audio();
+            #[cfg(not(hex_capture))]
+            let capture_wants_audio = false;
             if release_while_idle
                 && input.is_active()
                 && linger.may_close(
                     Instant::now(),
-                    phase.is_active() || service.is_active() || timeline.wants_audio(),
+                    phase.is_active() || service.is_active() || capture_wants_audio,
                 )
             {
                 input.close();
@@ -480,6 +491,7 @@ pub fn run(
         {
             let old = std::mem::replace(&mut engine, Arc::new(TranscriptionEngine::start(next)?));
             engine.share();
+            #[cfg(hex_capture)]
             crate::capture_host::use_engine(&engine);
             // A request on the local API or a capture still transcribing
             // holds the old engine a moment.
@@ -487,40 +499,45 @@ pub fn run(
                 old.retire();
             }
         }
-        crate::capture_host::CaptureHost::reconcile(
-            &mut capture_host,
-            Some(&engine),
-            &environment,
-            &timeline,
-        );
-        while let Ok(control) = capture_controls.try_recv() {
-            let reply = match (&mut capture_host, control) {
-                (Some(host), crate::capture_host::CaptureControl::Scrawl(action)) => {
-                    host.control(action, &timeline)
+        #[cfg(hex_capture)]
+        {
+            crate::capture_host::CaptureHost::reconcile(
+                &mut capture_host,
+                Some(&engine),
+                &environment,
+                &timeline,
+            );
+            while let Ok(control) = capture_controls.try_recv() {
+                let reply = match (&mut capture_host, control) {
+                    (Some(host), crate::capture_host::CaptureControl::Scrawl(action)) => {
+                        host.control(action, &timeline)
+                    }
+                    (Some(host), crate::capture_host::CaptureControl::Command(command)) => {
+                        host.command(command, &timeline)
+                    }
+                    (host, crate::capture_host::CaptureControl::Reply(action, answer)) => {
+                        let _ = answer.send(match host {
+                            Some(host) => host.control(action, &timeline),
+                            None => crate::control::ControlReply::error(
+                                "feature-off",
+                                "Annotate is off; turn it on with `awaz settings set capture.enabled on`",
+                            ),
+                        });
+                        continue;
+                    }
+                    (None, _) => {
+                        crate::control::ControlReply::error("feature-off", "captures are off")
+                    }
+                };
+                if let crate::control::ControlReply::Error { message, .. } = reply {
+                    tracing::warn!(message, "a capture command did nothing");
                 }
-                (Some(host), crate::capture_host::CaptureControl::Command(command)) => {
-                    host.command(command, &timeline)
-                }
-                (host, crate::capture_host::CaptureControl::Reply(action, answer)) => {
-                    let _ = answer.send(match host {
-                        Some(host) => host.control(action, &timeline),
-                        None => crate::control::ControlReply::error(
-                            "feature-off",
-                            "Annotate is off; turn it on with `awaz settings set capture.enabled on`",
-                        ),
-                    });
-                    continue;
-                }
-                (None, _) => crate::control::ControlReply::error("feature-off", "captures are off"),
-            };
-            if let crate::control::ControlReply::Error { message, .. } = reply {
-                tracing::warn!(message, "a capture command did nothing");
             }
-        }
-        // A capture copies this microphone: a released one opens for it, and
-        // the one release check below closes it once nothing records.
-        if release_while_idle && timeline.wants_audio() && !input.is_active() {
-            input.request_open();
+            // A capture copies this microphone: a released one opens for it, and
+            // the one release check below closes it once nothing records.
+            if release_while_idle && timeline.wants_audio() && !input.is_active() {
+                input.request_open();
+            }
         }
         if let Ok(error) = hotkey.errors.try_recv() {
             return Err(eyre!("Windows hotkey monitor stopped: {error}"));
@@ -567,6 +584,7 @@ pub fn run(
             {
                 // Recovery blocks audio until a reopened stream arrives, so a
                 // press waits for it rather than start on the dead stream.
+                #[cfg(hex_capture)]
                 timeline.restart();
                 audio_ready = false;
             }
@@ -594,10 +612,13 @@ pub fn run(
         let now = Instant::now();
         let mut service_ended = service.expire(now);
         for control in dictations.drain() {
-            let busy = phase.is_active()
-                || capture_host
-                    .as_mut()
-                    .is_some_and(|host| host.recording_since(&timeline).is_some());
+            #[cfg(hex_capture)]
+            let capture_recording = capture_host
+                .as_mut()
+                .is_some_and(|host| host.recording_since(&timeline).is_some());
+            #[cfg(not(hex_capture))]
+            let capture_recording = false;
+            let busy = phase.is_active() || capture_recording;
             match service.control(control, busy, now) {
                 Effect::None => {}
                 Effect::Start if audio_ready && input.is_open() => {
@@ -690,12 +711,16 @@ pub fn run(
                 // as usual while the capture records.
                 // One key: a tap starts and stops; held while recording, it
                 // draws until it comes up.
-                HotkeyAction::Capture => {
+                HotkeyAction::Capture =>
+                {
+                    #[cfg(hex_capture)]
                     if let Some(host) = &mut capture_host {
                         host.annotate_down(&timeline);
                     }
                 }
-                HotkeyAction::CaptureUp => {
+                HotkeyAction::CaptureUp =>
+                {
+                    #[cfg(hex_capture)]
                     if let Some(host) = &mut capture_host {
                         host.annotate_up(&timeline);
                     }
@@ -952,8 +977,11 @@ pub fn run(
             pending,
             input.is_recovering(),
         ));
-        let idle =
-            phase.is_idle() && !service.is_active() && pending == 0 && !timeline.wants_audio();
+        #[cfg(hex_capture)]
+        let capture_wants_audio = timeline.wants_audio();
+        #[cfg(not(hex_capture))]
+        let capture_wants_audio = false;
+        let idle = phase.is_idle() && !service.is_active() && pending == 0 && !capture_wants_audio;
         // A released microphone delivers nothing: wait for the next shortcut
         // event, which is taken at once, instead of sleeping 5 ms at a time.
         if idle && !input.is_active() {
@@ -974,7 +1002,7 @@ pub fn run(
                 UPDATE_INTERVAL
             },
             crate::audio::capture_idle(
-                phase.is_recording() || service_recording || timeline.wants_audio(),
+                phase.is_recording() || service_recording || capture_wants_audio,
                 phase.is_pending() || service.is_starting(),
                 phase.is_finishing(),
             ),
@@ -985,6 +1013,7 @@ pub fn run(
             } => {
                 captured_through = chunk_captured_through;
                 crate::audio::input_level::record(&samples);
+                #[cfg(hex_capture)]
                 timeline.feed(&samples, input.sample_rate(), captured_through);
                 let first_chunk = !audio_ready;
                 if first_chunk {
@@ -1079,6 +1108,7 @@ pub fn run(
             }
             RecoveringAudioInputEvent::Timeout => {}
             RecoveringAudioInputEvent::Interrupted => {
+                #[cfg(hex_capture)]
                 timeline.restart();
                 // A release still in its tail finishes with the audio it has.
                 if let Some(finish) = phase.finishing_mut() {
@@ -1149,6 +1179,7 @@ pub fn run(
                 emit_current_state(&mut events, phase.is_dictating(), pending, &device_label)?;
             }
             RecoveringAudioInputEvent::Reopened => {
+                #[cfg(hex_capture)]
                 timeline.restart();
                 capture = DictationCapture::new(input.sample_rate());
                 audio_ready = false;
@@ -1192,6 +1223,7 @@ pub fn run(
         capture.cancel();
         events.dictation(DictationPhase::Cancelled, "")?;
     }
+    #[cfg(hex_capture)]
     if let Some(mut host) = capture_host.take() {
         host.shutdown(&timeline);
     }

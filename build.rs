@@ -15,12 +15,13 @@ fn main() {
     {
         println!("cargo::rustc-cfg=hex_dev_onboarding");
     }
-    // `hex_capture`: the `capture` experiment's code, in every macOS, Linux,
-    // and Windows build (`scrawl-capture` is their dependency).
+    // `hex_capture`: the `capture` experiment's code, in macOS and Linux
+    // builds (`scrawl-capture` is their dependency). Windows builds omit
+    // Annotate.
     println!("cargo::rustc-check-cfg=cfg(hex_capture)");
     if matches!(
         std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
-        Ok("macos" | "linux" | "windows")
+        Ok("macos" | "linux")
     ) {
         println!("cargo::rustc-cfg=hex_capture");
     }
