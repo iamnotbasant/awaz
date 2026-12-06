@@ -5,6 +5,7 @@
 pub(crate) enum Modal {
     Picker,
     AddModel,
+    CustomConnector,
     Explainer,
     SoundSets,
     Vocabulary,

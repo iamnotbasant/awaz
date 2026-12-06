@@ -17,16 +17,19 @@ pub enum DictationProvider {
     Gemini = 3,
     /// Whisper dictation via the Groq Whisper API (same key/model as Groq).
     Whisper = 4,
+    /// A user-added custom connector (`custom_provider_id` names it).
+    Custom = 5,
 }
 
 impl DictationProvider {
     #[cfg(test)]
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Local,
         Self::Server,
         Self::Groq,
         Self::Gemini,
         Self::Whisper,
+        Self::Custom,
     ];
 
     pub const fn is_remote(self) -> bool {
@@ -80,16 +83,19 @@ pub enum CleanupProvider {
     Off = 0,
     Gemini = 1,
     Groq = 2,
+    /// A user-added custom connector (`cleanup_custom_id` names it).
+    Custom = 3,
 }
 
 impl CleanupProvider {
-    pub const ALL: [Self; 3] = [Self::Off, Self::Gemini, Self::Groq];
+    pub const ALL: [Self; 4] = [Self::Off, Self::Gemini, Self::Groq, Self::Custom];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::Off => "Off",
             Self::Gemini => "Gemini",
             Self::Groq => "Groq",
+            Self::Custom => "Custom",
         }
     }
 
@@ -101,13 +107,88 @@ impl CleanupProvider {
         match index {
             1 => Self::Gemini,
             2 => Self::Groq,
+            3 => Self::Custom,
             _ => Self::Off,
         }
     }
 }
 
-/// Daily local usage counters stored in `settings.json` (reset when the local
-/// calendar day changes).
+/// What a user-added custom connector is used for.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorKind {
+    #[default]
+    Transcription,
+    Cleanup,
+    Both,
+}
+
+impl ConnectorKind {
+    pub const ALL: [Self; 3] = [Self::Transcription, Self::Cleanup, Self::Both];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Transcription => "Transcription",
+            Self::Cleanup => "Cleanup",
+            Self::Both => "Both",
+        }
+    }
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn from_index(index: usize) -> Self {
+        match index {
+            1 => Self::Cleanup,
+            2 => Self::Both,
+            _ => Self::Transcription,
+        }
+    }
+
+    pub const fn is_transcription(self) -> bool {
+        matches!(self, Self::Transcription | Self::Both)
+    }
+
+    pub const fn is_cleanup(self) -> bool {
+        matches!(self, Self::Cleanup | Self::Both)
+    }
+}
+
+/// A user-added OpenAI-compatible provider (SayIt-style): name, kind, base
+/// URL, and model id live here; the API key lives in Windows Credential
+/// Manager under `Awaz/custom/<id>` and never in `settings.json`.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct CustomConnector {
+    pub id: String,
+    pub name: String,
+    pub kind: ConnectorKind,
+    pub base_url: String,
+    pub model: String,
+    /// Local calendar day these counters belong to (reset on day change).
+    pub day: i64,
+    pub audio_ms: u64,
+    pub cleanup_calls: u64,
+}
+
+impl CustomConnector {
+    pub(crate) fn for_day(&self, day: i64) -> Self {
+        if self.day == day {
+            self.clone()
+        } else {
+            Self {
+                id: self.id.clone(),
+                name: self.name.clone(),
+                kind: self.kind,
+                base_url: self.base_url.clone(),
+                model: self.model.clone(),
+                day,
+                ..Default::default()
+            }
+        }
+    }
+}
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct ProviderUsage {
@@ -198,6 +279,12 @@ pub struct ServerSettings {
     /// because no Gemini key was saved): the user can turn cleanup Off
     /// afterwards without it switching back on.
     pub cleanup_auto_select_done: bool,
+    /// User-added OpenAI-compatible providers.
+    pub custom_connectors: Vec<CustomConnector>,
+    /// The active dictation connector when `provider` is Custom.
+    pub custom_provider_id: Option<String>,
+    /// The active cleanup connector when `cleanup_provider` is Custom.
+    pub cleanup_custom_id: Option<String>,
     pub usage: ProviderUsage,
     /// Retired in 1.1.1: migrated once to `cleanup_provider` / `cleanup_enabled`.
     #[serde(default, skip_serializing)]
@@ -232,6 +319,36 @@ impl super::AppSettings {
             self.server.whisper_added = true;
         }
         crate::labs::Feature::ServerMode.set_field(self, provider == DictationProvider::Server);
+    }
+
+    /// Selects a custom connector for dictation.
+    pub fn set_custom_dictation_provider(&mut self, id: &str) {
+        self.set_dictation_provider(DictationProvider::Custom);
+        self.server.custom_provider_id = Some(id.to_owned());
+    }
+
+    /// Selects a custom connector for AI Cleanup.
+    pub fn set_custom_cleanup_provider(&mut self, id: &str) {
+        self.server.cleanup_provider = CleanupProvider::Custom;
+        self.server.cleanup_custom_id = Some(id.to_owned());
+    }
+
+    /// The next unused `custom-N` id for a new custom connector.
+    pub fn next_custom_id(&self) -> String {
+        let max = self
+            .server
+            .custom_connectors
+            .iter()
+            .filter_map(|connector| connector.id.strip_prefix("custom-"))
+            .filter_map(|n| n.parse::<u32>().ok())
+            .max()
+            .unwrap_or(0);
+        format!("custom-{}", max + 1)
+    }
+
+    /// The custom connector with this id, if one is saved.
+    pub fn custom_connector(&self, id: &str) -> Option<&CustomConnector> {
+        self.server.custom_connectors.iter().find(|c| c.id == id)
     }
 
     /// Migrates pre-1.1.1 `labs.server_mode` and `server.tidy_with_gemini`

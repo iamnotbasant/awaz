@@ -585,6 +585,75 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
             provider == crate::app_settings::DictationProvider::Whisper,
             choose_whisper,
         ))
+        .children(
+            ui.settings
+                .server
+                .custom_connectors
+                .iter()
+                .filter(|connector| connector.kind.is_transcription())
+                .map(|connector| {
+                    let id = connector.id.clone();
+                    let in_use = provider == crate::app_settings::DictationProvider::Custom
+                        && ui.settings.server.custom_provider_id.as_deref() == Some(id.as_str());
+                    online_custom_row(ui, p, connector, in_use)
+                })
+                .collect::<Vec<_>>(),
+        )
+}
+
+/// One Online row for a user-added custom connector: its own name and model,
+/// with Use switching dictation to it.
+fn online_custom_row(
+    _ui: &Ui,
+    p: Paint,
+    connector: &crate::app_settings::CustomConnector,
+    in_use: bool,
+) -> El {
+    let id = connector.id.clone();
+    let use_id = id.clone();
+    let title = connector.name.clone();
+    let blurb = format!("{} · {}", tr("Custom connector"), connector.model);
+    let copy = col()
+        .key("copy")
+        .grow(1.0)
+        .shrink()
+        .gap(2.0)
+        .child(
+            text(&title)
+                .key("name")
+                .font(p.k.ty.ui_medium)
+                .color(p.text()),
+        )
+        .child(
+            text(&blurb)
+                .key("blurb")
+                .font(p.k.ty.small)
+                .color(p.muted())
+                .wrap(),
+        );
+    let action = if in_use {
+        facts::in_use(p)
+    } else {
+        button(
+            p,
+            &format!("online-custom-{id}-use"),
+            tr("Use"),
+            ButtonKind::Secondary,
+            move |ui: &mut Ui, _| {
+                ui.update(|settings| settings.set_custom_dictation_provider(&use_id));
+                close(ui);
+            },
+        )
+    };
+    row()
+        .key(format!("online-custom-{id}"))
+        .role("listitem")
+        .label(&title)
+        .py(12.0)
+        .gap(16.0)
+        .center_y()
+        .child(copy)
+        .child(action)
 }
 
 /// Switches dictation to `language`: keeps the current model when it speaks

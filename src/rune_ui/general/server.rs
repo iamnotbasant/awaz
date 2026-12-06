@@ -2,14 +2,18 @@
 //! Models and AI Cleanup panes. Secret keys never touch `settings.json`;
 //! they live in Windows Credential Manager and in-memory `Zeroizing` caches.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use rune::TextEdit;
 
 use super::*;
-use crate::app_settings::AppSettings;
-use crate::server_transcription::{CredentialSlot, load_credentials, save_credential};
+use crate::app_settings::{AppSettings, ConnectorKind, CustomConnector};
+use crate::custom_transcription::ConnectorSnapshot;
+use crate::server_transcription::{
+    CredentialSlot, load_credentials, read_custom_key, save_credential,
+};
 
 /// How long after the last keystroke a changed key is written to Windows
 /// Credential Manager, matching the settings draft delay.
@@ -64,6 +68,16 @@ pub(in crate::rune_ui) struct ServerPane {
     pub(in crate::rune_ui) gemini_probed_once: bool,
     /// Which model card is currently expanded for editing in Models.
     pub(in crate::rune_ui) expanded: Option<ModelCard>,
+    /// Live session-only probe status for custom connectors, by id.
+    pub(in crate::rune_ui) custom_checks: HashMap<String, CheckState>,
+    pub(in crate::rune_ui) custom_probes: HashMap<String, ProbeDot>,
+    pub(in crate::rune_ui) custom_probed_once: HashSet<String>,
+    /// The Add/Edit custom connector sheet's draft, while it is open.
+    pub(in crate::rune_ui) custom_builder: Option<CustomBuilder>,
+    /// The custom connector card currently expanded for editing in Models.
+    pub(in crate::rune_ui) custom_expanded: Option<String>,
+    /// The custom connector id whose Delete button is armed (second tap deletes).
+    pub(in crate::rune_ui) custom_delete_armed: Option<String>,
     /// Which field's Copy icon recently showed a check mark.
     pub(in crate::rune_ui) copied: Option<(&'static str, Instant)>,
     /// Whether the address field holds typing the saved settings don't have.
@@ -111,6 +125,12 @@ impl ServerPane {
             groq_probed_once: false,
             gemini_probed_once: false,
             expanded: None,
+            custom_checks: HashMap::new(),
+            custom_probes: HashMap::new(),
+            custom_probed_once: HashSet::new(),
+            custom_builder: None,
+            custom_expanded: None,
+            custom_delete_armed: None,
             copied: None,
             address_dirty: false,
         }
@@ -141,6 +161,14 @@ impl ServerPane {
         matches!(self.check, CheckState::Checking(_))
             || matches!(self.groq_check, CheckState::Checking(_))
             || matches!(self.gemini_check, CheckState::Checking(_))
+            || self
+                .custom_checks
+                .values()
+                .any(|state| matches!(state, CheckState::Checking(_)))
+            || self
+                .custom_builder
+                .as_ref()
+                .is_some_and(|builder| matches!(builder.test, CheckState::Checking(_)))
     }
 
     pub(in crate::rune_ui) fn mark_copied(&mut self, key: &'static str) {
@@ -234,6 +262,116 @@ pub(in crate::rune_ui) fn start_gemini_check(ui: &mut Ui) {
     }
 }
 
+/// The Add/Edit custom connector sheet's draft: an unsaved connector plus
+/// its API key field and Test connection state. Nothing here is persisted
+/// until Save.
+pub(in crate::rune_ui) struct CustomBuilder {
+    pub(in crate::rune_ui) id: Option<String>,
+    pub(in crate::rune_ui) name: TextEdit,
+    pub(in crate::rune_ui) kind: ConnectorKind,
+    pub(in crate::rune_ui) base_url: TextEdit,
+    pub(in crate::rune_ui) api_key: TextEdit,
+    pub(in crate::rune_ui) model: TextEdit,
+    pub(in crate::rune_ui) error: Option<String>,
+    pub(in crate::rune_ui) test: CheckState,
+    pub(in crate::rune_ui) test_probe: ProbeDot,
+}
+
+impl CustomBuilder {
+    pub(in crate::rune_ui) fn new() -> Self {
+        Self {
+            id: None,
+            name: TextEdit::new(String::new()),
+            kind: ConnectorKind::Transcription,
+            base_url: TextEdit::new(String::new()),
+            api_key: TextEdit::new(String::new()),
+            model: TextEdit::new(String::new()),
+            error: None,
+            test: CheckState::Idle,
+            test_probe: ProbeDot::Unchecked,
+        }
+    }
+
+    pub(in crate::rune_ui) fn edit(connector: &CustomConnector) -> Self {
+        Self {
+            id: Some(connector.id.clone()),
+            name: TextEdit::new(connector.name.clone()),
+            kind: connector.kind,
+            base_url: TextEdit::new(connector.base_url.clone()),
+            api_key: TextEdit::new(read_custom_key(&connector.id).to_string()),
+            model: TextEdit::new(connector.model.clone()),
+            error: None,
+            test: CheckState::Idle,
+            test_probe: ProbeDot::Unchecked,
+        }
+    }
+
+    pub(in crate::rune_ui) fn snapshot(&self) -> ConnectorSnapshot {
+        ConnectorSnapshot {
+            kind: self.kind,
+            base_url: self.base_url.text.trim().to_owned(),
+            model: self.model.text.trim().to_owned(),
+        }
+    }
+}
+
+/// Asks `GET {base}/models` (or a tiny chat call for cleanup-only
+/// connectors) with a saved connector's key on a worker thread.
+pub(in crate::rune_ui) fn start_custom_check(ui: &mut Ui, id: &str) {
+    let Some(connector) = ui.settings.custom_connector(id).cloned() else {
+        return;
+    };
+    ui.server.custom_probed_once.insert(id.to_owned());
+    let (tx, rx) = channel();
+    match std::thread::Builder::new()
+        .name("awaz-custom-check".to_owned())
+        .spawn(move || {
+            let _ = tx.send(crate::custom_transcription::check_connection(&connector));
+        }) {
+        Ok(_) => {
+            ui.server
+                .custom_checks
+                .insert(id.to_owned(), CheckState::Checking(rx));
+        }
+        Err(_) => {
+            ui.server
+                .custom_probes
+                .insert(id.to_owned(), ProbeDot::Failed);
+            ui.server.custom_checks.insert(
+                id.to_owned(),
+                CheckState::Done(Err("Could not start the connection check.".to_owned())),
+            );
+        }
+    }
+}
+
+/// Asks the draft connector's endpoint with the typed base URL and key on a
+/// worker thread, so the builder never blocks on the network.
+pub(in crate::rune_ui) fn start_builder_check(ui: &mut Ui) {
+    let Some(builder) = ui.server.custom_builder.as_mut() else {
+        return;
+    };
+    let snapshot = builder.snapshot();
+    let api_key = builder.api_key.text.clone();
+    let (tx, rx) = channel();
+    match std::thread::Builder::new()
+        .name("awaz-custom-check".to_owned())
+        .spawn(move || {
+            let _ = tx.send(crate::custom_transcription::check_connection_snapshot(
+                &snapshot, &api_key,
+            ));
+        }) {
+        Ok(_) => {
+            builder.test = CheckState::Checking(rx);
+        }
+        Err(_) => {
+            builder.test_probe = ProbeDot::Failed;
+            builder.test =
+                CheckState::Done(Err("Could not start the connection check.".to_owned()));
+        }
+    }
+}
+
 fn poll_check(state: &mut CheckState, dot: &mut ProbeDot) -> bool {
     let CheckState::Checking(rx) = state else {
         return false;
@@ -284,6 +422,13 @@ pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     changed |= poll_check(&mut ui.server.check, &mut ui.server.server_probe);
     changed |= poll_check(&mut ui.server.groq_check, &mut ui.server.groq_probe);
     changed |= poll_check(&mut ui.server.gemini_check, &mut ui.server.gemini_probe);
+    for (id, state) in ui.server.custom_checks.iter_mut() {
+        let dot = ui.server.custom_probes.entry(id.clone()).or_default();
+        changed |= poll_check(state, dot);
+    }
+    if let Some(builder) = ui.server.custom_builder.as_mut() {
+        changed |= poll_check(&mut builder.test, &mut builder.test_probe);
+    }
     if let Some((_, at)) = ui.server.copied
         && at.elapsed() >= COPIED_FEEDBACK_DURATION
     {

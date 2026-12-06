@@ -545,7 +545,49 @@ pub(super) const SCENES: &[Scene] = &[
             ..Default::default()
         };
     }),
-    // Models pane with the Whisper card expanded (Groq key + model + usage).
+    // Models pane with a custom connector card expanded (key + check + usage).
+    ("mac-models-custom", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.settings
+            .server
+            .custom_connectors
+            .push(crate::app_settings::CustomConnector {
+                id: "custom-1".into(),
+                name: "Mera Whisper".into(),
+                kind: crate::app_settings::ConnectorKind::Transcription,
+                base_url: "https://api.example.com/openai/v1".into(),
+                model: "whisper-large-v3-turbo".into(),
+                day: crate::history::stats::local_day(crate::history::now_ms()),
+                audio_ms: 180_000,
+                cleanup_calls: 0,
+            });
+        ui.settings.set_custom_dictation_provider("custom-1");
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        ui.server.server_probe = general::server::ProbeDot::Ok;
+        ui.server
+            .custom_probes
+            .insert("custom-1".into(), general::server::ProbeDot::Ok);
+        ui.server.custom_checks.insert(
+            "custom-1".into(),
+            general::server::CheckState::Done(Ok("Connected".into())),
+        );
+        ui.server.custom_expanded = Some("custom-1".into());
+    }),
+    // Models pane with the Add custom connector sheet open (prefilled draft).
+    ("mac-custom-builder", |ui| {
+        *ui = mac_fixture();
+        ui.pane = Pane::Models;
+        ui.picker.installed = Some(vec![ui.settings.transcription.model]);
+        ui.server.local_probe = general::server::ProbeDot::Ok;
+        let mut builder = general::server::CustomBuilder::new();
+        builder.name = rune::TextEdit::new("Mera Whisper");
+        builder.base_url = rune::TextEdit::new("https://api.example.com/openai/v1");
+        builder.model = rune::TextEdit::new("whisper-large-v3-turbo");
+        ui.server.custom_builder = Some(builder);
+        ui.open_modal(Modal::CustomConnector);
+    }),
     ("mac-models-whisper", |ui| {
         *ui = mac_fixture();
         ui.pane = Pane::Models;

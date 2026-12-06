@@ -962,6 +962,79 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     );
     assert!(!rt.state.settings.labs.server_mode);
 
+    // Add model also adds a custom connector: builder sheet, save, own card.
+    tap(&mut rt, "add-model-button");
+    assert!(rt.state.is_modal(Modal::AddModel));
+    tap(&mut rt, "add-provider-custom");
+    assert!(rt.state.is_modal(Modal::CustomConnector));
+    {
+        let builder = rt
+            .state
+            .server
+            .custom_builder
+            .as_mut()
+            .expect("builder draft opens");
+        builder.name = rune::TextEdit::new("Mera Whisper");
+        builder.base_url = rune::TextEdit::new("https://api.example.com/openai/v1");
+        builder.model = rune::TextEdit::new("whisper-large-v3-turbo");
+    }
+    tap(&mut rt, "custom-builder-save");
+    assert!(!rt.state.is_modal(Modal::CustomConnector));
+    assert!(
+        rt.find("custom-card-custom-1").is_some(),
+        "custom card added"
+    );
+    assert!(
+        rt.find("custom-card-custom-1-details").is_some(),
+        "custom card shows base URL and model"
+    );
+
+    // The custom connector also shows in the picker Online section.
+    picker::open(&mut rt.state);
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(rt.state.is_modal(Modal::Picker));
+    assert!(
+        rt.find("online-custom-custom-1").is_some(),
+        "custom connector shows in picker"
+    );
+    key(&mut rt, Key::Escape, Mods::default());
+    settle(&mut rt);
+    assert!(
+        !rt.state.is_modal(Modal::Picker),
+        "Escape closes the picker"
+    );
+
+    // Selecting the custom card switches dictation to it.
+    scroll_into_view(&mut rt, "custom-card-custom-1-select", "scroll");
+    tap(&mut rt, "custom-card-custom-1-select");
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Custom
+    );
+    assert_eq!(
+        rt.state.settings.server.custom_provider_id.as_deref(),
+        Some("custom-1")
+    );
+    assert!(!rt.state.settings.labs.server_mode);
+
+    // Delete asks twice: first tap arms, second tap removes the card.
+    scroll_into_view(&mut rt, "custom-card-custom-1-delete", "scroll");
+    tap(&mut rt, "custom-card-custom-1-delete");
+    assert!(
+        rt.find("custom-card-custom-1").is_some(),
+        "first delete tap only arms"
+    );
+    tap(&mut rt, "custom-card-custom-1-delete");
+    assert!(
+        rt.find("custom-card-custom-1").is_none(),
+        "second delete tap removes the card"
+    );
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::Local
+    );
+
     // AI Cleanup pane shows Tidy toggle + Provider selector + key field.
     tap(&mut rt, "nav-ai-cleanup");
     assert_eq!(rt.state.pane, Pane::AiCleanup);

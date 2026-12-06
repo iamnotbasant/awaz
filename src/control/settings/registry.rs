@@ -1011,8 +1011,8 @@ pub(super) const KEYS: &[Key] = &[
     ),
     key(
         "server.provider",
-        Kind::Choice(&["local", "server", "groq", "gemini", "whisper"]),
-        "Dictation speech provider: local, server (Sarvam Saaras v4), groq (Whisper), gemini (Gemini API), or whisper (Groq Whisper) (Windows)",
+        Kind::Choice(&["local", "server", "groq", "gemini", "whisper", "custom"]),
+        "Dictation speech provider: local, server (Sarvam Saaras v4), groq (Whisper), gemini (Gemini API), whisper (Groq Whisper), or custom (a user-added connector) (Windows)",
     ),
     key(
         "server.address",
@@ -1046,13 +1046,28 @@ pub(super) const KEYS: &[Key] = &[
     ),
     key(
         "server.cleanup_provider",
-        Kind::Choice(&["off", "gemini", "groq"]),
-        "AI Cleanup provider applied to transcripts: off, gemini, or groq (Windows)",
+        Kind::Choice(&["off", "gemini", "groq", "custom"]),
+        "AI Cleanup provider applied to transcripts: off, gemini, groq, or custom (a user-added connector) (Windows)",
     ),
     key(
         "server.cleanup_enabled",
         Kind::Bool,
         "Whether AI Cleanup tidies transcripts after dictation (Windows)",
+    ),
+    key(
+        "server.custom_connectors",
+        Kind::Json,
+        "User-added custom connectors as JSON (name, kind, base URL, model) (Windows)",
+    ),
+    key(
+        "server.custom_provider_id",
+        Kind::Text,
+        "The custom connector used for dictation when server.provider is custom (Windows)",
+    ),
+    key(
+        "server.cleanup_custom_id",
+        Kind::Text,
+        "The custom connector used for AI Cleanup when server.cleanup_provider is custom (Windows)",
     ),
     key(
         "meetings.enabled",

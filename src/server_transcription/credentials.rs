@@ -96,13 +96,55 @@ pub(crate) fn set_test_credentials(creds: ServerCredentials) {
     *cache().write().unwrap_or_else(|error| error.into_inner()) = Some(creds);
 }
 
+/// The Windows Credential Manager target for a custom connector's API key.
+#[cfg(target_os = "windows")]
+pub(crate) fn custom_target(id: &str) -> String {
+    format!("Awaz/custom/{id}")
+}
+
+/// Read a custom connector's API key from Windows Credential Manager
+/// (empty when none is saved, or off Windows).
+pub(crate) fn read_custom_key(id: &str) -> Zeroizing<String> {
+    #[cfg(target_os = "windows")]
+    {
+        read_slot_windows(&custom_target(id)).unwrap_or_default()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = id;
+        Zeroizing::new(String::new())
+    }
+}
+
+/// Save a custom connector's API key to Windows Credential Manager (or
+/// delete it when empty).
+pub(crate) fn write_custom_key(id: &str, value: &str) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        write_slot_windows(&custom_target(id), value)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (id, value);
+        Ok(())
+    }
+}
+
+/// Delete a custom connector's API key from Windows Credential Manager.
+pub(crate) fn delete_custom_key(id: &str) -> Result<(), String> {
+    write_custom_key(id, "")
+}
+
 #[cfg(target_os = "windows")]
 fn read_from_store() -> ServerCredentials {
     ServerCredentials {
-        access_key: read_slot_windows(CredentialSlot::AccessKey).unwrap_or_default(),
-        sarvam_api_key: read_slot_windows(CredentialSlot::SarvamApiKey).unwrap_or_default(),
-        gemini_api_key: read_slot_windows(CredentialSlot::GeminiApiKey).unwrap_or_default(),
-        groq_api_key: read_slot_windows(CredentialSlot::GroqApiKey).unwrap_or_default(),
+        access_key: read_slot_windows(CredentialSlot::AccessKey.target_name()).unwrap_or_default(),
+        sarvam_api_key: read_slot_windows(CredentialSlot::SarvamApiKey.target_name())
+            .unwrap_or_default(),
+        gemini_api_key: read_slot_windows(CredentialSlot::GeminiApiKey.target_name())
+            .unwrap_or_default(),
+        groq_api_key: read_slot_windows(CredentialSlot::GroqApiKey.target_name())
+            .unwrap_or_default(),
     }
 }
 
@@ -113,7 +155,7 @@ fn read_from_store() -> ServerCredentials {
 
 #[cfg(target_os = "windows")]
 fn write_to_store(slot: CredentialSlot, value: &str) -> Result<(), String> {
-    write_slot_windows(slot, value)
+    write_slot_windows(slot.target_name(), value)
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -127,24 +169,23 @@ fn encode_utf16_nul(value: &str) -> Vec<u16> {
 }
 
 #[cfg(target_os = "windows")]
-fn read_slot_windows(slot: CredentialSlot) -> Result<Zeroizing<String>, String> {
+fn read_slot_windows(target: &str) -> Result<Zeroizing<String>, String> {
     use std::ffi::c_void;
     use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
     use windows_sys::Win32::Security::Credentials::{
         CRED_TYPE_GENERIC, CREDENTIALW, CredFree, CredReadW,
     };
 
-    let target = encode_utf16_nul(slot.target_name());
+    let target_utf16 = encode_utf16_nul(target);
     let mut ptr: *mut CREDENTIALW = std::ptr::null_mut();
-    let ok = unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut ptr) };
+    let ok = unsafe { CredReadW(target_utf16.as_ptr(), CRED_TYPE_GENERIC, 0, &mut ptr) };
     if ok == 0 {
         let err = unsafe { GetLastError() };
         if err == ERROR_NOT_FOUND {
             return Ok(Zeroizing::new(String::new()));
         }
         return Err(format!(
-            "Could not read {} from Windows Credential Manager (error {err})",
-            slot.target_name()
+            "Could not read {target} from Windows Credential Manager (error {err})"
         ));
     }
     if ptr.is_null() {
@@ -165,28 +206,27 @@ fn read_slot_windows(slot: CredentialSlot) -> Result<Zeroizing<String>, String> 
 }
 
 #[cfg(target_os = "windows")]
-fn write_slot_windows(slot: CredentialSlot, value: &str) -> Result<(), String> {
+fn write_slot_windows(target: &str, value: &str) -> Result<(), String> {
     use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
     use windows_sys::Win32::Security::Credentials::{
         CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredWriteW,
     };
 
-    let target = encode_utf16_nul(slot.target_name());
+    let target_utf16 = encode_utf16_nul(target);
     if value.is_empty() {
-        let ok = unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) };
+        let ok = unsafe { CredDeleteW(target_utf16.as_ptr(), CRED_TYPE_GENERIC, 0) };
         if ok == 0 {
             let err = unsafe { GetLastError() };
             if err != ERROR_NOT_FOUND {
                 return Err(format!(
-                    "Could not remove {} from Windows Credential Manager (error {err})",
-                    slot.target_name()
+                    "Could not remove {target} from Windows Credential Manager (error {err})"
                 ));
             }
         }
         return Ok(());
     }
 
-    let mut target_buf = target;
+    let mut target_buf = target_utf16;
     let mut user_buf = encode_utf16_nul("awaz");
     let mut secret_bytes = value.as_bytes().to_vec();
     let blob_size = u32::try_from(secret_bytes.len())
@@ -211,8 +251,7 @@ fn write_slot_windows(slot: CredentialSlot, value: &str) -> Result<(), String> {
     if ok == 0 {
         let err = unsafe { GetLastError() };
         return Err(format!(
-            "Could not save {} in Windows Credential Manager (error {err})",
-            slot.target_name()
+            "Could not save {target} in Windows Credential Manager (error {err})"
         ));
     }
     Ok(())

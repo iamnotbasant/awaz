@@ -123,18 +123,28 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
     }
     rows.push(language_row(ui, p, layer).into());
     rows.extend(chinese::rows(ui, p, layer));
-    let model_label = match provider {
-        crate::app_settings::DictationProvider::Local => model.name.as_ref(),
-        crate::app_settings::DictationProvider::Server => tr("Sarvam — Saaras v4"),
-        crate::app_settings::DictationProvider::Groq => tr("Grok — Whisper"),
-        crate::app_settings::DictationProvider::Gemini => tr("Gemini — gemini-2.5-flash"),
-        crate::app_settings::DictationProvider::Whisper => tr("Whisper — Groq"),
+    let model_label: String = match provider {
+        crate::app_settings::DictationProvider::Local => model.name.to_string(),
+        crate::app_settings::DictationProvider::Server => tr("Sarvam — Saaras v4").to_owned(),
+        crate::app_settings::DictationProvider::Groq => tr("Grok — Whisper").to_owned(),
+        crate::app_settings::DictationProvider::Gemini => {
+            tr("Gemini — gemini-2.5-flash").to_owned()
+        }
+        crate::app_settings::DictationProvider::Whisper => tr("Whisper — Groq").to_owned(),
+        crate::app_settings::DictationProvider::Custom => ui
+            .settings
+            .server
+            .custom_provider_id
+            .as_deref()
+            .and_then(|id| ui.settings.custom_connector(id))
+            .map(|connector| connector.name.clone())
+            .unwrap_or_else(|| tr("Custom provider").to_owned()),
     };
     let picker_button = value_button(
         p,
         "transcription-control",
         tr("Speech model"),
-        model_label,
+        model_label.as_str(),
         &rune_theme_opencode::icons::CHEVRON_RIGHT,
         |ui: &mut Ui| {
             ui.open = None;

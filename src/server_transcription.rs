@@ -18,7 +18,8 @@ use crate::app_settings::{
 };
 
 pub(crate) use credentials::{
-    CredentialSlot, ServerCredentials, load_credentials, save_credential,
+    CredentialSlot, ServerCredentials, delete_custom_key, load_credentials, read_custom_key,
+    save_credential, write_custom_key,
 };
 
 /// Model label written into History for Server-mode dictations.
@@ -120,6 +121,19 @@ pub(crate) fn remote_model_label() -> Option<String> {
         DictationProvider::Whisper if crate::groq_transcription::is_configured() => {
             Some(crate::groq_transcription::model_label().to_owned())
         }
+        DictationProvider::Custom => {
+            let settings = current_settings();
+            settings
+                .custom_provider_id
+                .as_deref()
+                .and_then(|id| {
+                    settings
+                        .custom_connectors
+                        .iter()
+                        .find(|connector| connector.id == id)
+                })
+                .map(|connector| format!("{} (custom)", connector.name))
+        }
         _ => None,
     }
 }
@@ -139,6 +153,13 @@ pub(crate) fn transcribe_remote_clip_samples(
         // Whisper runs on the Groq Whisper API (same key and model as Groq).
         DictationProvider::Whisper => {
             crate::groq_transcription::transcribe_clip_samples(samples, language)
+        }
+        DictationProvider::Custom => {
+            let id = current_settings()
+                .custom_provider_id
+                .clone()
+                .unwrap_or_default();
+            crate::custom_transcription::transcribe_clip_samples(&id, samples, language)
         }
         DictationProvider::Local => Err(NOT_CONFIGURED_ERROR.to_owned()),
     }
@@ -677,6 +698,17 @@ fn maybe_polish_with(settings: &ServerSettings, creds: &ServerCredentials, raw: 
             crate::groq_transcription::polish_with_groq(&creds.groq_api_key, raw)
         }
         CleanupProvider::Gemini => polish_with_gemini(settings, creds, raw),
+        CleanupProvider::Custom => {
+            let Some(connector) = settings.cleanup_custom_id.as_deref().and_then(|id| {
+                settings
+                    .custom_connectors
+                    .iter()
+                    .find(|connector| connector.id == id)
+            }) else {
+                return raw;
+            };
+            crate::custom_transcription::polish_with_custom(connector, raw)
+        }
     }
 }
 

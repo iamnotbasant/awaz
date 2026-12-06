@@ -10,10 +10,11 @@ use super::controls::{
     ButtonKind, CardRow, Paint, button, icon_row, icon_toggle_row, nested, note, section,
     setting_row,
 };
-use super::general::pick_select;
-use super::icons::{GLOBE, SPARKLES};
+use super::general::quiet_select;
+use super::icons::{GLOBE, SPARKLES, TERMINAL};
 use super::models_pane::{current_usage, field_with_copy_row, open_external};
-use super::{Ui, scroll_body};
+use super::overlays::Menu;
+use super::{Pane, Ui, scroll_body};
 use crate::app_settings::CleanupProvider;
 use crate::desktop::i18n::tr;
 
@@ -22,6 +23,37 @@ const GROQ_CONSOLE_URL: &str = "https://console.groq.com/";
 
 pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let provider = ui.settings.server.cleanup_provider;
+    let custom_connectors: Vec<&crate::app_settings::CustomConnector> = ui
+        .settings
+        .server
+        .custom_connectors
+        .iter()
+        .filter(|connector| connector.kind.is_cleanup())
+        .collect();
+    let custom_ids: Vec<String> = custom_connectors
+        .iter()
+        .map(|connector| connector.id.clone())
+        .collect();
+    let mut provider_labels: Vec<String> = [
+        CleanupProvider::Off,
+        CleanupProvider::Gemini,
+        CleanupProvider::Groq,
+    ]
+    .iter()
+    .map(|c| c.label().to_owned())
+    .collect();
+    provider_labels.extend(custom_connectors.iter().map(|c| c.name.clone()));
+    let provider_selected = match provider {
+        CleanupProvider::Off => 0,
+        CleanupProvider::Gemini => 1,
+        CleanupProvider::Groq => 2,
+        CleanupProvider::Custom => {
+            3 + custom_ids
+                .iter()
+                .position(|id| Some(id.as_str()) == ui.settings.server.cleanup_custom_id.as_deref())
+                .unwrap_or(0)
+        }
+    };
     let mut rows: Vec<CardRow> = vec![
         icon_toggle_row(
             p,
@@ -45,17 +77,35 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             &GLOBE,
             tr("Provider"),
             None,
-            pick_select(
+            quiet_select(
                 ui,
                 p,
-                "ai-cleanup-provider",
+                Menu::Pick("ai-cleanup-provider"),
+                "ai-cleanup-provider-control".to_owned(),
                 tr("Provider"),
-                CleanupProvider::ALL.iter().map(|c| c.label()).collect(),
-                provider.index(),
-                |ui: &mut Ui, index: usize| {
-                    ui.update(|settings| {
-                        settings.server.cleanup_provider = CleanupProvider::from_index(index);
-                    });
+                provider_labels,
+                provider_selected,
+                move |ui: &mut Ui, index: usize| match index {
+                    1 => {
+                        ui.update(|settings| {
+                            settings.server.cleanup_provider = CleanupProvider::Gemini;
+                        });
+                    }
+                    2 => {
+                        ui.update(|settings| {
+                            settings.server.cleanup_provider = CleanupProvider::Groq;
+                        });
+                    }
+                    _ if index >= 3 => {
+                        if let Some(id) = custom_ids.get(index - 3) {
+                            ui.update(|settings| settings.set_custom_cleanup_provider(id));
+                        }
+                    }
+                    _ => {
+                        ui.update(|settings| {
+                            settings.server.cleanup_provider = CleanupProvider::Off;
+                        });
+                    }
                 },
                 layer,
             ),
@@ -74,7 +124,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 .into(),
             );
         }
-        CleanupProvider::Gemini | CleanupProvider::Groq => {}
+        CleanupProvider::Gemini | CleanupProvider::Groq | CleanupProvider::Custom => {}
     }
 
     // Both provider keys are always visible, so a saved key is never hidden
@@ -170,6 +220,82 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         rows,
     ));
 
+    if !custom_connectors.is_empty() {
+        let mut custom_rows: Vec<CardRow> = vec![];
+        for connector in &custom_connectors {
+            let id = connector.id.clone();
+            let dot = ui
+                .server
+                .custom_probes
+                .get(&id)
+                .copied()
+                .unwrap_or_default();
+            let dot_color = match dot {
+                super::general::server::ProbeDot::Ok => p.success(),
+                super::general::server::ProbeDot::Unchecked => p.faint(),
+                super::general::server::ProbeDot::Failed => p.danger(),
+            };
+            let dot_label = match dot {
+                super::general::server::ProbeDot::Ok => tr("Ready"),
+                super::general::server::ProbeDot::Unchecked => tr("Not checked"),
+                super::general::server::ProbeDot::Failed => tr("Needs attention"),
+            };
+            let test_id = id.clone();
+            let manage_id = id.clone();
+            let controls = rune::row()
+                .key(format!("cleanup-custom-{id}-actions"))
+                .gap(8.0)
+                .center_y()
+                .child(
+                    super::controls::status_dot(dot_color).key(format!("cleanup-custom-{id}-dot")),
+                )
+                .child(
+                    rune::text(dot_label)
+                        .key("status-label")
+                        .font(p.k.ty.small)
+                        .color(p.muted())
+                        .a11y_hidden(),
+                )
+                .child(button(
+                    p,
+                    &format!("cleanup-custom-{id}-test"),
+                    tr("Check connection"),
+                    ButtonKind::Secondary,
+                    move |ui: &mut Ui, _| {
+                        super::general::server::start_custom_check(ui, &test_id);
+                    },
+                ))
+                .child(button(
+                    p,
+                    &format!("cleanup-custom-{id}-manage"),
+                    tr("Manage in Models"),
+                    ButtonKind::Secondary,
+                    move |ui: &mut Ui, _| {
+                        ui.server.custom_expanded = Some(manage_id.clone());
+                        ui.pane = Pane::Models;
+                        super::models_pane::on_open(ui);
+                    },
+                ));
+            custom_rows.push(
+                icon_row(
+                    p,
+                    &format!("cleanup-custom-{id}"),
+                    &TERMINAL,
+                    &connector.name,
+                    Some(connector.model.as_str()),
+                    controls,
+                )
+                .into(),
+            );
+        }
+        content = content.child(section(
+            p,
+            "ai-cleanup-custom-section",
+            tr("Custom connectors"),
+            custom_rows,
+        ));
+    }
+
     if let Some(usage_card) = usage_section(ui, p, provider) {
         content = content.child(usage_card);
     }
@@ -219,6 +345,30 @@ fn usage_section(ui: &Ui, p: Paint, provider: CleanupProvider) -> Option<El> {
                     tr("Open Groq Console"),
                     ButtonKind::Secondary,
                     |ui: &mut Ui, _| open_external(ui, GROQ_CONSOLE_URL),
+                ),
+            );
+            Some(section(p, "ai-cleanup-usage", tr("Usage"), vec![row]))
+        }
+        CleanupProvider::Custom => {
+            let id = ui.settings.server.cleanup_custom_id.clone()?;
+            let usage = crate::custom_transcription::custom_usage_snapshot(&id);
+            let copy = format!("{}: {}", tr("Cleanup calls today"), usage.cleanup_calls);
+            let manage_id = id.clone();
+            let row = setting_row(
+                p,
+                "cleanup-custom-usage",
+                tr("Custom usage"),
+                Some(copy.as_str()),
+                button(
+                    p,
+                    "cleanup-custom-manage",
+                    tr("Manage in Models"),
+                    ButtonKind::Secondary,
+                    move |ui: &mut Ui, _| {
+                        ui.server.custom_expanded = Some(manage_id.clone());
+                        ui.pane = Pane::Models;
+                        super::models_pane::on_open(ui);
+                    },
                 ),
             );
             Some(section(p, "ai-cleanup-usage", tr("Usage"), vec![row]))
