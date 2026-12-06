@@ -71,7 +71,12 @@ fn keys() -> impl Iterator<Item = &'static Key> {
 
 /// Settings `hex settings` never shows: Hex's own bookkeeping.
 #[cfg(test)]
-const INTERNAL: &[&str] = &["migrations", "mouse_shortcut_notice", "labs.groups"];
+const INTERNAL: &[&str] = &[
+    "migrations",
+    "mouse_shortcut_notice",
+    "labs.groups",
+    "server.usage",
+];
 
 /// Settings another `hex` command edits instead (`hex vocabulary`).
 #[cfg(test)]
@@ -301,6 +306,9 @@ pub fn apply(
             return Err(managed(name, crate::policy::Lock::OpenCodeProcessing));
         }
         "double_tap_lock" if !candidate.double_tap_lock => candidate.double_tap_only = false,
+        "server.provider" => {
+            candidate.set_dictation_provider(candidate.server.provider);
+        }
         "double_tap_only" if candidate.double_tap_only => {
             if !candidate.double_tap_lock
                 || (candidate.dictation_hotkey.key.is_none()

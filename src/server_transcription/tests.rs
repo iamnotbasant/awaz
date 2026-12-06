@@ -162,7 +162,8 @@ fn transcribe_segment_refuses_when_not_configured() {
 #[test]
 fn maybe_polish_returns_raw_when_tidy_is_off() {
     let settings = ServerSettings {
-        tidy_with_gemini: false,
+        cleanup_enabled: false,
+        cleanup_provider: crate::app_settings::CleanupProvider::Gemini,
         ..ServerSettings::default()
     };
     assert_eq!(
@@ -181,6 +182,7 @@ fn configured_for_requires_address_and_keys() {
         access_key: Zeroizing::new("access".into()),
         sarvam_api_key: Zeroizing::new("sarvam".into()),
         gemini_api_key: Zeroizing::new(String::new()),
+        groq_api_key: Zeroizing::new(String::new()),
     };
     assert!(configured_for(&settings, &creds));
     assert!(!configured_for(&ServerSettings::default(), &creds,));
@@ -210,4 +212,31 @@ fn join_chunk_transcripts_joins_in_order() {
         crate::transcription::engine::join_chunk_transcripts(&["Only one.".into()], &[]),
         "Only one."
     );
+}
+
+#[test]
+fn migrate_server_settings_carries_tidy_with_gemini_and_server_mode_once() {
+    use crate::app_settings::{AppSettings, CleanupProvider, DictationProvider};
+
+    let json = serde_json::json!({
+        "labs": { "server_mode": true },
+        "server": { "tidy_with_gemini": true, "address": "https://example.com" }
+    });
+    let mut settings: AppSettings = serde_json::from_value(json).unwrap();
+    settings.migrations.clear();
+    settings.migrate_server_settings_for_test();
+    assert_eq!(settings.server.provider, DictationProvider::Server);
+    assert_eq!(settings.server.cleanup_provider, CleanupProvider::Gemini);
+    assert!(settings.server.cleanup_enabled);
+    assert!(!settings.server.tidy_with_gemini);
+}
+
+#[test]
+fn map_error_402_marks_sarvam_credits_exhausted() {
+    let err = map_error_response(402, "").message();
+    assert_eq!(err, SARVAM_CREDITS_EXHAUSTED_ERROR);
+    assert!(sarvam_credits_exhausted());
+    record_sarvam_audio_ms(1_500);
+    assert!(!sarvam_credits_exhausted());
+    assert!(usage_snapshot().sarvam_audio_ms >= 1_500);
 }

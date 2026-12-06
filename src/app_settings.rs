@@ -62,7 +62,7 @@ pub use screenshots::{
 pub use screenshots::{
     pending_screenshot_choices, queue_screenshot_choice, settle_screenshot_choices,
 };
-pub use server::{ServerScript, ServerSettings};
+pub use server::*;
 pub use slots::{HotkeySlot, ShortcutRefusal, ShortcutValidationError, validate_shortcut};
 pub use typing_speed::{
     DEFAULT_TYPING_WPM, MAX_TYPING_WPM, MIN_TYPING_WPM, clamp as clamp_typing_wpm,
@@ -451,6 +451,7 @@ const MIGRATIONS: &[&str] = &[
     MEETING_SUMMARIES_MIGRATION,
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
+    server::SERVER_SETTINGS_MIGRATION,
 ];
 #[cfg(not(hex_capture))]
 const MIGRATIONS: &[&str] = &[
@@ -460,6 +461,7 @@ const MIGRATIONS: &[&str] = &[
     MEETING_SUMMARIES_MIGRATION,
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
+    server::SERVER_SETTINGS_MIGRATION,
 ];
 /// Scrawl's settings were read into `capture` once. Left out of
 /// `MIGRATIONS` so new settings import them too.
@@ -1038,47 +1040,12 @@ impl AppSettings {
         self.migrate_meeting_summaries();
         self.migrate_meeting_labs();
         self.migrate_yearly_stats_lab();
+        self.migrate_server_settings();
         #[cfg(hex_capture)]
         if !self.has_migration(ANNOTATE_DEFAULT_MIGRATION) {
             self.capture.enabled = true;
             self.migrations.push(ANNOTATE_DEFAULT_MIGRATION.into());
         }
-    }
-
-    /// The two retired summary switches become `meetings.summaries` once.
-    pub(super) fn migrate_meeting_summaries(&mut self) {
-        if !self.has_migration(MEETING_SUMMARIES_MIGRATION) {
-            self.meetings.summaries = MeetingSummaries::from_retired(
-                self.meetings
-                    .summarize_with_apple_intelligence
-                    .unwrap_or(true),
-                self.meetings.summarize_with_opencode.unwrap_or(false),
-            );
-            self.migrations.push(MEETING_SUMMARIES_MIGRATION.into());
-        }
-        self.meetings.summarize_with_apple_intelligence = None;
-        self.meetings.summarize_with_opencode = None;
-    }
-
-    /// The four meeting labs that became Meetings › Settings rows carry
-    /// their switches over once; a separate audio retention stays only if
-    /// its lab was on, since it applied only then.
-    pub(super) fn migrate_meeting_labs(&mut self) {
-        if !self.has_migration(MEETING_LABS_SETTINGS_MIGRATION) {
-            let labs = &self.labs;
-            self.meetings.stop_when_call_ends |= labs.stop_when_call_ends == Some(true);
-            self.meetings.export.descriptive_filenames |=
-                labs.meeting_descriptive_filenames == Some(true);
-            self.meetings.export.notes_file |= labs.meeting_notes_file == Some(true);
-            if labs.expire_meeting_audio != Some(true) {
-                self.meetings.audio_retention = None;
-            }
-            self.migrations.push(MEETING_LABS_SETTINGS_MIGRATION.into());
-        }
-        self.labs.stop_when_call_ends = None;
-        self.labs.meeting_descriptive_filenames = None;
-        self.labs.meeting_notes_file = None;
-        self.labs.expire_meeting_audio = None;
     }
 
     fn has_migration(&self, id: &str) -> bool {

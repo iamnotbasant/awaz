@@ -1010,9 +1010,14 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: transcribe dictation with your remote Awaz server instead of loading a local speech model (Windows)",
     ),
     key(
+        "server.provider",
+        Kind::Choice(&["local", "server", "groq"]),
+        "Dictation speech provider: local, server (Sarvam Saaras v4), or groq (Whisper) (Windows)",
+    ),
+    key(
         "server.address",
         Kind::Text,
-        "Base HTTPS URL of your remote Awaz server (Windows, with Labs › Server mode on)",
+        "Base HTTPS URL of your remote Awaz server (Windows)",
     ),
     key(
         "server.script",
@@ -1020,9 +1025,24 @@ pub(super) const KEYS: &[Key] = &[
         "Script mode for remote Sarvam transcription: latin, mixed, or native (Windows)",
     ),
     key(
-        "server.tidy_with_gemini",
+        "server.groq_model",
+        Kind::Choice(&["whisper-large-v3-turbo", "whisper-large-v3"]),
+        "Groq Whisper model used when server.provider is groq (Windows)",
+    ),
+    key(
+        "server.groq_added",
         Kind::Bool,
-        "Polish remote server transcripts with Gemini when a Gemini API key is saved in Windows Credential Manager (Windows)",
+        "Whether the Groq provider card is shown in Models (Windows)",
+    ),
+    key(
+        "server.cleanup_provider",
+        Kind::Choice(&["off", "gemini", "groq"]),
+        "AI Cleanup provider applied to transcripts: off, gemini, or groq (Windows)",
+    ),
+    key(
+        "server.cleanup_enabled",
+        Kind::Bool,
+        "Whether AI Cleanup tidies transcripts after dictation (Windows)",
     ),
     key(
         "meetings.enabled",
@@ -1300,6 +1320,7 @@ pub(super) const RETIRED: &[(&str, &str)] = &[
     ("labs.learn_from_corrections", "learn_from_corrections true"),
     ("labs.meeting_speaker_names", "meetings.speaker_names true"),
     ("labs.live_chapters", "meetings.live_chapters true"),
+    ("server.tidy_with_gemini", "server.cleanup_enabled true"),
 ];
 
 /// Settings that act only where Hex has a capability (by its

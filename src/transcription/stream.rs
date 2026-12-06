@@ -186,7 +186,9 @@ pub(crate) fn shared_engine() -> Result<(Box<dyn Engine>, TranscriptionSelection
     // selection is the stream's selection instead.
     let selection = match engine.held_selection() {
         Some(selection) => selection,
-        None if crate::labs::server_mode() => crate::app_settings::transcription_selection().1,
+        None if crate::server_transcription::is_remote_dictation() => {
+            crate::app_settings::transcription_selection().1
+        }
         None => return Err("model-not-loaded"),
     };
     Ok((
@@ -245,8 +247,8 @@ impl Engine for SharedEngine {
         // instead of the held model, which a server stream never has. When
         // the fields are empty the server call itself refuses with "Server
         // not configured", so dictation never falls back to local.
-        if crate::labs::server_mode() {
-            return crate::server_transcription::transcribe_clip_samples(
+        if crate::server_transcription::is_remote_dictation() {
+            return crate::server_transcription::transcribe_remote_clip_samples(
                 &window,
                 &self.selection.language,
             );

@@ -441,6 +441,7 @@ impl AppSettings {
                         "yearly_stats",
                     ][..],
                 ),
+                ("/server", &["tidy_with_gemini"][..]),
             ] {
                 if let Some(Value::Object(object)) = original.pointer_mut(parent) {
                     for key in keys {
@@ -466,6 +467,7 @@ impl AppSettings {
         saved.migrate_meeting_summaries();
         // A file from before Yearly stats merged keeps its choice too.
         saved.migrate_yearly_stats_lab();
+        saved.migrate_server_settings();
         let mut written = self.clone();
         policy.keep_saved(&mut written, &saved);
         Cow::Owned(written)

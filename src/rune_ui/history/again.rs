@@ -111,7 +111,8 @@ pub(super) fn transcribe_again_server(ui: &mut Ui, id: u64) {
         });
     ui.history.again = Some(Again {
         id,
-        model: crate::server_transcription::MODEL_LABEL.into(),
+        model: crate::server_transcription::remote_model_label()
+            .unwrap_or_else(|| crate::server_transcription::MODEL_LABEL.into()),
         language: (language != crate::transcription::models::AUTO_LANGUAGE).then_some(language),
         worker: started.is_ok().then_some(receiver),
         result: started.err().map(|error| Err(error.to_string())),

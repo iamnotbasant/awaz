@@ -13,11 +13,16 @@ pub(crate) struct ServerCredentials {
     pub access_key: Zeroizing<String>,
     pub sarvam_api_key: Zeroizing<String>,
     pub gemini_api_key: Zeroizing<String>,
+    pub groq_api_key: Zeroizing<String>,
 }
 
 impl ServerCredentials {
     pub(crate) fn has_required(&self) -> bool {
         !self.access_key.trim().is_empty() && !self.sarvam_api_key.trim().is_empty()
+    }
+
+    pub(crate) fn has_groq(&self) -> bool {
+        !self.groq_api_key.trim().is_empty()
     }
 }
 
@@ -27,6 +32,7 @@ pub(crate) enum CredentialSlot {
     AccessKey,
     SarvamApiKey,
     GeminiApiKey,
+    GroqApiKey,
 }
 
 impl CredentialSlot {
@@ -37,6 +43,7 @@ impl CredentialSlot {
             Self::AccessKey => "Awaz/server/access_key",
             Self::SarvamApiKey => "Awaz/server/sarvam_api_key",
             Self::GeminiApiKey => "Awaz/server/gemini_api_key",
+            Self::GroqApiKey => "Awaz/server/groq_api_key",
         }
     }
 }
@@ -73,6 +80,7 @@ pub(crate) fn save_credential(slot: CredentialSlot, value: &str) -> Result<(), S
         CredentialSlot::AccessKey => creds.access_key = trimmed,
         CredentialSlot::SarvamApiKey => creds.sarvam_api_key = trimmed,
         CredentialSlot::GeminiApiKey => creds.gemini_api_key = trimmed,
+        CredentialSlot::GroqApiKey => creds.groq_api_key = trimmed,
     }
     Ok(())
 }
@@ -90,6 +98,7 @@ fn read_from_store() -> ServerCredentials {
         access_key: read_slot_windows(CredentialSlot::AccessKey).unwrap_or_default(),
         sarvam_api_key: read_slot_windows(CredentialSlot::SarvamApiKey).unwrap_or_default(),
         gemini_api_key: read_slot_windows(CredentialSlot::GeminiApiKey).unwrap_or_default(),
+        groq_api_key: read_slot_windows(CredentialSlot::GroqApiKey).unwrap_or_default(),
     }
 }
 

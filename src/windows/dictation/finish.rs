@@ -58,7 +58,7 @@ pub(super) fn submit_capture(
             // Labs › Server mode: keep a second copy for a failed
             // dictation's History entry, even while Keep recordings is off.
             // A successful dictation never writes it; the failed entry does.
-            let retry_recording = if crate::labs::server_mode() {
+            let retry_recording = if crate::server_transcription::is_remote_dictation() {
                 recording
                     .clone()
                     .or_else(|| crate::history::Recording::keep_for_failed_server_retry(&samples))

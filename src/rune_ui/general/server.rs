@@ -29,28 +29,30 @@ type CheckOutcome = Result<String, String>;
 
 /// The Server pane's fields and background work.
 pub(in crate::rune_ui) struct ServerPane {
-    address: TextEdit,
-    access_key: TextEdit,
-    sarvam_api_key: TextEdit,
-    gemini_api_key: TextEdit,
+    pub(in crate::rune_ui) address: TextEdit,
+    pub(in crate::rune_ui) access_key: TextEdit,
+    pub(in crate::rune_ui) sarvam_api_key: TextEdit,
+    pub(in crate::rune_ui) gemini_api_key: TextEdit,
+    pub(in crate::rune_ui) groq_api_key: TextEdit,
     /// The key texts as last saved, so only changed keys are rewritten.
-    saved_keys: SavedKeys,
+    pub(in crate::rune_ui) saved_keys: SavedKeys,
     /// When a key field last changed without being saved.
-    keys_since: Option<Instant>,
+    pub(in crate::rune_ui) keys_since: Option<Instant>,
     /// A connection check in flight, or its outcome since the last render.
-    check: CheckState,
+    pub(in crate::rune_ui) check: CheckState,
     /// Whether the address field holds typing the saved settings don't have.
-    address_dirty: bool,
+    pub(in crate::rune_ui) address_dirty: bool,
 }
 
 #[derive(Default)]
-struct SavedKeys {
-    access_key: String,
-    sarvam_api_key: String,
-    gemini_api_key: String,
+pub(in crate::rune_ui) struct SavedKeys {
+    pub(in crate::rune_ui) access_key: String,
+    pub(in crate::rune_ui) sarvam_api_key: String,
+    pub(in crate::rune_ui) gemini_api_key: String,
+    pub(in crate::rune_ui) groq_api_key: String,
 }
 
-pub(super) enum CheckState {
+pub(in crate::rune_ui) enum CheckState {
     Idle,
     Checking(Receiver<CheckOutcome>),
     Done(CheckOutcome),
@@ -64,10 +66,12 @@ impl ServerPane {
             access_key: TextEdit::new(creds.access_key.to_string()),
             sarvam_api_key: TextEdit::new(creds.sarvam_api_key.to_string()),
             gemini_api_key: TextEdit::new(creds.gemini_api_key.to_string()),
+            groq_api_key: TextEdit::new(creds.groq_api_key.to_string()),
             saved_keys: SavedKeys {
                 access_key: creds.access_key.to_string(),
                 sarvam_api_key: creds.sarvam_api_key.to_string(),
                 gemini_api_key: creds.gemini_api_key.to_string(),
+                groq_api_key: creds.groq_api_key.to_string(),
             },
             keys_since: None,
             check: CheckState::Idle,
@@ -381,6 +385,11 @@ fn save_changed_keys(ui: &mut Ui) -> (bool, bool) {
             ui.server.gemini_api_key.text.clone(),
             ui.server.saved_keys.gemini_api_key.clone(),
         ),
+        (
+            CredentialSlot::GroqApiKey,
+            ui.server.groq_api_key.text.clone(),
+            ui.server.saved_keys.groq_api_key.clone(),
+        ),
     ] {
         if current == saved {
             continue;
@@ -391,6 +400,7 @@ fn save_changed_keys(ui: &mut Ui) -> (bool, bool) {
                     CredentialSlot::AccessKey => ui.server.saved_keys.access_key = current,
                     CredentialSlot::SarvamApiKey => ui.server.saved_keys.sarvam_api_key = current,
                     CredentialSlot::GeminiApiKey => ui.server.saved_keys.gemini_api_key = current,
+                    CredentialSlot::GroqApiKey => ui.server.saved_keys.groq_api_key = current,
                 }
                 changed = true;
             }

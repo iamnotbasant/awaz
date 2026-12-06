@@ -109,7 +109,7 @@ pub(super) fn process_dictation_job(
     // of vanishing with only an error. A cancelled dictation is not a
     // failure and records nothing.
     if let Err(error) = &transcription
-        && crate::labs::server_mode()
+        && crate::server_transcription::is_remote_dictation()
         && error.as_str() != CANCELLED_ERROR
         && let Some(history) = history
     {
@@ -136,6 +136,12 @@ pub(super) fn process_dictation_job(
                 return Err(EMPTY_TRANSCRIPT_ERROR.into());
             }
             PreparedTranscript::Ready(text) => text,
+        };
+        let raw_text = if !crate::server_transcription::is_remote_dictation() && target.processes()
+        {
+            crate::server_transcription::maybe_polish_transcript(raw_text)
+        } else {
+            raw_text
         };
         let processed = if target.processes() {
             let mode_runtime = mode_runtime

@@ -376,6 +376,14 @@ impl Feature {
             Self::StandaloneSpecialKeys => settings.repair_special_keys(),
             Self::SectionKeyAlone => settings.repair_section_key(),
             Self::MicrophoneKeyAlone => settings.repair_microphone_key(),
+            Self::ServerMode => {
+                if self.on(settings) {
+                    settings.server.provider = crate::app_settings::DictationProvider::Server;
+                } else if settings.server.provider == crate::app_settings::DictationProvider::Server
+                {
+                    settings.server.provider = crate::app_settings::DictationProvider::Local;
+                }
+            }
             _ => {}
         }
     }

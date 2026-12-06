@@ -6,13 +6,16 @@
 
 mod credentials;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{OnceLock, RwLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use ureq::http::StatusCode;
 
-use crate::app_settings::{ServerScript, ServerSettings};
+use crate::app_settings::{
+    CleanupProvider, DictationProvider, ProviderUsage, ServerScript, ServerSettings,
+};
 
 pub(crate) use credentials::{
     CredentialSlot, ServerCredentials, load_credentials, save_credential,
@@ -30,24 +33,54 @@ const MAX_KEYTERM_CHARS: usize = 64;
 const MAX_TRANSCRIBE_ATTEMPTS: usize = 3;
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(800), Duration::from_millis(2_500)];
 
-pub(crate) const NOT_CONFIGURED_ERROR: &str = "Server not configured — fill in Settings";
+pub(crate) const NOT_CONFIGURED_ERROR: &str = "Server not configured — fill in Models";
 pub(crate) const UNAUTHENTICATED_ERROR: &str =
-    "The access key does not match your Awaz server. Check it in Settings.";
+    "The access key does not match your Awaz server. Check it in Models.";
 pub(crate) const INVALID_SARVAM_KEY_ERROR: &str =
-    "Sarvam did not accept your API key. Check it in Settings.";
+    "Sarvam did not accept your API key. Check it in Models.";
+pub(crate) const SARVAM_CREDITS_EXHAUSTED_ERROR: &str =
+    "Sarvam credits exhausted. Top up your balance in the Sarvam dashboard.";
 pub(crate) const RATE_LIMITED_ERROR: &str = "Transcription is rate limited. Try again in a moment.";
 pub(crate) const TRANSCRIPTION_FAILED_ERROR: &str = "Transcription service returned an error.";
 
 static RUNTIME_SETTINGS: OnceLock<RwLock<ServerSettings>> = OnceLock::new();
+static USAGE_STATE: OnceLock<RwLock<ProviderUsage>> = OnceLock::new();
+static SARVAM_CREDITS_EXHAUSTED: AtomicBool = AtomicBool::new(false);
 
 fn runtime_lock() -> &'static RwLock<ServerSettings> {
     RUNTIME_SETTINGS.get_or_init(|| RwLock::new(ServerSettings::default()))
+}
+
+fn usage_lock() -> &'static RwLock<ProviderUsage> {
+    USAGE_STATE.get_or_init(|| RwLock::new(ProviderUsage::default()))
+}
+
+fn today_day() -> i64 {
+    crate::history::stats::local_day(crate::history::now_ms())
 }
 
 pub(crate) fn apply_settings(settings: &ServerSettings) {
     *runtime_lock()
         .write()
         .unwrap_or_else(|error| error.into_inner()) = settings.clone();
+    let today = today_day();
+    let mut guard = usage_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner());
+    let loaded = settings.usage.for_day(today);
+    if guard.day != today {
+        *guard = loaded;
+    } else {
+        guard.sarvam_audio_ms = guard.sarvam_audio_ms.max(loaded.sarvam_audio_ms);
+        guard.groq_audio_ms = guard.groq_audio_ms.max(loaded.groq_audio_ms);
+        guard.gemini_tokens = guard.gemini_tokens.max(loaded.gemini_tokens);
+        if guard.groq_remaining_requests.is_none() {
+            guard.groq_remaining_requests = loaded.groq_remaining_requests;
+        }
+        if guard.groq_remaining_tokens.is_none() {
+            guard.groq_remaining_tokens = loaded.groq_remaining_tokens;
+        }
+    }
 }
 
 pub(crate) fn current_settings() -> ServerSettings {
@@ -55,6 +88,127 @@ pub(crate) fn current_settings() -> ServerSettings {
         .read()
         .unwrap_or_else(|error| error.into_inner())
         .clone()
+}
+
+/// Active dictation provider, preserving backward compatibility if only
+/// `labs.server_mode` was toggled.
+pub(crate) fn dictation_provider() -> DictationProvider {
+    let settings = current_settings();
+    if settings.provider != DictationProvider::Local {
+        settings.provider
+    } else if crate::labs::server_mode() {
+        DictationProvider::Server
+    } else {
+        DictationProvider::Local
+    }
+}
+
+pub(crate) fn is_remote_dictation() -> bool {
+    dictation_provider().is_remote()
+}
+
+pub(crate) fn remote_model_label() -> Option<String> {
+    match dictation_provider() {
+        DictationProvider::Local => None,
+        DictationProvider::Server if is_configured() => Some(MODEL_LABEL.to_owned()),
+        DictationProvider::Groq if crate::groq_transcription::is_configured() => {
+            Some(crate::groq_transcription::model_label().to_owned())
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn transcribe_remote_clip_samples(
+    samples: &[f32],
+    language: &str,
+) -> Result<String, String> {
+    match dictation_provider() {
+        DictationProvider::Server => transcribe_clip_samples(samples, language),
+        DictationProvider::Groq => {
+            crate::groq_transcription::transcribe_clip_samples(samples, language)
+        }
+        DictationProvider::Local => Err(NOT_CONFIGURED_ERROR.to_owned()),
+    }
+}
+
+pub(crate) fn usage_snapshot() -> ProviderUsage {
+    let today = today_day();
+    usage_lock()
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .for_day(today)
+}
+
+pub(crate) fn sarvam_credits_exhausted() -> bool {
+    SARVAM_CREDITS_EXHAUSTED.load(Ordering::Acquire)
+}
+
+fn update_usage(edit: impl FnOnce(&mut ProviderUsage)) {
+    let today = today_day();
+    let updated = {
+        let mut guard = usage_lock()
+            .write()
+            .unwrap_or_else(|error| error.into_inner());
+        if guard.day != today {
+            *guard = ProviderUsage {
+                day: today,
+                ..ProviderUsage::default()
+            };
+        }
+        edit(&mut guard);
+        guard.clone()
+    };
+    #[cfg(not(test))]
+    persist_usage(updated);
+    #[cfg(test)]
+    let _ = updated;
+}
+
+#[cfg(not(test))]
+fn persist_usage(usage: ProviderUsage) {
+    let _ = std::thread::Builder::new()
+        .name("awaz-usage-save".to_owned())
+        .spawn(move || {
+            if let Ok(mut settings) = crate::app_settings::AppSettings::load() {
+                let base = settings.clone();
+                if settings.server.usage != usage {
+                    settings.server.usage = usage;
+                    let _ = base.update(&settings);
+                }
+            }
+        });
+}
+
+pub(crate) fn record_sarvam_audio_ms(ms: u64) {
+    SARVAM_CREDITS_EXHAUSTED.store(false, Ordering::Release);
+    update_usage(|usage| {
+        usage.sarvam_audio_ms = usage.sarvam_audio_ms.saturating_add(ms);
+    });
+}
+
+pub(crate) fn record_groq_usage(
+    audio_ms: u64,
+    remaining_requests: Option<u64>,
+    remaining_tokens: Option<u64>,
+) {
+    update_usage(|usage| {
+        usage.groq_audio_ms = usage.groq_audio_ms.saturating_add(audio_ms);
+        if let Some(req) = remaining_requests {
+            usage.groq_remaining_requests = Some(req);
+        }
+        if let Some(tok) = remaining_tokens {
+            usage.groq_remaining_tokens = Some(tok);
+        }
+    });
+}
+
+pub(crate) fn record_gemini_tokens(tokens: u64) {
+    if tokens == 0 {
+        return;
+    }
+    update_usage(|usage| {
+        usage.gemini_tokens = usage.gemini_tokens.saturating_add(tokens);
+    });
 }
 
 /// True when Labs › Server mode is on AND the Server address, Access key, and
@@ -235,6 +389,10 @@ fn map_error_response(status: u16, body: &str) -> RequestFailure {
     match (status, code.as_str()) {
         (401, "invalid_sarvam_key") => RequestFailure::Fatal(INVALID_SARVAM_KEY_ERROR.to_owned()),
         (401, _) => RequestFailure::Fatal(UNAUTHENTICATED_ERROR.to_owned()),
+        (402, _) => {
+            SARVAM_CREDITS_EXHAUSTED.store(true, Ordering::Release);
+            RequestFailure::Fatal(SARVAM_CREDITS_EXHAUSTED_ERROR.to_owned())
+        }
         (429, _) => RequestFailure::Retryable(RATE_LIMITED_ERROR.to_owned()),
         (502, _) => RequestFailure::Retryable(TRANSCRIPTION_FAILED_ERROR.to_owned()),
         (400, "missing_sarvam_key") => {
@@ -306,6 +464,20 @@ struct TranscribeRequest<'a> {
     script: &'a str,
 }
 
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct SarvamUsage {
+    #[serde(
+        default,
+        alias = "duration_seconds",
+        alias = "audio_seconds",
+        alias = "audioSeconds",
+        alias = "duration",
+        alias = "seconds"
+    )]
+    duration_seconds: Option<f64>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TranscribeResponse {
@@ -313,18 +485,23 @@ struct TranscribeResponse {
     #[serde(default)]
     #[allow(dead_code)]
     language_code: Option<String>,
+    #[serde(default)]
+    usage: Option<SarvamUsage>,
 }
 
 /// An encoded WAV segment ready to POST to `/v1/transcriptions`.
 pub(crate) struct PreparedSegment {
     audio_b64: String,
+    duration_ms: u64,
 }
 
 impl PreparedSegment {
     pub(crate) fn from_samples(samples: &[f32]) -> Self {
         let wav = build_pcm_wav(samples);
+        let duration_ms = ((samples.len() as u64) * 1_000) / u64::from(SAMPLE_RATE_HZ);
         Self {
             audio_b64: encode_base64(&wav),
+            duration_ms,
         }
     }
 }
@@ -379,7 +556,10 @@ fn transcribe_segment_with(
     for attempt in 0..MAX_TRANSCRIBE_ATTEMPTS {
         let attempt_result = send_transcribe_once(&url, &auth, sarvam_key, &payload);
         match attempt_result {
-            Ok(transcript) => return Ok(transcript),
+            Ok((transcript, reported_ms)) => {
+                record_sarvam_audio_ms(reported_ms.unwrap_or(segment.duration_ms));
+                return Ok(transcript);
+            }
             Err(RequestFailure::Fatal(error)) => return Err(error),
             Err(RequestFailure::Retryable(error)) => {
                 if let Some(&delay) = RETRY_DELAYS.get(attempt) {
@@ -404,7 +584,7 @@ fn send_transcribe_once(
     auth: &str,
     sarvam_key: &str,
     payload: &TranscribeRequest<'_>,
-) -> Result<String, RequestFailure> {
+) -> Result<(String, Option<u64>), RequestFailure> {
     let mut response = status_agent(url, Duration::from_secs(45))
         .post(url)
         .header("Authorization", auth)
@@ -418,13 +598,39 @@ fn send_transcribe_once(
     }
     let parsed: TranscribeResponse = serde_json::from_str(&body)
         .map_err(|_| RequestFailure::Retryable(TRANSCRIPTION_FAILED_ERROR.to_owned()))?;
-    Ok(parsed.transcript)
+    let reported_ms = parsed
+        .usage
+        .and_then(|u| u.duration_seconds)
+        .filter(|secs| secs.is_finite() && *secs > 0.0)
+        .map(|secs| (secs * 1_000.0).round() as u64);
+    Ok((parsed.transcript, reported_ms))
 }
 
 #[derive(Serialize)]
 struct PolishRequest<'a> {
     text: &'a str,
     style: &'a str,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GeminiUsageMetadata {
+    #[serde(default, alias = "total_token_count")]
+    total_token_count: Option<u64>,
+    #[serde(default, alias = "prompt_token_count")]
+    prompt_token_count: Option<u64>,
+    #[serde(default, alias = "candidates_token_count")]
+    candidates_token_count: Option<u64>,
+}
+
+impl GeminiUsageMetadata {
+    fn tokens(&self) -> u64 {
+        self.total_token_count.unwrap_or_else(|| {
+            self.prompt_token_count
+                .unwrap_or(0)
+                .saturating_add(self.candidates_token_count.unwrap_or(0))
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -436,11 +642,12 @@ struct PolishResponse {
     #[serde(default)]
     #[allow(dead_code)]
     reason: Option<String>,
+    #[serde(default, alias = "usage_metadata")]
+    usage_metadata: Option<GeminiUsageMetadata>,
 }
 
-/// Optionally polish the finished transcript with Gemini via `POST /v1/polish`.
-/// Returns raw text if Tidy with Gemini is off, Gemini key is unset, the call
-/// fails, or the Worker responds `isPolished: false`.
+/// Optionally polish the finished transcript using the selected AI Cleanup
+/// provider (Off / Gemini / Groq). Always fails open to raw text.
 pub(crate) fn maybe_polish_transcript(raw: String) -> String {
     let settings = current_settings();
     let creds = load_credentials();
@@ -448,18 +655,29 @@ pub(crate) fn maybe_polish_transcript(raw: String) -> String {
 }
 
 fn maybe_polish_with(settings: &ServerSettings, creds: &ServerCredentials, raw: String) -> String {
-    if !settings.tidy_with_gemini || raw.trim().is_empty() {
+    if !settings.cleanup_enabled || raw.trim().is_empty() {
         return raw;
     }
+    match settings.cleanup_provider {
+        CleanupProvider::Off => raw,
+        CleanupProvider::Groq => {
+            crate::groq_transcription::polish_with_groq(&creds.groq_api_key, raw)
+        }
+        CleanupProvider::Gemini => polish_with_gemini(settings, creds, raw),
+    }
+}
+
+fn polish_with_gemini(settings: &ServerSettings, creds: &ServerCredentials, raw: String) -> String {
     let gemini_key = creds.gemini_api_key.trim();
-    if gemini_key.is_empty() || !configured_for(settings, creds) {
+    let access_key = creds.access_key.trim();
+    if gemini_key.is_empty() || access_key.is_empty() || settings.address.trim().is_empty() {
         return raw;
     }
     let Ok(base) = normalize_base_url(&settings.address) else {
         return raw;
     };
     let url = format!("{base}/v1/polish");
-    let auth = format!("Bearer {}", creds.access_key.trim());
+    let auth = format!("Bearer {access_key}");
     let payload = PolishRequest {
         text: &raw,
         style: "neutral",
@@ -477,23 +695,36 @@ fn maybe_polish_with(settings: &ServerSettings, creds: &ServerCredentials, raw: 
     }
     let body = response.body_mut().read_to_string().unwrap_or_default();
     match serde_json::from_str::<PolishResponse>(&body) {
-        Ok(resp) if resp.is_polished && !resp.text.is_empty() => resp.text,
-        _ => raw,
+        Ok(resp) => {
+            if let Some(tokens) = resp
+                .usage_metadata
+                .as_ref()
+                .map(GeminiUsageMetadata::tokens)
+            {
+                record_gemini_tokens(tokens);
+            }
+            if resp.is_polished && !resp.text.is_empty() {
+                resp.text
+            } else {
+                raw
+            }
+        }
+        Err(_) => raw,
     }
 }
 
 /// Warm the Worker's Gemini connection in the background while speaking when
-/// Labs › Server mode and Tidy with Gemini are on and a Gemini key is saved.
+/// AI Cleanup is enabled with Gemini and credentials are saved.
 pub(crate) fn warm_polish_if_enabled() {
-    if !crate::labs::server_mode() {
-        return;
-    }
     let settings = current_settings();
-    if !settings.tidy_with_gemini {
+    if !settings.cleanup_enabled || settings.cleanup_provider != CleanupProvider::Gemini {
         return;
     }
     let creds = load_credentials();
-    if creds.gemini_api_key.trim().is_empty() || !configured_for(&settings, &creds) {
+    if creds.gemini_api_key.trim().is_empty()
+        || creds.access_key.trim().is_empty()
+        || settings.address.trim().is_empty()
+    {
         return;
     }
     let Ok(base) = normalize_base_url(&settings.address) else {

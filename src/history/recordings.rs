@@ -210,7 +210,7 @@ pub fn retranscribe_server(path: &Path, language: &str) -> Result<String, String
         AudioError::Invalid | AudioError::Unsupported => "The recording could not be read.",
         AudioError::ResourceExhausted => "The recording is too long.",
     })?;
-    crate::server_transcription::transcribe_clip_samples(&clip.samples, language)
+    crate::server_transcription::transcribe_remote_clip_samples(&clip.samples, language)
         .map(|text| text.trim().to_string())
 }
 
