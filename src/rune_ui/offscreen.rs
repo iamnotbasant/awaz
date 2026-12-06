@@ -39,6 +39,7 @@ pub(crate) fn target(device: &wgpu::Device, width: u32, height: u32) -> Offscree
 }
 
 /// `rt` settled and drawn into `width` × `height` pixels: their RGBA.
+#[cfg_attr(not(any(target_os = "linux", hex_capture)), allow(dead_code))]
 pub(crate) fn draw<S: 'static>(gpu: &Gpu, rt: &mut Runtime<S>, width: u32, height: u32) -> Vec<u8> {
     rt.settle_all();
     rt.frame(0.0);

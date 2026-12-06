@@ -1483,6 +1483,7 @@ pub(super) static PLAY: rune::Icon = rune::Icon {
     body: r#"<path d="M6.5 5.1v9.8c0 .5.5.8.9.5l7.6-4.9c.4-.2.4-.8 0-1L7.4 4.6c-.4-.3-.9 0-.9.5Z" fill="currentColor"/>"#,
 };
 
+#[cfg_attr(not(hex_capture), allow(dead_code))]
 pub(super) static PAUSE: rune::Icon = rune::Icon {
     name: "hex-pause",
     view: 20.0,

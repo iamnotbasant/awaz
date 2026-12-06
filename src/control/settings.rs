@@ -693,7 +693,10 @@ mod tests {
             .with(Lock::Meetings)
             .with(Lock::Annotate)
             .with(Lock::OpenCodeProcessing);
-        for name in ["meetings.enabled", "capture.enabled"] {
+        for name in ["meetings.enabled"]
+            .into_iter()
+            .chain(cfg!(hex_capture).then_some("capture.enabled"))
+        {
             let error = unavailable_under(name, policy).expect(name);
             assert_eq!(error.code, "managed");
             assert!(error.message.contains("managed by your organization"));
@@ -956,7 +959,11 @@ mod tests {
                 feature.name()
             );
 
-            for extra in feature.extra_settings_keys() {
+            for extra in feature
+                .extra_settings_keys()
+                .iter()
+                .filter(|extra| cfg!(hex_capture) || !extra.starts_with("capture."))
+            {
                 assert!(
                     keys().any(|key| key.key == *extra),
                     "Labs feature `{}` companion key `{extra}` is missing from `keys()`",

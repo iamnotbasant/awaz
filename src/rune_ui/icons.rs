@@ -323,13 +323,17 @@ line_icon!(
         "m13.5 6.5 3 3",
     ]
 );
+#[cfg(hex_capture)]
 line_icon!(
     ARROW_TOOL,
     "hex-row-arrow-tool",
     ["M5 19 19 5", "M10 5h9v9"]
 );
+#[cfg(hex_capture)]
 line_icon!(BOX_TOOL, "hex-row-box", ["M4 5h16v14H4z"]);
+#[cfg(hex_capture)]
 line_icon!(TEXT_TOOL, "hex-row-text-tool", ["M5 5h14", "M12 5v15"]);
+#[cfg(hex_capture)]
 line_icon!(
     CROP_TOOL,
     "hex-row-crop",

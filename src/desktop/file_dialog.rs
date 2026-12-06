@@ -81,6 +81,7 @@ pub(crate) fn open(dialog: Dialog, wake: impl Fn() + Send + 'static) -> Pending 
 /// overlays, so on macOS this is an `NSSavePanel` of its own, free-standing
 /// above every overlay, with Hex brought forward so the panel takes keys.
 /// Off the main thread, for other targets, and elsewhere it is [`open`].
+#[cfg_attr(not(hex_capture), allow(dead_code))]
 pub(crate) fn open_over_overlays(dialog: Dialog, wake: impl Fn() + Send + 'static) -> Pending {
     let (reply, pending) = channel(wake);
     #[cfg(target_os = "macos")]

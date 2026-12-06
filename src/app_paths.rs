@@ -59,6 +59,7 @@ pub fn models_dir() -> Result<PathBuf> {
 /// `<support>/annotations`, except on Windows without an explicit
 /// `HEX_APPLICATION_SUPPORT_DIR`, where `%LOCALAPPDATA%\hex\annotations` keeps
 /// large screen-recording media out of Roaming Profiles.
+#[cfg_attr(not(hex_capture), allow(dead_code))]
 pub fn annotations_dir() -> Result<PathBuf> {
     let roaming = support_dir()?.join("annotations");
     Ok(match local_support_dir() {

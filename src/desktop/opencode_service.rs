@@ -352,14 +352,14 @@ fn loopback_address(url: &str) -> Option<SocketAddr> {
 impl Service {
     /// Whether this service's registration and files live in the default WSL
     /// distribution.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg_attr(not(all(target_os = "windows", hex_capture)), allow(dead_code))]
     pub(crate) fn is_wsl(&self) -> bool {
         self.wsl.is_some()
     }
 
     /// `host` as this service's WSL server sees it, or `None` for a Windows
     /// service and for a path the distribution can't reach.
-    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    #[cfg_attr(not(all(target_os = "windows", hex_capture)), allow(dead_code))]
     pub(crate) fn wsl_directory(&self, host: &Path) -> Option<String> {
         self.wsl.as_ref()?.directory(host)
     }

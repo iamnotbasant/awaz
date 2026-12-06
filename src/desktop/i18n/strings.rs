@@ -250,54 +250,31 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Tap the shortcut again: the annotation is copied, ready to paste", ["Stuknij skrót ponownie: adnotacja zostaje skopiowana i jest gotowa do wklejenia", "再次轻按快捷键：批注已复制，可直接粘贴", "もう一度ショートカットをタップすると、注釈がコピーされ、貼り付けられる状態になります", "Tippe erneut auf das Kürzel: Die Annotation wird kopiert und ist bereit zum Einfügen", "Vuelve a tocar el atajo: la anotación se copia, lista para pegar", "Торкніться сполучення клавіш ще раз: анотацію скопійовано, її можна вставити"]),
     ("Draw", ["Rysuj", "绘制", "描く", "Zeichnen", "Dibujar", "Малювати"]),
     ("Paste it anywhere, or click Send to… on the capsule to pick a session", ["Wklej ją w dowolnym miejscu albo kliknij Wyślij do… na kapsule, aby wybrać sesję", "可粘贴到任意位置，或点击胶囊上的“发送到…”选择会话", "どこにでも貼り付けるか、カプセルの「送信先…」をクリックしてセッションを選びます", "Füge sie überall ein oder klicke auf der Kapsel auf „Senden an…“, um eine Sitzung zu wählen", "Pégala donde quieras o haz clic en Enviar a… en la cápsula para elegir una sesión", "Вставте її будь-де або натисніть «Надіслати до…» на капсулі, щоб вибрати сесію"]),
-    #[cfg(hex_capture)]
     ("The capture shortcut is already in use. Change it below before turning captures on.", ["Skrót nagrywania jest już używany. Zmień go poniżej, zanim włączysz nagrywanie.", "捕获快捷键已被占用。请先在下方更改，再开启捕获。", "キャプチャのショートカットはすでに使われています。オンにする前に下で変更してください。", "Das Aufnahmekürzel wird bereits verwendet. Ändere es unten, bevor du Aufnahmen einschaltest.", "El atajo de captura ya está en uso. Cámbialo abajo antes de activar las capturas.", "Сполучення клавіш для записів уже використовується. Змініть його нижче, перш ніж вмикати записи."]),
-    #[cfg(hex_capture)]
     ("Could not update Annotate:", ["Nie udało się zaktualizować Adnotacji:", "无法更新 Annotate：", "Annotate を更新できませんでした:", "Annotate konnte nicht aktualisiert werden:", "No se pudo actualizar Annotate:", "Не вдалося оновити Annotate:"]),
-    #[cfg(hex_capture)]
     ("Uses Awaz's dictation model", ["Używa modelu dyktowania Awaz", "使用 Awaz 的听写模型", "Awaz の音声入力モデルを使用", "Verwendet Awaz' Diktiermodell", "Usa el modelo de dictado de Awaz", "Використовує модель диктування Awaz"]),
-    #[cfg(hex_capture)]
     ("Apple's speech recognizer", ["Rozpoznawanie mowy Apple", "Apple 语音识别", "Apple の音声認識", "Apples Spracherkennung", "Reconocimiento de voz de Apple", "Розпізнавання мовлення Apple"]),
-    #[cfg(hex_capture)]
     ("Video for 7 days", ["Wideo przez 7 dni", "视频保留 7 天", "ビデオは 7 日間", "Video 7 Tage", "Vídeo durante 7 días", "Відео 7 днів"]),
-    #[cfg(hex_capture)]
     ("Video for 30 days", ["Wideo przez 30 dni", "视频保留 30 天", "ビデオは 30 日間", "Video 30 Tage", "Vídeo durante 30 días", "Відео 30 днів"]),
-    #[cfg(hex_capture)]
     ("Video for {} days", ["Wideo przez {} dni", "视频保留 {} 天", "ビデオは {} 日間", "Video {} Tage", "Vídeo durante {} días", "Відео {} дн."]),
-    #[cfg(hex_capture)]
     ("Annotations for {} days", ["Adnotacje przez {} dni", "批注保留 {} 天", "注釈は {} 日間", "Annotationen {} Tage", "Anotaciones durante {} días", "Анотації {} дн."]),
-    #[cfg(hex_capture)]
     ("Annotations stay until you remove them", ["Adnotacje zostają, dopóki ich nie usuniesz", "批注会保留到你删除为止", "注釈は削除するまで残ります", "Annotationen bleiben, bis du sie entfernst", "Las anotaciones se quedan hasta que las elimines", "Анотації лишаються, доки ви їх не видалите"]),
-    #[cfg(hex_capture)]
     ("Awaz leaves the Annotate shortcut to Scrawl until you switch", ["Awaz zostawia skrót Adnotacji aplikacji Scrawl, dopóki nie przełączysz", "在你切换之前，Awaz 会把 Annotate 快捷键留给 Scrawl", "切り替えるまで、Awaz は Annotate のショートカットを Scrawl に任せます", "Awaz überlässt Scrawl das Annotate-Kürzel, bis du wechselst", "Awaz deja el atajo de Annotate a Scrawl hasta que cambies", "Awaz залишає комбінацію Annotate для Scrawl, доки ви не перемкнетеся"]),
-    #[cfg(hex_capture)]
     ("Waiting for Scrawl to quit…", ["Czekam na zamknięcie Scrawl…", "正在等待 Scrawl 退出…", "Scrawl の終了を待っています…", "Warten, bis Scrawl beendet ist…", "Esperando a que Scrawl se cierre…", "Очікування завершення Scrawl…"]),
-    #[cfg(hex_capture)]
     ("Scrawl is running", ["Scrawl jest uruchomiony", "Scrawl 正在运行", "Scrawl が実行中です", "Scrawl läuft", "Scrawl está abierto", "Scrawl запущено"]),
-    #[cfg(hex_capture)]
     ("Use Awaz for annotations", ["Używaj Awaz do adnotacji", "用 Awaz 批注", "注釈に Awaz を使う", "Awaz für Annotationen verwenden", "Usar Awaz para anotar", "Використовувати Awaz для анотацій"]),
-    #[cfg(hex_capture)]
     ("Tap {}, talk and draw; tap again and it's copied", ["Stuknij {}, mów i rysuj; stuknij ponownie, a zostanie skopiowane", "轻按 {}，边说边画；再按一次即复制", "{} をタップして話しながら描き、もう一度タップするとコピーされます", "Tippe {}, sprich und zeichne; tippe erneut und es ist kopiert", "Toca {}, habla y dibuja; vuelve a tocar y se copia", "Торкніться {}, говоріть і малюйте; торкніться ще раз, і все скопійовано"]),
-    #[cfg(hex_capture)]
     ("Hold while recording to draw", ["Podczas nagrywania przytrzymaj, aby rysować", "录制时按住即可绘制", "録画中に押したままで描画", "Während der Aufnahme halten zum Zeichnen", "Mantén pulsado mientras graba para dibujar", "Під час запису утримуйте, щоб малювати"]),
-    #[cfg(hex_capture)]
     ("Awaz can't see your screen yet", ["Awaz jeszcze nie widzi twojego ekranu", "Awaz 还看不到你的屏幕", "Awaz はまだ画面を見られません", "Awaz kann deinen Bildschirm noch nicht sehen", "Awaz aún no puede ver tu pantalla", "Awaz ще не бачить ваш екран"]),
-    #[cfg(hex_capture)]
     ("After an annotation", ["Po adnotacji", "批注之后", "注釈のあと", "Nach einer Annotation", "Después de una anotación", "Після анотації"]),
-    #[cfg(hex_capture)]
     ("Folder", ["Folder", "文件夹", "フォルダ", "Ordner", "Carpeta", "Папка"]),
-    #[cfg(hex_capture)]
     ("Change…", ["Zmień…", "更改…", "変更…", "Ändern…", "Cambiar…", "Змінити…"]),
-    #[cfg(hex_capture)]
     ("Show Awaz in screen recordings", ["Pokazuj Awaz w nagraniach ekranu", "在屏幕录制中显示 Awaz", "画面収録に Awaz を表示", "Awaz in Bildschirmaufnahmen zeigen", "Mostrar Awaz en grabaciones de pantalla", "Показувати Awaz у записах екрана"]),
-    #[cfg(hex_capture)]
     ("Include the capsule, ink, and HUD", ["Uwzględnij kapsułę, atrament i HUD", "包含胶囊、墨迹和 HUD", "カプセル、インク、HUD を含める", "Kapsel, Tinte und HUD einschließen", "Incluir la cápsula, la tinta y el HUD", "Включити капсулу, чорнило й HUD"]),
     ("Screen Recording", ["Nagrywanie ekranu", "屏幕录制", "画面収録", "Bildschirmaufnahme", "Grabación de pantalla", "Запис екрана"]),
     ("Lets Annotate record your screen", ["Pozwala Adnotacjom nagrywać ekran", "允许 Annotate 录制你的屏幕", "Annotate に画面の録画を許可します", "Erlaubt Annotate, deinen Bildschirm aufzunehmen", "Permite que Annotate grabe tu pantalla", "Дозволяє Annotate записувати ваш екран"]),
-    #[cfg(hex_capture)]
     ("Transcriber", ["Transkrypcja", "转写引擎", "文字起こし", "Transkription", "Transcriptor", "Транскрибатор"]),
     ("Annotations folder", ["Folder adnotacji", "批注文件夹", "注釈フォルダ", "Annotationsordner", "Carpeta de anotaciones", "Папка анотацій"]),
-    #[cfg(hex_capture)]
     ("Keep", ["Przechowuj", "保留", "保持期間", "Behalten", "Conservar", "Зберігати"]),
     ("Add application", ["Dodaj aplikację", "添加应用", "アプリを追加", "App hinzufügen", "Añadir aplicación", "Додати програму"]),
     ("Add transformation", ["Dodaj transformację", "添加转换", "変換を追加", "Transformation hinzufügen", "Añadir transformación", "Додати перетворення"]),

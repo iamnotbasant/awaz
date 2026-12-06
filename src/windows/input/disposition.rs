@@ -40,6 +40,7 @@ impl Handled {
 
     /// Whether one of Hex's own shortcuts caused the event, even where the
     /// hook let its key reach the app (Labs › Share shortcut).
+    #[cfg_attr(not(hex_capture), allow(dead_code))]
     pub(super) fn triggered(self) -> bool {
         self.trigger
     }

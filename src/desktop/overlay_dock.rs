@@ -44,6 +44,7 @@ pub(crate) enum Surface {
     /// The meeting panel: an offer, a reminder, a call that ended.
     MeetingPanel,
     /// Annotate's capture capsule under the menu bar or in the notch.
+    #[cfg_attr(not(hex_capture), allow(dead_code))]
     AnnotateCapsule,
     /// The screen recording toolbar (Labs › Screenshots), which Annotate
     /// offers on macOS only, so nothing else constructs it.

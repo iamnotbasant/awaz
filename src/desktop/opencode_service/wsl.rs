@@ -80,6 +80,7 @@ pub(super) struct WslHome {
     pub(super) linux: String,
     /// `/etc/wsl.conf`'s `[automount]`, read once when the home was looked
     /// up, so naming a capture folder never reads over UNC again.
+    #[cfg_attr(not(all(target_os = "windows", hex_capture)), allow(dead_code))]
     automount: Automount,
     /// Set once Hex's workspace was created through `unc`; clones share it,
     /// so one success is remembered by every request.
@@ -102,6 +103,7 @@ impl WslHome {
         prefix: &str,
         distribution: &str,
         linux_home: &str,
+        #[cfg_attr(not(all(target_os = "windows", hex_capture)), allow(dead_code))]
         automount: Automount,
     ) -> Option<Self> {
         let distribution = distribution_component(distribution)?;
@@ -156,6 +158,7 @@ impl WslHome {
     /// `host` as a server in this distribution sees it, using the
     /// `[automount]` read when this home was looked up: `None` when drives
     /// aren't automounted or `host` isn't on one.
+    #[cfg_attr(not(all(target_os = "windows", hex_capture)), allow(dead_code))]
     pub(super) fn directory(&self, host: &Path) -> Option<String> {
         linux_directory(&self.automount, host)
     }
@@ -337,6 +340,7 @@ fn automount_root(value: &str) -> Option<String> {
 /// A Windows path as a server in the distribution sees it: `X:\a\b` at the
 /// cached `[automount]` root (`/mnt/x/a/b` by default), or `None` when drives
 /// aren't automounted or `host` isn't on one (a UNC share or a relative path).
+#[cfg_attr(not(all(target_os = "windows", hex_capture)), allow(dead_code))]
 fn linux_directory(automount: &Automount, host: &Path) -> Option<String> {
     if !automount.enabled {
         return None;

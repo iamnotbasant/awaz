@@ -1069,6 +1069,7 @@ fn live_text_note_for(
 }
 
 fn row_key(lab: Lab) -> &'static str {
+    #[cfg_attr(not(hex_capture), allow(clippy::infallible_destructuring_match))]
     let feature = match lab {
         Lab::Feature(feature) => feature,
         #[cfg(hex_capture)]
@@ -1189,6 +1190,7 @@ fn row_key(lab: Lab) -> &'static str {
 }
 
 fn flip(ui: &mut Ui, lab: Lab) {
+    #[cfg_attr(not(hex_capture), allow(clippy::infallible_destructuring_match))]
     let feature = match lab {
         Lab::Feature(feature) => feature,
         #[cfg(hex_capture)]

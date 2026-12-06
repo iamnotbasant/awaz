@@ -171,6 +171,7 @@ pub(in crate::rune_ui) fn key_tray(
 
 /// A shortcut's keys at rest, in one `Small` tray. Keys a new shortcut
 /// adds rise into the well, and keys it drops leave through its top.
+#[cfg_attr(not(hex_capture), allow(dead_code))]
 pub(in crate::rune_ui) fn keycaps(p: Paint, key: &str, parts: &[String]) -> El {
     key_tray(
         p,
@@ -201,6 +202,7 @@ pub(in crate::rune_ui) fn keycaps_width(
 }
 
 /// In from the well's bottom, out through its top, inside its clip.
+#[cfg_attr(not(hex_capture), allow(dead_code))]
 pub(in crate::rune_ui) fn tray_roll() -> Transition {
     Transition::push(Edge::Bottom)
 }

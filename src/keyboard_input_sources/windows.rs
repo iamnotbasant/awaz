@@ -52,6 +52,7 @@ pub(crate) fn current() -> Option<String> {
 
 /// The keyboard layout of the window with keyboard focus, for reading what a
 /// key types there; this thread's layout while no window has the focus.
+#[cfg_attr(not(hex_capture), allow(dead_code))]
 pub(crate) fn foreground_layout() -> HKL {
     // SAFETY: plain Win32 queries; a window destroyed since the read reports
     // no thread, and `GetKeyboardLayout(0)` answers for this thread then.
