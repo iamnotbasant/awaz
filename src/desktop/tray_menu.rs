@@ -343,7 +343,8 @@ mod tests {
         );
         assert_eq!(TrayCommand::from_id("status"), None);
         assert_eq!(view.tooltip(), "Awaz Dictation: recording");
-        // Meetings on adds its items after Paste last dictation.
+        // Meetings on adds its items after Paste last dictation and the
+        // floating mic.
         let meeting = TrayView {
             meetings: Some(MeetingTray::Recording),
             ..view.clone()
@@ -357,8 +358,13 @@ mod tests {
             })
             .collect();
         assert_eq!(
-            ids[2..5],
-            ["paste-last", "meeting-stop", "meeting-copy-last"]
+            ids[2..6],
+            [
+                "paste-last",
+                "floating-mic",
+                "meeting-stop",
+                "meeting-copy-last"
+            ]
         );
         assert_eq!(
             TrayCommand::from_id("meeting-stop"),
@@ -379,7 +385,8 @@ mod tests {
             })
             .collect();
         assert_eq!(ids[2], "paste-last");
-        assert_eq!(ids[3], "copy-last-dictation-audio");
+        assert_eq!(ids[3], "floating-mic");
+        assert_eq!(ids[4], "copy-last-dictation-audio");
         assert_eq!(
             TrayCommand::from_id("copy-last-dictation-audio"),
             Some(TrayCommand::CopyLastDictationAudio)
