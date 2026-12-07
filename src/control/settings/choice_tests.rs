@@ -110,6 +110,7 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "sound_theme" => serde_names(&crate::feedback::SoundSet::ALL),
             "recording_audio_behavior" => serde_names(&RecordingAudioBehavior::ALL),
             "shortcut_mode" => serde_names(&crate::dictation::ShortcutMode::ALL),
+            "silence_auto_stop" => serde_names(&crate::app_settings::SilenceAutoStop::ALL),
             "screenshots.max_resolution" => serde_names(&MaxResolution::ALL),
             "screenshots.quality" => serde_names(&RecordingQuality::ALL),
             "screenshots.export_size" => serde_names(&ExportSize::ALL),

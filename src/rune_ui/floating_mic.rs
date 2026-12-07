@@ -253,3 +253,69 @@ pub(crate) fn install<S: 'static>(
     });
     FloatingMicHandle { handle }
 }
+
+/// Installs the mic on the Linux runtime and starts the thread that drains
+/// its commands and keeps its window in step with the setting, the dragged
+/// offset, and the recording. Windows and macOS drain it from their own
+/// runtime ticks instead.
+#[cfg(target_os = "linux")]
+pub(crate) fn install_and_sync<S: 'static>(
+    app: &mut rune::App<S>,
+    host: crate::linux::app::HostHandle,
+    shutdown: &'static std::sync::atomic::AtomicBool,
+) {
+    let (commands, receiver) = std::sync::mpsc::sync_channel(8);
+    let floating_mic = install(
+        app,
+        commands,
+        host.snapshot().settings.floating_mic_offset,
+        crate::app_settings::save_floating_mic_offset,
+    );
+    let host = host.clone();
+    std::thread::Builder::new()
+        .name("hex-floating-mic".into())
+        .spawn(move || {
+            use std::sync::atomic::Ordering;
+            let mut visible = None;
+            let mut recording = None;
+            let mut offset = None;
+            while !shutdown.load(Ordering::Relaxed) {
+                for command in receiver.try_iter() {
+                    match command {
+                        FloatingMicCommand::ToggleDictation => {
+                            if let Err(error) = host.toggle_dictation() {
+                                tracing::warn!(%error, "floating mic could not toggle dictation");
+                            }
+                        }
+                        FloatingMicCommand::Hide => {
+                            crate::app_settings::save_floating_mic_hud(false);
+                            let _ = host.request(crate::linux::app::HostRequest::ReloadSettings);
+                            floating_mic.set_visible(false);
+                            visible = Some(false);
+                        }
+                    }
+                }
+                let snapshot = host.snapshot();
+                let visible_now = snapshot.settings.floating_mic_hud;
+                if visible != Some(visible_now) {
+                    floating_mic.set_visible(visible_now);
+                    visible = Some(visible_now);
+                }
+                let recording_now =
+                    snapshot.desktop.activity.state.is_some_and(|state| {
+                        state == crate::desktop::events::VoiceState::Dictating
+                    });
+                if recording != Some(recording_now) {
+                    floating_mic.set_recording(recording_now);
+                    recording = Some(recording_now);
+                }
+                let offset_now = snapshot.settings.floating_mic_offset;
+                if offset != Some(offset_now) {
+                    floating_mic.set_offset(offset_now);
+                    offset = Some(offset_now);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+        })
+        .expect("could not start the floating mic thread");
+}

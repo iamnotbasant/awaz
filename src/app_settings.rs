@@ -34,6 +34,7 @@ mod server;
 pub(crate) use persistence::LaunchLoad;
 pub(crate) use persistence::LaunchNote;
 mod shortcut_repair;
+mod silence;
 mod slots;
 mod storage;
 mod typing_speed;
@@ -47,7 +48,6 @@ pub use dictation_defaults::{
 pub use dictation_processing::{
     DictationMode, DictationPostProcessing, DictationProcessingSettings,
 };
-pub use extra_shortcuts::*;
 pub use hotkeys::*;
 pub use labs::*;
 pub use meeting_folder::default_meeting_output_folder;
@@ -70,6 +70,7 @@ pub use storage::{save_recordings, save_transcripts};
 pub use typing_speed::{
     DEFAULT_TYPING_WPM, MAX_TYPING_WPM, MIN_TYPING_WPM, clamp as clamp_typing_wpm,
 };
+pub use {extra_shortcuts::*, silence::SilenceAutoStop};
 
 const DEFAULT_RECORDING_DUCK_VOLUME: f32 = 0.2;
 const DEFAULT_DOUBLE_TAP_LOCK: bool = true;
@@ -200,47 +201,6 @@ pub enum IndicatorPosition {
 #[cfg(test)]
 impl IndicatorPosition {
     pub const ALL: [Self; 3] = [Self::Top, Self::Bottom, Self::Hidden];
-}
-
-/// How long a dictation may sit silent before it ends itself and
-/// transcribes: OFF by default, so mid-sentence pauses never cut one.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-pub enum SilenceAutoStop {
-    #[default]
-    #[serde(rename = "off")]
-    Off,
-    #[serde(rename = "3s")]
-    Secs3,
-    #[serde(rename = "5s")]
-    Secs5,
-    #[serde(rename = "10s")]
-    Secs10,
-}
-
-impl SilenceAutoStop {
-    pub const ALL: [Self; 4] = [Self::Off, Self::Secs3, Self::Secs5, Self::Secs10];
-
-    /// The silence, in whole seconds, that ends a dictation; `None` is OFF.
-    /// Only the Windows and Linux dictation loops read this; macOS has no
-    /// chunk hook to feed a silence watch.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    pub const fn seconds(self) -> Option<u64> {
-        match self {
-            Self::Off => None,
-            Self::Secs3 => Some(3),
-            Self::Secs5 => Some(5),
-            Self::Secs10 => Some(10),
-        }
-    }
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Off => "Off",
-            Self::Secs3 => "3 seconds",
-            Self::Secs5 => "5 seconds",
-            Self::Secs10 => "10 seconds",
-        }
-    }
 }
 
 /// Which release-service channel a direct install updates from
@@ -426,12 +386,10 @@ pub struct AppSettings {
     /// How long kept dictation audio recordings are retained.
     #[serde(default = "storage::default_recording_retention")]
     pub recording_retention: crate::history::HistoryRetention,
-    /// Whether the floating mic button shows over every app; tapping it
-    /// starts or stops dictation.
+    /// Whether the floating mic button shows over every app.
     #[serde(default)]
     pub floating_mic_hud: bool,
-    /// Where the floating mic button rests, as its offset in points from
-    /// the top-right corner it was dragged from.
+    /// Where the floating mic button rests, as an offset in points from the top-right corner.
     #[serde(default)]
     pub floating_mic_offset: (f32, f32),
     /// How long a dictation may sit silent before it ends itself.

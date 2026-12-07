@@ -326,6 +326,7 @@ mod tests {
                 "status",
                 "show",
                 "paste-last",
+                "floating-mic",
                 "models",
                 model_id.as_str(),
                 "toggle",
