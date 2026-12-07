@@ -66,6 +66,7 @@ mod platform_settings;
 mod practice;
 mod profile;
 mod scenes;
+mod scenes_awaz;
 #[cfg(hex_capture)]
 mod scrawl;
 #[cfg(hex_capture)]

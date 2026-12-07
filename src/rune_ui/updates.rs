@@ -5,9 +5,9 @@
 use rune::{El, col, row, text};
 
 use super::controls::{ButtonKind, CardRow, Paint, button, card, icon_row, section, status_dot};
+use super::host::Request;
 use super::icons::{DOWNLOAD, REFRESH, SPARKLES};
 use super::lists::{Tone, section_label, status_pill, tone_tag};
-use super::host::Request;
 use super::{Pane, Ui, scroll_body};
 use crate::desktop::host::{DesktopAction, DesktopUpdateStatus};
 use crate::desktop::i18n::{tr, tr_fill};
@@ -45,9 +45,9 @@ pub(super) fn parse_changelog(markdown: &str) -> Vec<ReleaseEntry> {
             continue;
         };
         if let Some(bullet) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
-            let clean = bullet.trim();
+            let clean = bullet.trim().replace("**", "").replace('`', "");
             if !clean.is_empty() {
-                current.bullets.push(clean.to_owned());
+                current.bullets.push(clean);
             }
         }
     }
@@ -173,7 +173,11 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
         },
     );
 
-    let mut action_row = row().key("updates-action-row").gap(8.0).center_y().child(badge);
+    let mut action_row = row()
+        .key("updates-action-row")
+        .gap(8.0)
+        .center_y()
+        .child(badge);
     if let Some(dl_btn) = primary_action {
         action_row = action_row.child(dl_btn);
     }
@@ -272,11 +276,7 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
             col()
                 .key(format!("release-{idx}"))
                 .gap(4.0)
-                .child(section_label(
-                    p,
-                    &format!("release-{idx}-title"),
-                    &heading,
-                ))
+                .child(section_label(p, &format!("release-{idx}-title"), &heading))
                 .child(card(p, &format!("release-{idx}-card"), bullet_items)),
         );
     }

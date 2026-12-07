@@ -126,7 +126,10 @@ pub(crate) fn record_panic_to(
         os: std::env::consts::OS.to_owned(),
         arch: std::env::consts::ARCH.to_owned(),
         timestamp_ms,
-        thread: std::thread::current().name().unwrap_or("unnamed").to_owned(),
+        thread: std::thread::current()
+            .name()
+            .unwrap_or("unnamed")
+            .to_owned(),
         error: truncate_chars(error.trim(), MAX_ERROR_CHARS),
         backtrace: truncate_chars(backtrace.trim(), MAX_BACKTRACE_CHARS),
         acknowledged: false,
@@ -211,7 +214,10 @@ pub(crate) fn github_issue_url(
             "- **Version:** {}\n- **Platform:** {} ({})\n- **Thread:** {}\n- **Timestamp (ms):** {}\n",
             crash.version, crash.os, crash.arch, crash.thread, crash.timestamp_ms
         ));
-        body.push_str(&format!("\n```\n{}\n```\n", truncate_chars(&crash.error, 400)));
+        body.push_str(&format!(
+            "\n```\n{}\n```\n",
+            truncate_chars(&crash.error, 400)
+        ));
         if !crash.backtrace.is_empty() {
             body.push_str(&format!(
                 "\n<details>\n<summary>Stack trace</summary>\n\n```\n{}\n```\n</details>\n",

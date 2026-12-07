@@ -189,11 +189,10 @@ pub(super) fn model_section(
     if !selected {
         return section(p, key, title, rows);
     }
-    let accent_bg = p
-        .k
-        .c
-        .bg_base
-        .mix(p.accent(), if p.k.dark { 0.10 } else { 0.06 });
+    let accent_bg =
+        p.k.c
+            .bg_base
+            .mix(p.accent(), if p.k.dark { 0.10 } else { 0.06 });
     let surface = card(p, "card", rows)
         .fill(accent_bg)
         .border(2.0, p.accent())
@@ -712,7 +711,15 @@ fn whisper_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             .into(),
         );
         rows.push(nested(groq_usage_row(ui, p)).into());
-        rows.push(nested(remove_builtin_card_row(ui, p, ModelCard::Whisper, "whisper")).into());
+        rows.push(
+            nested(remove_builtin_card_row(
+                ui,
+                p,
+                ModelCard::Whisper,
+                "whisper",
+            ))
+            .into(),
+        );
     }
     model_section(p, "whisper-models-section", tr("Whisper"), active, rows)
 }
@@ -921,28 +928,26 @@ fn remove_builtin_card_row(ui: &Ui, p: Paint, card_kind: ModelCard, slug: &'stat
                 if ui.server.builtin_delete_armed == Some(card_kind) {
                     ui.server.builtin_delete_armed = None;
                     ui.server.expanded = None;
-                    ui.update(|s| {
-                        match card_kind {
-                            ModelCard::Groq => {
-                                s.server.groq_added = false;
-                                if s.server.provider == DictationProvider::Groq {
-                                    s.server.provider = DictationProvider::Local;
-                                }
+                    ui.update(|s| match card_kind {
+                        ModelCard::Groq => {
+                            s.server.groq_added = false;
+                            if s.server.provider == DictationProvider::Groq {
+                                s.server.provider = DictationProvider::Local;
                             }
-                            ModelCard::Gemini => {
-                                s.server.gemini_added = false;
-                                if s.server.provider == DictationProvider::Gemini {
-                                    s.server.provider = DictationProvider::Local;
-                                }
-                            }
-                            ModelCard::Whisper => {
-                                s.server.whisper_added = false;
-                                if s.server.provider == DictationProvider::Whisper {
-                                    s.server.provider = DictationProvider::Local;
-                                }
-                            }
-                            ModelCard::Local | ModelCard::Server => {}
                         }
+                        ModelCard::Gemini => {
+                            s.server.gemini_added = false;
+                            if s.server.provider == DictationProvider::Gemini {
+                                s.server.provider = DictationProvider::Local;
+                            }
+                        }
+                        ModelCard::Whisper => {
+                            s.server.whisper_added = false;
+                            if s.server.provider == DictationProvider::Whisper {
+                                s.server.provider = DictationProvider::Local;
+                            }
+                        }
+                        ModelCard::Local | ModelCard::Server => {}
                     });
                 } else {
                     ui.server.builtin_delete_armed = Some(card_kind);

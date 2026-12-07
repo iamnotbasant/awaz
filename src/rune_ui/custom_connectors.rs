@@ -184,7 +184,10 @@ fn custom_card_header(
 }
 
 fn custom_check_row(ui: &Ui, p: Paint, id: &str) -> El {
-    let checking = matches!(ui.server.custom_checks.get(id), Some(CheckState::Checking(_)));
+    let checking = matches!(
+        ui.server.custom_checks.get(id),
+        Some(CheckState::Checking(_))
+    );
     let state = ui
         .server
         .custom_checks

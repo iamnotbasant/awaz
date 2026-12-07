@@ -60,7 +60,12 @@ pub(super) fn compute(entries: &[HistoryEntry], reference_ms: u64) -> LocalStati
         {
             cleaned_count += 1;
         }
-        if let Some(model) = entry.model.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+        if let Some(model) = entry
+            .model
+            .as_deref()
+            .map(str::trim)
+            .filter(|m| !m.is_empty())
+        {
             *model_map.entry(model.to_owned()).or_insert(0) += 1;
         }
         if let Some(d) = local_date(i64::try_from(entry.timestamp_ms).unwrap_or(0)) {
@@ -245,7 +250,12 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
     ));
 
     if !stats.model_counts.is_empty() {
-        let max = stats.model_counts.first().map(|(_, c)| *c).unwrap_or(1).max(1) as f32;
+        let max = stats
+            .model_counts
+            .first()
+            .map(|(_, c)| *c)
+            .unwrap_or(1)
+            .max(1) as f32;
         let model_rows: Vec<El> = stats
             .model_counts
             .iter()
@@ -266,14 +276,22 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
                             .truncate(),
                     )
                     .child(Progress::new(Some(frac)).build(p.k).grow(1.0))
-                    .child(stat_value(p, &format!("stats-model-count-{idx}"), count.to_string()))
+                    .child(stat_value(
+                        p,
+                        &format!("stats-model-count-{idx}"),
+                        count.to_string(),
+                    ))
             })
             .collect();
         content = content.child(
             col()
                 .key("stats-models-wrap")
                 .gap(6.0)
-                .child(section_label(p, "stats-models-title", tr("By speech model")))
+                .child(section_label(
+                    p,
+                    "stats-models-title",
+                    tr("By speech model"),
+                ))
                 .child(super::controls::card(p, "stats-models-card", model_rows)),
         );
     } else {

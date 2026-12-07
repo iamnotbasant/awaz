@@ -74,7 +74,9 @@ pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
         (CleanupOutcomeKind::Failed, Some(err)) => {
             tr_fill("Last dictation fell back to raw text: {}", err)
         }
-        (CleanupOutcomeKind::Cleaned, _) => tr_fill("Provider: {} · Last cleaned OK", provider_label),
+        (CleanupOutcomeKind::Cleaned, _) => {
+            tr_fill("Provider: {} · Last cleaned OK", provider_label)
+        }
         _ if enabled => tr_fill("Provider: {} · Waiting for next dictation", provider_label),
         _ => tr("Cleanup is currently off").to_owned(),
     };

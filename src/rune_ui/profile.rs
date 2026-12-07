@@ -104,7 +104,13 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             "profile-identity-card",
             &USER,
             &display_name,
-            Some(tr_fill("Awaz v{} · Local voice appliance", env!("CARGO_PKG_VERSION")).as_str()),
+            Some(
+                tr_fill(
+                    "Awaz v{} · Local voice appliance",
+                    env!("CARGO_PKG_VERSION"),
+                )
+                .as_str(),
+            ),
             status_pill(p, "profile-local-badge", tr("Local"), Tone::Success),
         )
         .into(),

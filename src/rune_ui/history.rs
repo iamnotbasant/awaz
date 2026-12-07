@@ -1034,7 +1034,10 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if let Some(model) = model_label(entry.model.as_deref(), entry.language.as_deref()) {
         facts.push((tr("Speech model"), model));
     }
-    facts.push((tr("Date & time"), details::format_local_datetime(entry.timestamp_ms)));
+    facts.push((
+        tr("Date & time"),
+        details::format_local_datetime(entry.timestamp_ms),
+    ));
     facts.push((tr("Latency"), latency));
     // A failed entry has no text: show the exact error instead of a blank body.
     let body_text = if entry.kind == HistoryKind::Failed {
@@ -1108,10 +1111,14 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         .shrink()
         .child(ld::card_header(
             ld::card_title(p, tr(entry.kind.label())),
-            vec![
-                ld::meta_text(p, &event_age(entry.timestamp_ms)),
-                ld::meta_text(p, &details::format_local_datetime(entry.timestamp_ms)),
-            ],
+            vec![ld::meta_text(
+                p,
+                &format!(
+                    "{} · {}",
+                    event_age(entry.timestamp_ms),
+                    details::format_local_datetime(entry.timestamp_ms)
+                ),
+            )],
             actions,
         ))
         .children(confirm)

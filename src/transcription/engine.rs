@@ -1528,15 +1528,14 @@ impl Worker {
         // remote provider instead of a local model (never fall back).
         if crate::server_transcription::is_remote_dictation() {
             let language = crate::app_settings::transcription_selection().1.language;
-            let result = crate::server_transcription::transcribe_remote_clip_samples_raw(
-                &clip, &language,
-            )
-            .map(|text| Transcribed {
-                model: None,
-                text: text.trim().to_string(),
-                source,
-                finish_ms: started.elapsed().as_millis() as u64,
-            });
+            let result =
+                crate::server_transcription::transcribe_remote_clip_samples_raw(&clip, &language)
+                    .map(|text| Transcribed {
+                        model: None,
+                        text: text.trim().to_string(),
+                        source,
+                        finish_ms: started.elapsed().as_millis() as u64,
+                    });
             job.finish(result);
             return;
         }

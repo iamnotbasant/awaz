@@ -1256,6 +1256,13 @@ pub(super) const SCENES: &[Scene] = &[
         onboarding::mac_fixture(ui, onboarding::MacStep::Done);
         onboarding_kit::live::fixture(ui, Page::Ready);
     }),
+    ("awaz-models", scenes_awaz::models),
+    ("awaz-cleanup", scenes_awaz::cleanup),
+    ("awaz-history", scenes_awaz::history),
+    ("awaz-storage", scenes_awaz::storage),
+    ("awaz-updates", scenes_awaz::updates),
+    ("awaz-statistics", scenes_awaz::statistics),
+    ("awaz-profile", scenes_awaz::profile),
 ];
 
 /// The Annotate pane with captures `enabled`, a 3-day video retention, and
@@ -1449,6 +1456,10 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
         editing: false,
     });
     ui
+}
+
+pub(super) fn mac_fixture_pub() -> Ui {
+    mac_fixture()
 }
 
 /// Labs with a few labs on: every store scene's fixture, so a lab reads

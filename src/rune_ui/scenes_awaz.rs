@@ -1,0 +1,175 @@
+//! Headless screenshot fixtures for Awaz 1.2.7 verification (`--snap`).
+
+use super::*;
+use crate::app_settings::{CleanupProvider, DictationProvider};
+use crate::crash_report::{CrashReport, ReportCategory};
+use crate::history::{
+    CleanupOutcomeKind, CleanupRecord, HistoryEntry, HistoryKind, HistoryRetention, now_ms,
+};
+
+fn sample_entries() -> Vec<HistoryEntry> {
+    let now = now_ms();
+    let day = 86_400_000u64;
+    vec![
+        HistoryEntry {
+            cancelled: false,
+            id: 103,
+            timestamp_ms: now.saturating_sub(120_000),
+            kind: HistoryKind::Dictation,
+            application: Some("Notes".into()),
+            raw_text: "um please schedule the design review for tomorrow at ten".into(),
+            final_text: "Please schedule the design review for tomorrow at 10:00 AM.".into(),
+            processing: None,
+            audio_ms: 5_200,
+            inference_ms: 190,
+            total_ms: 610,
+            recording_bytes: 0,
+            model: Some("Gemini — gemini-2.5-flash".into()),
+            error: None,
+            language: Some("en".into()),
+            text_ms: None,
+            versions: Vec::new(),
+            cleanup: Some(CleanupRecord {
+                kind: CleanupOutcomeKind::Cleaned,
+                provider: Some("Gemini".into()),
+                error: None,
+            }),
+        },
+        HistoryEntry {
+            cancelled: false,
+            id: 102,
+            timestamp_ms: now.saturating_sub(day + 600_000),
+            kind: HistoryKind::Dictation,
+            application: Some("Terminal".into()),
+            raw_text: "cargo test locked bin awaz".into(),
+            final_text: "cargo test locked bin awaz".into(),
+            processing: None,
+            audio_ms: 3_100,
+            inference_ms: 140,
+            total_ms: 480,
+            recording_bytes: 0,
+            model: Some("Grok — Whisper".into()),
+            error: None,
+            language: Some("en".into()),
+            text_ms: None,
+            versions: Vec::new(),
+            cleanup: Some(CleanupRecord {
+                kind: CleanupOutcomeKind::Failed,
+                provider: Some("Groq".into()),
+                error: Some("Rate limit reached — returned raw transcript".into()),
+            }),
+        },
+        HistoryEntry {
+            cancelled: false,
+            id: 101,
+            timestamp_ms: now.saturating_sub(2 * day + 900_000),
+            kind: HistoryKind::Dictation,
+            application: Some("Editor".into()),
+            raw_text: "ship release notes and checksums after ci passes".into(),
+            final_text: "Ship release notes and checksums after CI passes.".into(),
+            processing: None,
+            audio_ms: 4_400,
+            inference_ms: 165,
+            total_ms: 530,
+            recording_bytes: 0,
+            model: Some("Gemini — gemini-2.5-flash".into()),
+            error: None,
+            language: Some("en".into()),
+            text_ms: None,
+            versions: Vec::new(),
+            cleanup: Some(CleanupRecord {
+                kind: CleanupOutcomeKind::Cleaned,
+                provider: Some("Gemini".into()),
+                error: None,
+            }),
+        },
+    ]
+}
+
+fn base_awaz_ui(ui: &mut Ui) {
+    *ui = super::scenes::mac_fixture_pub();
+    ui.settings.profile_name = "Basant".into();
+    ui.profile_name = rune::TextEdit::new("Basant");
+    ui.settings.save_transcripts = true;
+    ui.settings.save_recordings = true;
+    ui.settings.history_retention = HistoryRetention::Quarter;
+    ui.settings.recording_retention = HistoryRetention::Month;
+    ui.history.entries = sample_entries();
+    ui.history.selected = Some(103);
+    ui.history.details_expanded = true;
+}
+
+pub(super) fn models(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::Models;
+    ui.settings.set_dictation_provider(DictationProvider::Groq);
+    ui.settings.server.groq_added = true;
+    ui.server.address = rune::TextEdit::new("https://awaz.example.workers.dev");
+    ui.server.groq_api_key = rune::TextEdit::new("gsk_masked_fixture_key");
+    ui.server.local_probe = general::server::ProbeDot::Ok;
+    ui.server.server_probe = general::server::ProbeDot::Ok;
+    ui.server.groq_probe = general::server::ProbeDot::Ok;
+    ui.server.expanded = Some(general::server::ModelCard::Groq);
+}
+
+pub(super) fn cleanup(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::AiCleanup;
+    ui.settings.server.cleanup_enabled = true;
+    ui.settings.server.cleanup_provider = CleanupProvider::Gemini;
+    ui.server.gemini_api_key = rune::TextEdit::new("AIza_masked_fixture");
+}
+
+pub(super) fn history(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::History;
+}
+
+pub(super) fn storage(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::General;
+    ui.settings.set_dictation_provider(DictationProvider::Groq);
+    ui.settings.server.cleanup_enabled = true;
+    ui.settings.server.cleanup_provider = CleanupProvider::Gemini;
+}
+
+pub(super) fn updates(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::Updates;
+    if let Some(view) = &mut ui.view {
+        view.update_status = DesktopUpdateStatus::Available;
+        view.update_notes = Some(crate::desktop::host::UpdateNotes {
+            items: vec![
+                "Selected model card border & status badge".into(),
+                "AI cleanup outcome badge + raw/cleaned diff".into(),
+                "Statistics, Profile, and GitHub crash reporting".into(),
+            ],
+            url: "https://github.com/iamnotbasant/awaz/releases/latest".into(),
+            version: Some("1.2.8".into()),
+        });
+    }
+}
+
+pub(super) fn statistics(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::Statistics;
+}
+
+pub(super) fn profile(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::Profile;
+    ui.server.access_key = rune::TextEdit::new("masked_access_key");
+    ui.server.groq_api_key = rune::TextEdit::new("gsk_masked_fixture_key");
+    ui.server.gemini_api_key = rune::TextEdit::new("AIza_masked_fixture");
+    ui.report_category = ReportCategory::Crash;
+    ui.crash_report = Some(CrashReport {
+        version: "1.1.7".into(),
+        os: "windows".into(),
+        arch: "x86_64".into(),
+        timestamp_ms: now_ms().saturating_sub(3_600_000),
+        thread: "main".into(),
+        error: "sample panic recorded in crash-latest.json".into(),
+        backtrace: String::new(),
+        acknowledged: false,
+    });
+}

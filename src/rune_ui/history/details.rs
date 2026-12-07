@@ -49,7 +49,9 @@ impl HistoryPane {
     }
 
     pub(in crate::rune_ui) fn latest_cleanup(&self) -> Option<CleanupRecord> {
-        self.store()?.latest_cleanup()
+        self.store()
+            .and_then(|store| store.latest_cleanup())
+            .or_else(|| self.entries.iter().find_map(|e| e.cleanup.clone()))
     }
 
     pub(super) fn poll_export(&mut self) -> bool {
@@ -202,9 +204,15 @@ pub(super) fn export_button(ui: &Ui, p: Paint, id: u64) -> El {
     } else {
         tr("Export TXT")
     };
-    button(p, "history-export", label, ButtonKind::Secondary, move |ui, _| {
-        start_export(ui, id);
-    })
+    button(
+        p,
+        "history-export",
+        label,
+        ButtonKind::Secondary,
+        move |ui, _| {
+            start_export(ui, id);
+        },
+    )
 }
 
 pub(super) fn expand_toggle_button(ui: &Ui, p: Paint) -> El {
@@ -249,10 +257,13 @@ pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
 
     let mut content = col()
         .key("cleanup-detail-card")
+        .px(14.0)
+        .py(10.0)
         .gap(10.0)
         .child(
             row()
                 .key("cleanup-detail-head")
+                .flex_wrap()
                 .justify_between()
                 .center_y()
                 .gap(8.0)
@@ -261,7 +272,9 @@ pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
                     text(delta_summary)
                         .key("cleanup-word-delta")
                         .font(p.tabular(p.meta()))
-                        .color(p.muted()),
+                        .color(p.muted())
+                        .shrink()
+                        .wrap(),
                 ),
         );
 
@@ -393,7 +406,10 @@ pub(super) fn progress_and_timeline(p: Paint, entry: &HistoryEntry) -> El {
 
     let progress_row = row()
         .key("history-progress-row")
+        .px(14.0)
+        .py(10.0)
         .gap(12.0)
+        .flex_wrap()
         .center_y()
         .child(
             Progress::new(Some(bar_fraction))
@@ -422,7 +438,11 @@ pub(super) fn progress_and_timeline(p: Paint, entry: &HistoryEntry) -> El {
             col()
                 .key("history-timeline-wrap")
                 .gap(6.0)
-                .child(section_label(p, "timeline-label", tr("Processing pipeline")))
+                .child(section_label(
+                    p,
+                    "timeline-label",
+                    tr("Processing pipeline"),
+                ))
                 .child(timeline),
         )
 }
@@ -516,6 +536,9 @@ mod tests {
         assert_eq!(word_count(&entry.raw_text), 3);
         assert_eq!(word_count(&entry.final_text), 2);
         let dt = format_local_datetime(entry.timestamp_ms);
-        assert!(dt.contains(" · "), "expected formatted date · time, got {dt}");
+        assert!(
+            dt.contains(" · "),
+            "expected formatted date · time, got {dt}"
+        );
     }
 }

@@ -822,7 +822,10 @@ fn run_github(shared: &Shared) {
                         url: url.clone(),
                         version: Some(clean_version),
                     });
-                    (Phase::Available(Available::Download { url }), CHECK_INTERVAL)
+                    (
+                        Phase::Available(Available::Download { url }),
+                        CHECK_INTERVAL,
+                    )
                 }
                 Ok(_) => {
                     failures = 0;
@@ -1867,8 +1870,7 @@ mod tests {
             "focusing when idle with no prior check requests one"
         );
         lock(&updater.shared.core).check_requested = false;
-        lock(&updater.shared.core).last_check =
-            Some(("stable".into(), std::time::Instant::now()));
+        lock(&updater.shared.core).last_check = Some(("stable".into(), std::time::Instant::now()));
         updater.window_focused();
         assert!(
             !lock(&updater.shared.core).check_requested,
