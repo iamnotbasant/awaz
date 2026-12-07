@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn github_issue_url_prefills_category_label_and_crash_without_tokens() {
         let report = CrashReport {
-            version: "1.2.7".into(),
+            version: "1.3.1".into(),
             os: "windows".into(),
             arch: "x86_64".into(),
             timestamp_ms: 1_700_000_000,

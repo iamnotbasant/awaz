@@ -1,4 +1,4 @@
-//! Awaz 1.2.7 UI strings (Models selected state, AI Cleanup indicator, History
+//! Awaz 1.3.1 UI strings (Models selected state, AI Cleanup indicator, History
 //! diff/details/timeline/export, Storage retention, Updates, Crash reporting,
 //! Profile, and Statistics) across all interface languages.
 

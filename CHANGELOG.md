@@ -1,19 +1,23 @@
 # Changelog
 
-## 1.2.7
+## 1.3.1
 
-Bite-style versioning: `1.1.7 + 10` changes = `1.2.7` (single digit per field, carry at 10; failed CI retries never consume a version).
+Bite-style versioning: `1.1.7 + 14` changes = `1.3.1` (single digit per field, carry at 10; failed CI retries never consume a version).
 
 - **Selected model card visual clarity & responsive buttons (§1):** the active model card now stands out at a glance with a 2 px accent border, subtle accent fill tint, and a **Selected** checkmark pill; General › Speech model shows a green active status dot beside the model name, disabled actions grey cleanly while busy, and custom/built-in card Delete buttons ask to confirm cleanly with zero dead controls.
 - **Post-dictation AI cleanup indicator (§2):** every dictation records its exact cleanup outcome (`Cleaned with Gemini`, `Cleaned with Groq`, `Cleanup off`, or fail-open `Cleanup failed — raw text shown`), surfacing it in the HUD notice, General's AI Cleanup status row, and the AI Cleanup pane.
 - **Cleanup Before/After diff in History (§3):** every History row displays its cleanup badge, and the detail view shows **Before (raw)** vs **After (cleaned)** transcripts with a `"N words → M words"` summary (or exact fail-open error notice if cleanup failed).
 - **Expandable full History details + TXT export (§4):** tapping **Expand details** / **Collapse details** reveals full transcription metadata (exact local `YYYY-MM-DD · HH:MM:SS` timestamp, model/provider, audio length, inference/total timing) and adds **Export TXT** beside **Copy** and **Delete**.
 - **Settings › Storage & per-type retention (§5):** added separate **Save transcripts** and **Save audio recordings** switches (OFF stores nothing), separate retention selectors for transcripts (`7 / 30 / 90 / 365 days / Forever`) and recordings (`7 / 30 / 90 days / Forever`), live disk usage breakdown, and explicit confirmation (`Delete expired` / `Keep for now`) instead of silent startup pruning.
-- **In-app GitHub Releases checker & Updates page replacing Quit (§6):** wired `updater` to GitHub Releases (`iamnotbasant/awaz`), surfaced sidebar update availability banners/release notes, and replaced the footer **Quit Awaz** button with **Updates** opening the bundled offline changelog (`1.2.7` down to `1.0.0`) with **Download** and **Check for updates**.
+- **In-app GitHub Releases checker & Updates page replacing Quit (§6):** wired `updater` to GitHub Releases (`iamnotbasant/awaz`), surfaced sidebar update availability banners/release notes, and replaced the footer **Quit Awaz** button with **Updates** opening the bundled offline changelog (`1.3.1` down to `1.0.0`) with **Download** and **Check for updates**.
 - **Local crash reports & token-free GitHub issue reporting (§7):** panic handler saves owner-only `crash-latest.json` locally and displays a next-launch recovery banner (`Last time crash hua / unexpected error`) with one-click **Dismiss** or prefilled GitHub issue URL (`Crash` / `Dictation` / `Cleanup` / `UI` / `Other` labels, zero stored tokens).
 - **Local Profile pane (§8):** added **Profile** to the sidebar with an editable local name persisted to `settings.json`, Awaz version identity, live status dots for Sarvam / Grok / Gemini / custom connectors, About/repo links, and integrated issue reporting — no login or account required.
 - **Theme-matched Statistics pane (§9):** added **Statistics** showing strictly real local History metrics (total dictations, today/week/month counts, total audio minutes, average words/dictation, most used model breakdown bars, AI cleanups applied, and active day streak; displays `"—"` when unrecorded).
 - **History animations, audio pace bar & pipeline timeline (§10):** added smooth row insert/remove transitions and animated collapsible detail folds without delaying hover/selection, a visual dictation duration/WPM progress bar, and a 3-step `1. Dictated → 2. AI Cleanup → 3. Saved` timeline.
+- **History export in TXT, SRT & Markdown, single or multi-select (§14.1):** the detail view and the multi-select card now export in all three formats — TXT (metadata + transcript + raw), SRT (one timed cue per dictation, sequential for several), and Markdown (one section per dictation) — through the save dialog, oldest first for several entries.
+- **Floating mic HUD (§14.2):** a Settings toggle shows a small always-on-top mic button over every app; tapping it starts or stops dictation (same as the hotkey toggle), dragging moves it anywhere and it stays there, its close button hides it, and the tray menu brings it back. The button shows a live recording state while dictating.
+- **Silence auto-stop (§14.3):** while dictating, a silence of 3 s / 5 s / 10 s after speech ends the recording and transcribes at once; **OFF by default**, so mid-sentence pauses never cut a dictation. It watches the live microphone level, never the saved audio.
+- **Settings backup Export / Import (§14.4):** Settings › Backup exports every setting to one JSON file and imports it back; API keys are **never** in the backup — they stay in the Credential Manager, so after a reinstall the settings return at once and only the keys need re-entering.
 
 ## 1.1.7
 
