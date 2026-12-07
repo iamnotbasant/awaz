@@ -153,6 +153,12 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
             super::models_pane::on_open(ui);
         },
     );
+    let ready_picker = row()
+        .key("transcription-selected")
+        .gap(6.0)
+        .center_y()
+        .child(super::controls::status_dot(p.success()))
+        .child(picker_button.clone());
     // A model whose file is already here is checked, not downloaded: say
     // that instead of showing a download bar at zero.
     let checking = ui.view.as_ref().and_then(|view| {
@@ -214,7 +220,7 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
             };
             (Some(description), controls.child(picker_button))
         }
-        (None, _) => (s::transcription_status(ui, p), picker_button),
+        (None, _) => (s::transcription_status(ui, p), ready_picker),
     };
 
     rows.push(
@@ -228,6 +234,7 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         )
         .into(),
     );
+    rows.push(super::ai_cleanup::general_status_row(ui, p));
     let vocabulary_note = super::vocabulary::unused_note(ui);
     rows.push(
         icon_row(

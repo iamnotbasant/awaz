@@ -68,6 +68,8 @@ pub(in crate::rune_ui) struct ServerPane {
     pub(in crate::rune_ui) gemini_probed_once: bool,
     /// Which model card is currently expanded for editing in Models.
     pub(in crate::rune_ui) expanded: Option<ModelCard>,
+    /// Built-in added card (Groq/Gemini/Whisper) whose Delete button is armed.
+    pub(in crate::rune_ui) builtin_delete_armed: Option<ModelCard>,
     /// Live session-only probe status for custom connectors, by id.
     pub(in crate::rune_ui) custom_checks: HashMap<String, CheckState>,
     pub(in crate::rune_ui) custom_probes: HashMap<String, ProbeDot>,
@@ -125,6 +127,7 @@ impl ServerPane {
             groq_probed_once: false,
             gemini_probed_once: false,
             expanded: None,
+            builtin_delete_armed: None,
             custom_checks: HashMap::new(),
             custom_probes: HashMap::new(),
             custom_probed_once: HashSet::new(),

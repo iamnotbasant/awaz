@@ -12,14 +12,105 @@ use super::controls::{
 };
 use super::general::quiet_select;
 use super::icons::{GLOBE, SPARKLES, TERMINAL};
+use super::lists::{Tone, status_pill, tone_tag};
 use super::models_pane::{current_usage, field_with_copy_row, open_external};
 use super::overlays::Menu;
 use super::{Pane, Ui, scroll_body};
 use crate::app_settings::CleanupProvider;
-use crate::desktop::i18n::tr;
+use crate::desktop::i18n::{tr, tr_fill};
+use crate::history::{CleanupOutcomeKind, CleanupRecord};
 
 const AI_STUDIO_URL: &str = "https://aistudio.google.com/";
 const GROQ_CONSOLE_URL: &str = "https://console.groq.com/";
+
+/// Renders the cleanup status badge ("Cleaned with Gemini", "Cleanup off", or
+/// "Cleanup failed — raw text shown").
+pub(super) fn cleanup_badge(p: Paint, key: &str, record: &CleanupRecord) -> El {
+    match record.kind {
+        CleanupOutcomeKind::Cleaned => {
+            let label = match record.provider.as_deref() {
+                Some(provider) => tr_fill("Cleaned with {}", provider),
+                None => tr("Cleaned").to_owned(),
+            };
+            status_pill(p, key, &label, Tone::Success)
+        }
+        CleanupOutcomeKind::Off => tone_tag(p, key, tr("Cleanup off"), Tone::Neutral),
+        CleanupOutcomeKind::Failed => {
+            tone_tag(p, key, tr("Cleanup failed — raw text shown"), Tone::Warning)
+        }
+    }
+}
+
+/// The most recent cleanup outcome from the running session or retained History.
+pub(super) fn latest_cleanup_status(ui: &Ui) -> Option<CleanupRecord> {
+    crate::server_transcription::last_cleanup().or_else(|| ui.history.latest_cleanup())
+}
+
+/// One-line AI cleanup provider + last outcome status row for General settings.
+pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
+    let provider = ui.settings.server.cleanup_provider;
+    let enabled = ui.settings.server.cleanup_enabled && provider != CleanupProvider::Off;
+    let provider_label = if enabled {
+        match provider {
+            CleanupProvider::Custom => ui
+                .settings
+                .server
+                .cleanup_custom_id
+                .as_deref()
+                .and_then(|id| ui.settings.custom_connector(id))
+                .map(|c| c.name.as_str())
+                .unwrap_or("Custom"),
+            _ => provider.label(),
+        }
+    } else {
+        "Off"
+    };
+    let record = latest_cleanup_status(ui).unwrap_or_else(|| CleanupRecord {
+        kind: CleanupOutcomeKind::Off,
+        provider: None,
+        error: None,
+    });
+    let description = match (&record.kind, &record.error) {
+        (CleanupOutcomeKind::Failed, Some(err)) => {
+            tr_fill("Last dictation fell back to raw text: {}", err)
+        }
+        (CleanupOutcomeKind::Cleaned, _) => tr_fill("Provider: {} · Last cleaned OK", provider_label),
+        _ if enabled => tr_fill("Provider: {} · Waiting for next dictation", provider_label),
+        _ => tr("Cleanup is currently off").to_owned(),
+    };
+    let dot_color = match record.kind {
+        CleanupOutcomeKind::Cleaned => p.success(),
+        CleanupOutcomeKind::Failed => p.warning(),
+        CleanupOutcomeKind::Off => {
+            if enabled {
+                p.accent()
+            } else {
+                p.muted()
+            }
+        }
+    };
+    icon_row(
+        p,
+        "general-ai-cleanup",
+        &SPARKLES,
+        tr("AI Cleanup"),
+        Some(description.as_str()),
+        rune::row()
+            .key("general-ai-cleanup-control")
+            .gap(8.0)
+            .center_y()
+            .child(super::controls::status_dot(dot_color))
+            .child(cleanup_badge(p, "general-ai-cleanup-badge", &record))
+            .child(button(
+                p,
+                "general-ai-cleanup-open",
+                tr("Configure"),
+                ButtonKind::Secondary,
+                |ui: &mut Ui, _| ui.pane = Pane::AiCleanup,
+            )),
+    )
+    .into()
+}
 
 pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let provider = ui.settings.server.cleanup_provider;
@@ -54,7 +145,42 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 .unwrap_or(0)
         }
     };
+    let last_cleanup = latest_cleanup_status(ui);
+    let last_record = last_cleanup.unwrap_or_else(|| {
+        if ui.settings.server.cleanup_enabled && provider != CleanupProvider::Off {
+            CleanupRecord {
+                kind: CleanupOutcomeKind::Off,
+                provider: None,
+                error: None,
+            }
+        } else {
+            CleanupRecord {
+                kind: CleanupOutcomeKind::Off,
+                provider: None,
+                error: None,
+            }
+        }
+    });
+    let status_desc = match (&last_record.kind, &last_record.error) {
+        (CleanupOutcomeKind::Failed, Some(err)) => {
+            Some(tr_fill("Last dictation fell back to raw text: {}", err))
+        }
+        (CleanupOutcomeKind::Cleaned, _) => Some(tr("Last dictation was cleaned").to_owned()),
+        _ if ui.settings.server.cleanup_enabled && provider != CleanupProvider::Off => {
+            Some(tr_fill("Ready with {}", provider.label()))
+        }
+        _ => Some(tr("Cleanup is currently off").to_owned()),
+    };
     let mut rows: Vec<CardRow> = vec![
+        icon_row(
+            p,
+            "ai-cleanup-status-row",
+            &SPARKLES,
+            tr("Cleanup status"),
+            status_desc.as_deref(),
+            cleanup_badge(p, "ai-cleanup-status-badge", &last_record),
+        )
+        .into(),
         icon_toggle_row(
             p,
             "ai-cleanup-toggle",

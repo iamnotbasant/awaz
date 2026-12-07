@@ -1461,6 +1461,7 @@ fn staged_update_notes_are_hidden_when_updater_is_disabled() {
         view.update_notes = Some(crate::desktop::host::UpdateNotes {
             items: ["One", "Two", "Three", "Four"].map(String::from).to_vec(),
             url: String::new(),
+            version: None,
         });
     }
     refresh(&mut rt);

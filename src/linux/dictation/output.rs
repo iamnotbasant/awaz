@@ -147,6 +147,19 @@ impl DictationOutput {
         context: crate::dictation::context::ContextSnapshot,
         by_shortcut: bool,
     ) -> Result<String> {
+        let polish = if target.processes() {
+            crate::server_transcription::maybe_polish_with_status(raw_text)
+        } else {
+            crate::server_transcription::PolishOutcome {
+                text: raw_text.clone(),
+                raw: raw_text,
+                record: crate::history::CleanupRecord {
+                    kind: crate::history::CleanupOutcomeKind::Off,
+                    provider: None,
+                    error: None,
+                },
+            }
+        };
         let processed = if target.processes() {
             let modes = self
                 .modes
@@ -154,18 +167,19 @@ impl DictationOutput {
                 .unwrap_or_else(|error| error.into_inner())
                 .clone();
             modes.process(
-                &raw_text,
+                &polish.text,
                 language,
                 &context,
                 &self.transformations,
                 crate::dictation::processor::Source::Dictation,
             )
         } else {
-            crate::dictation::processor::Processed::unchanged(raw_text.trim())
+            crate::dictation::processor::Processed::unchanged(polish.text.trim())
         };
+        let cleanup_record = polish.record.clone();
         let input = DeliveryInput {
             target,
-            raw_text,
+            raw_text: polish.raw,
             text: processed.text,
             nothing: processed.nothing,
             application: context.application,
@@ -176,6 +190,7 @@ impl DictationOutput {
             total_started: started,
             recording,
             allow_yolo: by_shortcut,
+            cleanup: Some(polish.record),
         };
         let mut adapter = LinuxOutputAdapter {
             typing,
@@ -186,7 +201,10 @@ impl DictationOutput {
         match deliver(input, self.history.as_ref(), &mut adapter).map_err(|error| eyre!(error))? {
             DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(eyre!(EMPTY_PROCESSED_ERROR)),
-            DeliveryOutcome::Delivered { text, .. } => Ok(text),
+            DeliveryOutcome::Delivered { text, .. } => {
+                crate::rune_ui::live_text::show_cleanup_status(&cleanup_record);
+                Ok(text)
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         content = content.child(s::desktop_commands(ui, p));
     }
     content = content.children(basics(ui, p, layer));
+    content = content.child(crate::rune_ui::storage::storage_section(ui, p, layer));
     content = content.child(advanced_toggle(ui, p, Pane::General));
     if advanced_open(ui, Pane::General) {
         for (key, title, rows) in [

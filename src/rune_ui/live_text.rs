@@ -301,6 +301,28 @@ pub(crate) fn show_notice(message: String, visible: Duration) {
     show_for(&message, visible);
 }
 
+/// Shows the post-dictation AI cleanup outcome on the HUD notice plate when
+/// cleanup ran or failed (failing open to raw text).
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub(crate) fn show_cleanup_status(record: &crate::history::CleanupRecord) {
+    match record.kind {
+        crate::history::CleanupOutcomeKind::Cleaned => {
+            let label = match record.provider.as_deref() {
+                Some(provider) => format!("Cleaned with {provider}"),
+                None => "Cleaned".to_owned(),
+            };
+            show_notice(label, Duration::from_secs(3));
+        }
+        crate::history::CleanupOutcomeKind::Failed => {
+            show_notice(
+                "Cleanup failed — raw text shown".to_owned(),
+                Duration::from_secs(4),
+            );
+        }
+        crate::history::CleanupOutcomeKind::Off => {}
+    }
+}
+
 fn show_for(message: &str, visible: Duration) {
     let (Some(overlay), Some(place)) = (LIVE.get(), PLACE.get().copied()) else {
         return;

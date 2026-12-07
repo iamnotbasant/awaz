@@ -26,6 +26,7 @@ use crate::transcription::models::TranscriptionModelId;
 
 mod again;
 mod audio;
+mod details;
 mod heatmap;
 mod selection;
 mod stats;
@@ -84,6 +85,14 @@ pub(super) struct HistoryPane {
     /// Labs › Copy dictation audio: the entry whose kept audio is going to
     /// the clipboard or last went there.
     pub(super) audio: Option<AudioCopy>,
+    /// User dismissed the Settings › Storage expiry confirmation for this session.
+    pub(super) expiry_snoozed: bool,
+    /// Whether the History detail drawer shows full details / metadata.
+    pub(super) details_expanded: bool,
+    /// Active Save dialog for Export (TXT).
+    pub(super) export_dialog: Option<(u64, crate::desktop::file_dialog::Pending)>,
+    /// Feedback shown briefly after exporting an entry.
+    pub(super) export_feedback: Option<(u64, String)>,
 }
 
 /// Transcribe again's chosen model and the language for this one run.
@@ -132,8 +141,13 @@ impl HistoryPane {
                 .then(|| tr("History could not be loaded.").to_string()),
             store,
             typing_wpm: crate::app_settings::DEFAULT_TYPING_WPM,
+            details_expanded: true,
             ..Self::default()
         }
+    }
+
+    pub(super) fn store(&self) -> Option<&History> {
+        self.store.as_ref()
     }
 
     /// Refreshes the bounded snapshot for the current query, and the stats.
@@ -326,6 +340,7 @@ impl HistoryPane {
                     language: None,
                     text_ms: None,
                     versions: Vec::new(),
+                    cleanup: None,
                 }
             };
         let mut rewritten = entry(
@@ -1485,6 +1500,7 @@ mod tests {
                     total_ms: 0,
                     recording: None,
                     model: None,
+                    cleanup: None,
                 })
                 .unwrap();
         }
@@ -1518,6 +1534,7 @@ mod tests {
                 total_ms: 0,
                 recording: None,
                 model: None,
+                cleanup: None,
             })
             .unwrap();
         assert!(pane.poll(true, false, true, 40));

@@ -5,12 +5,13 @@
 
 use std::time::Instant;
 
-use rune::{El, TextEdit, Tx, edit_access, row, text};
+use rune::{El, TextEdit, Tx, col, edit_access, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, TextInput};
 
 use super::controls::{
-    ButtonKind, CardRow, ModalWidth, Paint, button, card, icon_described_row, icon_row,
-    modal_panel, modal_sheet, nested, note, section, setting_row, status_dot,
+    ButtonKind, CardRow, METRICS, ModalWidth, Paint, button, button_enabled, card,
+    icon_described_row, icon_row, modal_panel, modal_sheet, nested, note, section, setting_row,
+    status_dot,
 };
 use super::general::pick_select;
 use super::general::server::{
@@ -18,7 +19,6 @@ use super::general::server::{
     start_groq_check, start_server_check,
 };
 use super::icons::{FOLDER, GLOBE, REFRESH, SPARKLES, TERMINAL, WAVE, ZAP};
-use super::lists::status_pill;
 use super::{Modal, Ui, scroll_body};
 use crate::app_settings::{DictationProvider, GroqModel, ServerScript};
 use crate::desktop::i18n::{tr, tr_fill};
@@ -152,6 +152,60 @@ pub(super) fn probe_status_text(dot: ProbeDot) -> &'static str {
     }
 }
 
+/// A "Selected" badge with a checkmark icon on the active model card.
+pub(super) fn selected_badge(p: Paint, key: &str) -> El {
+    let (_, _, ink) = (p.k.c.success.bg, p.k.c.success.border, p.success());
+    let wash = if p.k.dark { 0.18 } else { 0.14 };
+    let mut font = p.k.ty.small_medium.lh(12.0);
+    font.size = 11.5;
+    row()
+        .key(key)
+        .role("status")
+        .label(tr("Selected"))
+        .h(super::lists::PILL_H)
+        .px(8.0)
+        .gap(4.0)
+        .center_y()
+        .radius(999.0)
+        .fill(ink.alpha(wash))
+        .child(
+            rune::icon(p.k.glyph.check_small, 12.0)
+                .key("check")
+                .color(ink)
+                .a11y_hidden(),
+        )
+        .child(text(tr("Selected")).key("label").font(font).color(ink))
+}
+
+/// A model card section: draws a 2px accent border and subtle accent tint when
+/// `selected` is true so the active card stands out at a glance.
+pub(super) fn model_section(
+    p: Paint,
+    key: &str,
+    title: &str,
+    selected: bool,
+    rows: Vec<impl Into<CardRow>>,
+) -> El {
+    if !selected {
+        return section(p, key, title, rows);
+    }
+    let accent_bg = p
+        .k
+        .c
+        .bg_base
+        .mix(p.accent(), if p.k.dark { 0.10 } else { 0.06 });
+    let surface = card(p, "card", rows)
+        .fill(accent_bg)
+        .border(2.0, p.accent())
+        .padding(2.0)
+        .clip_soft(0.0);
+    col()
+        .key(key)
+        .gap(METRICS.label_gap)
+        .child(p.section_label(title).mx(METRICS.row_px))
+        .child(surface)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn model_card_header(
     p: Paint,
@@ -179,12 +233,7 @@ fn model_card_header(
                 .a11y_hidden(),
         );
     let select_btn = if selected {
-        status_pill(
-            p,
-            &format!("{key}-active"),
-            tr("In use"),
-            super::lists::Tone::Success,
-        )
+        selected_badge(p, &format!("{key}-active"))
     } else {
         button(
             p,
@@ -262,7 +311,7 @@ fn local_card(ui: &Ui, p: Paint) -> El {
             .into(),
         );
     }
-    section(p, "local-models-section", tr("Local"), rows)
+    model_section(p, "local-models-section", tr("Local"), active, rows)
 }
 
 fn server_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -406,7 +455,7 @@ fn server_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         }
         rows.push(nested(sarvam_usage_row(ui, p)).into());
     }
-    section(p, "server-models-section", tr("Sarvam"), rows)
+    model_section(p, "server-models-section", tr("Sarvam"), active, rows)
 }
 
 fn groq_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -498,8 +547,9 @@ fn groq_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             .into(),
         );
         rows.push(nested(groq_usage_row(ui, p)).into());
+        rows.push(nested(remove_builtin_card_row(ui, p, ModelCard::Groq, "groq")).into());
     }
-    section(p, "groq-models-section", tr("Grok"), rows)
+    model_section(p, "groq-models-section", tr("Grok"), active, rows)
 }
 
 fn gemini_card(ui: &Ui, p: Paint, _layer: &mut Vec<El>) -> El {
@@ -568,8 +618,9 @@ fn gemini_card(ui: &Ui, p: Paint, _layer: &mut Vec<El>) -> El {
             .into(),
         );
         rows.push(nested(gemini_usage_row(ui, p)).into());
+        rows.push(nested(remove_builtin_card_row(ui, p, ModelCard::Gemini, "gemini")).into());
     }
-    section(p, "gemini-models-section", tr("Gemini"), rows)
+    model_section(p, "gemini-models-section", tr("Gemini"), active, rows)
 }
 
 fn whisper_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -661,8 +712,9 @@ fn whisper_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             .into(),
         );
         rows.push(nested(groq_usage_row(ui, p)).into());
+        rows.push(nested(remove_builtin_card_row(ui, p, ModelCard::Whisper, "whisper")).into());
     }
-    section(p, "whisper-models-section", tr("Whisper"), rows)
+    model_section(p, "whisper-models-section", tr("Whisper"), active, rows)
 }
 
 fn sarvam_usage_row(ui: &Ui, p: Paint) -> El {
@@ -821,6 +873,7 @@ pub(super) fn check_connection_row(
     key: &'static str,
     start: fn(&mut Ui),
 ) -> El {
+    let checking = matches!(state, CheckState::Checking(_));
     let (description, color) = match state {
         CheckState::Idle => (None, p.muted()),
         CheckState::Checking(_) => (Some(tr("Checking…").to_string()), p.muted()),
@@ -833,12 +886,68 @@ pub(super) fn check_connection_row(
         &REFRESH,
         tr("Connection"),
         description.map(|copy| (copy, color)),
-        button(
+        button_enabled(
             p,
             &format!("{key}-button"),
-            tr("Check connection"),
+            if checking {
+                tr("Checking…")
+            } else {
+                tr("Check connection")
+            },
             ButtonKind::Secondary,
+            !checking,
             move |ui: &mut Ui, _| start(ui),
+        ),
+    )
+}
+
+fn remove_builtin_card_row(ui: &Ui, p: Paint, card_kind: ModelCard, slug: &'static str) -> El {
+    let armed = ui.server.builtin_delete_armed == Some(card_kind);
+    setting_row(
+        p,
+        &format!("{slug}-manage"),
+        tr("Manage"),
+        None,
+        button(
+            p,
+            &format!("{slug}-delete"),
+            if armed {
+                tr("Tap again to delete")
+            } else {
+                tr("Delete")
+            },
+            ButtonKind::Danger,
+            move |ui: &mut Ui, _| {
+                if ui.server.builtin_delete_armed == Some(card_kind) {
+                    ui.server.builtin_delete_armed = None;
+                    ui.server.expanded = None;
+                    ui.update(|s| {
+                        match card_kind {
+                            ModelCard::Groq => {
+                                s.server.groq_added = false;
+                                if s.server.provider == DictationProvider::Groq {
+                                    s.server.provider = DictationProvider::Local;
+                                }
+                            }
+                            ModelCard::Gemini => {
+                                s.server.gemini_added = false;
+                                if s.server.provider == DictationProvider::Gemini {
+                                    s.server.provider = DictationProvider::Local;
+                                }
+                            }
+                            ModelCard::Whisper => {
+                                s.server.whisper_added = false;
+                                if s.server.provider == DictationProvider::Whisper {
+                                    s.server.provider = DictationProvider::Local;
+                                }
+                            }
+                            ModelCard::Local | ModelCard::Server => {}
+                        }
+                    });
+                } else {
+                    ui.server.builtin_delete_armed = Some(card_kind);
+                }
+            },
         ),
     )
 }

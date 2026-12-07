@@ -6,16 +6,16 @@ use rune::{El, TextEdit, edit_access, row, text};
 use rune_kit::TextInput;
 
 use super::controls::{
-    ButtonKind, CardRow, ModalWidth, Paint, button, card, icon_described_row, icon_row,
-    modal_panel, modal_sheet, nested, note, section, setting_row, status_dot,
+    ButtonKind, CardRow, ModalWidth, Paint, button, button_enabled, card, icon_described_row,
+    icon_row, modal_panel, modal_sheet, nested, note, setting_row, status_dot,
 };
 use super::general::server::{
     CheckState, CustomBuilder, ProbeDot, start_builder_check, start_custom_check,
 };
 use super::icons::{REFRESH, TERMINAL};
-use super::lists::status_pill;
 use super::models_pane::{
-    check_connection_row, field_with_copy_row, probe_color, probe_status_text,
+    check_connection_row, field_with_copy_row, model_section, probe_color, probe_status_text,
+    selected_badge,
 };
 use super::{Modal, Ui};
 use crate::app_settings::{ConnectorKind, CustomConnector, DictationProvider};
@@ -127,7 +127,7 @@ pub(super) fn custom_card(ui: &Ui, p: Paint, connector: &CustomConnector) -> El 
             .into(),
         );
     }
-    section(p, &format!("{key}-section"), tr("Custom"), rows)
+    model_section(p, &format!("{key}-section"), tr("Custom"), active, rows)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -156,12 +156,7 @@ fn custom_card_header(
                 .a11y_hidden(),
         );
     let select_btn = if selected {
-        status_pill(
-            p,
-            &format!("{key}-active"),
-            tr("In use"),
-            super::lists::Tone::Success,
-        )
+        selected_badge(p, &format!("{key}-active"))
     } else {
         button(
             p,
@@ -189,6 +184,7 @@ fn custom_card_header(
 }
 
 fn custom_check_row(ui: &Ui, p: Paint, id: &str) -> El {
+    let checking = matches!(ui.server.custom_checks.get(id), Some(CheckState::Checking(_)));
     let state = ui
         .server
         .custom_checks
@@ -208,11 +204,16 @@ fn custom_check_row(ui: &Ui, p: Paint, id: &str) -> El {
         &REFRESH,
         tr("Connection"),
         description.map(|copy| (copy, color)),
-        button(
+        button_enabled(
             p,
             &format!("custom-check-{id}-button"),
-            tr("Check connection"),
+            if checking {
+                tr("Checking…")
+            } else {
+                tr("Check connection")
+            },
             ButtonKind::Secondary,
+            !checking,
             move |ui: &mut Ui, _| start_custom_check(ui, &check_id),
         ),
     )

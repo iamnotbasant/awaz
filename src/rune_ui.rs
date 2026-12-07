@@ -77,6 +77,7 @@ mod sidebar_update;
 mod sound_sets;
 mod spark;
 mod speech_model;
+mod storage;
 pub(crate) mod vocabulary;
 mod whats_new;
 

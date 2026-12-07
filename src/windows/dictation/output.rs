@@ -137,11 +137,18 @@ pub(super) fn process_dictation_job(
             }
             PreparedTranscript::Ready(text) => text,
         };
-        let raw_text = if !crate::server_transcription::is_remote_dictation() && target.processes()
-        {
-            crate::server_transcription::maybe_polish_transcript(raw_text)
+        let polish = if target.processes() {
+            crate::server_transcription::maybe_polish_with_status(raw_text)
         } else {
-            raw_text
+            crate::server_transcription::PolishOutcome {
+                text: raw_text.clone(),
+                raw: raw_text,
+                record: crate::history::CleanupRecord {
+                    kind: crate::history::CleanupOutcomeKind::Off,
+                    provider: None,
+                    error: None,
+                },
+            }
         };
         let processed = if target.processes() {
             let mode_runtime = mode_runtime
@@ -149,18 +156,19 @@ pub(super) fn process_dictation_job(
                 .unwrap_or_else(|error| error.into_inner())
                 .clone();
             mode_runtime.process(
-                &raw_text,
+                &polish.text,
                 &job.language,
                 &context,
                 transformations,
                 crate::dictation::processor::Source::Dictation,
             )
         } else {
-            crate::dictation::processor::Processed::unchanged(&raw_text)
+            crate::dictation::processor::Processed::unchanged(&polish.text)
         };
+        let cleanup_record = polish.record.clone();
         let input = DeliveryInput {
             target,
-            raw_text,
+            raw_text: polish.raw,
             text: processed.text,
             nothing: processed.nothing,
             application: context.application,
@@ -171,6 +179,7 @@ pub(super) fn process_dictation_job(
             total_started: started,
             recording: job.recording.take(),
             allow_yolo: job.by_shortcut,
+            cleanup: Some(polish.record),
         };
         let mut adapter = WindowsOutputAdapter {
             paster,
@@ -186,6 +195,7 @@ pub(super) fn process_dictation_job(
                 copied: was_copied,
                 ..
             } => {
+                crate::rune_ui::live_text::show_cleanup_status(&cleanup_record);
                 copied = was_copied;
                 Ok(text)
             }
