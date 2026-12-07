@@ -119,6 +119,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../resources
       ../assets
       ../packaging
+      ../CHANGELOG.md
       # The Annotate skill the CLI reads into its instructions.
       ../skills
       # The iOS cleaner's instructions and Core ML loader, compared by tests.

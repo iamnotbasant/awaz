@@ -53,20 +53,6 @@ impl ReportCategory {
             Self::Other => "other",
         }
     }
-
-    pub(crate) const fn index(self) -> usize {
-        self as usize
-    }
-
-    pub(crate) const fn from_index(index: usize) -> Self {
-        match index {
-            0 => Self::Crash,
-            1 => Self::Dictation,
-            2 => Self::Cleanup,
-            3 => Self::Ui,
-            _ => Self::Other,
-        }
-    }
 }
 
 /// A local panic crash report written by the panic hook and read on the next launch.
