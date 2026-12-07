@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::dictation::vocabulary::{VocabularyEntry, serialize_saved};
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
 
-#[cfg(hex_capture)]
 pub(crate) mod backup;
+#[cfg(hex_capture)]
 mod capture;
 mod chinese;
 mod dictation_defaults;
@@ -221,6 +221,9 @@ impl SilenceAutoStop {
     pub const ALL: [Self; 4] = [Self::Off, Self::Secs3, Self::Secs5, Self::Secs10];
 
     /// The silence, in whole seconds, that ends a dictation; `None` is OFF.
+    /// Only the Windows and Linux dictation loops read this; macOS has no
+    /// chunk hook to feed a silence watch.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     pub const fn seconds(self) -> Option<u64> {
         match self {
             Self::Off => None,

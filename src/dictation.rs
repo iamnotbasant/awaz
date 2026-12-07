@@ -46,6 +46,10 @@ pub(crate) mod screen_vocabulary;
 pub(crate) mod service;
 pub(crate) mod short_terms;
 pub(crate) mod signature;
+/// The silence watch only runs where a chunk hook exists to feed it:
+// Windows and Linux wire it into their dictation loops; macOS has no
+// chunk hook here, so the module stays out of macOS builds entirely.
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(crate) mod silence_auto_stop;
 pub(crate) mod spoken_formatting;
 pub(crate) mod spoken_symbols;
