@@ -502,10 +502,11 @@ fn run_runtime(
             match command {
                 crate::rune_ui::floating_mic::FloatingMicCommand::ToggleDictation => {
                     if let Some(sender) = host.listener_commands() {
-                        let _ = sender.send(crate::windows::dictation::ListenerCommand::Dictation {
-                            action: crate::control::CaptureAction::Toggle,
-                            raw: false,
-                        });
+                        let _ =
+                            sender.send(crate::windows::dictation::ListenerCommand::Dictation {
+                                action: crate::control::CaptureAction::Toggle,
+                                raw: false,
+                            });
                     }
                 }
                 crate::rune_ui::floating_mic::FloatingMicCommand::Hide => {

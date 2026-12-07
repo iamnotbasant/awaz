@@ -4,7 +4,6 @@
 use rune::{El, Transition, col, el, row, text};
 use rune_kit::{Menu as KitMenu, MenuItem, Placement, Progress};
 
-use super::super::{Menu, Ui};
 use super::super::ai_cleanup::cleanup_badge;
 use super::super::controls::{
     self, ButtonKind, Paint, button, card, icon_row, nested, note, section, status_dot,
@@ -12,6 +11,7 @@ use super::super::controls::{
 use super::super::icons::{BOOK, FOLDER, SPARKLES, TIMER};
 use super::super::list_detail as ld;
 use super::super::lists::section_label;
+use super::super::{Menu, Ui};
 use super::HistoryPane;
 use crate::desktop::file_dialog::{Dialog, Filter, Target};
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
@@ -114,25 +114,22 @@ impl HistoryPane {
         else {
             return false;
         };
-        let job = self.export_dialog.take().expect("a pending export was polled");
+        let job = self
+            .export_dialog
+            .take()
+            .expect("a pending export was polled");
         match result {
             Ok(Some(path)) => {
-                let entries: Vec<&HistoryEntry> = job
-                    .ids
-                    .iter()
-                    .filter_map(|id| self.entry(*id))
-                    .collect();
+                let entries: Vec<&HistoryEntry> =
+                    job.ids.iter().filter_map(|id| self.entry(*id)).collect();
                 if entries.is_empty() {
-                    self.export_feedback =
-                        Some((job.ids, tr("Nothing to export").to_owned()));
+                    self.export_feedback = Some((job.ids, tr("Nothing to export").to_owned()));
                 } else {
                     let content = export_content(&entries, job.format);
                     match std::fs::write(&path, content) {
                         Ok(()) => {
-                            self.export_feedback = Some((
-                                job.ids,
-                                tr_fill("Exported {}", job.format.label()),
-                            ));
+                            self.export_feedback =
+                                Some((job.ids, tr_fill("Exported {}", job.format.label())));
                         }
                         Err(error) => {
                             self.export_feedback =
@@ -143,8 +140,7 @@ impl HistoryPane {
             }
             Ok(None) => {}
             Err(error) => {
-                self.export_feedback =
-                    Some((job.ids, tr_fill("Export failed: {}", &error)));
+                self.export_feedback = Some((job.ids, tr_fill("Export failed: {}", &error)));
             }
         }
         true
@@ -357,14 +353,12 @@ pub(super) fn export_menu(ui: &Ui, p: Paint, layer: &mut Vec<El>, ids: Vec<u64>)
         .on_close(|ui: &mut Ui| ui.open = None);
     for format in ExportFormat::ALL {
         let ids = ids.clone();
-        menu = menu.item(
-            MenuItem::new(tr(format.label()))
-                .disabled(busy)
-                .on_select(move |ui: &mut Ui| {
-                    ui.open = None;
-                    start_export(ui, ids.clone(), format);
-                }),
-        );
+        menu = menu.item(MenuItem::new(tr(format.label())).disabled(busy).on_select(
+            move |ui: &mut Ui| {
+                ui.open = None;
+                start_export(ui, ids.clone(), format);
+            },
+        ));
     }
     menu.build(p.k, layer)
 }

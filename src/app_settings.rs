@@ -16,6 +16,7 @@ use crate::dictation::vocabulary::{VocabularyEntry, serialize_saved};
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
 
 #[cfg(hex_capture)]
+pub(crate) mod backup;
 mod capture;
 mod chinese;
 mod dictation_defaults;

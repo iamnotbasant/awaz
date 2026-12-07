@@ -22,13 +22,16 @@ use super::lists::{PermissionControl, permission_control, slider};
 use super::platform::PlatformRequest;
 use super::settings::{self as s, Capture, Face};
 use super::{Menu, Pane, Request, ShortcutTarget, Ui};
-use crate::app_settings::{IndicatorPosition, RecordingAudioBehavior, UpdateChannel};
+use crate::app_settings::{
+    IndicatorPosition, RecordingAudioBehavior, SilenceAutoStop, UpdateChannel,
+};
 use crate::desktop::host::DesktopAction;
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
 use crate::desktop::login_item::LoginItemStatus;
 use crate::desktop::onboarding::PermissionKind;
 use crate::transcription::models as transcription_models;
 
+pub(in crate::rune_ui) mod backup;
 pub(in crate::rune_ui) mod chinese;
 mod model_switch;
 mod page;
@@ -852,6 +855,26 @@ pub(super) fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> 
     if ui.platform.caps.os != super::platform::Os::Macos {
         rows.push(speech_engine_row(ui, p, layer));
     }
+    let silences = SilenceAutoStop::ALL;
+    rows.push(pick_row(
+        ui,
+        p,
+        "silence-auto-stop",
+        &TIMER,
+        tr("Silence auto-stop"),
+        silences.iter().map(|silence| tr(silence.label())).collect(),
+        silences
+            .iter()
+            .position(|silence| *silence == settings.silence_auto_stop)
+            .unwrap_or(0),
+        |ui, index| {
+            let silence = SilenceAutoStop::ALL[index];
+            if ui.settings.silence_auto_stop != silence {
+                ui.update(|settings| settings.silence_auto_stop = silence);
+            }
+        },
+        layer,
+    ));
     rows
 }
 
@@ -953,6 +976,21 @@ pub(super) fn output(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         },
         layer,
     ));
+    rows.push(
+        icon_toggle_row(
+            p,
+            "floating-mic",
+            &MIC,
+            tr("Floating mic"),
+            tr("A small mic button over every app: tap it to dictate, drag it anywhere"),
+            settings.floating_mic_hud,
+            |ui: &mut Ui| {
+                let enabled = !ui.settings.floating_mic_hud;
+                ui.update(|settings| settings.floating_mic_hud = enabled);
+            },
+        )
+        .into(),
+    );
     if ui.platform.caps.terminal_paste {
         rows.push(
             icon_toggle_row(

@@ -702,7 +702,9 @@ pub fn save_floating_mic_offset(offset: (f32, f32)) {
                 tracing::warn!(%error, "could not save where the floating mic rests");
             }
         }
-        Err(error) => tracing::warn!(%error, "could not load settings to save the floating mic spot"),
+        Err(error) => {
+            tracing::warn!(%error, "could not load settings to save the floating mic spot")
+        }
     }
 }
 
@@ -721,7 +723,9 @@ pub fn save_floating_mic_hud(enabled: bool) {
                 tracing::warn!(%error, "could not save the floating mic setting");
             }
         }
-        Err(error) => tracing::warn!(%error, "could not load settings to save the floating mic setting"),
+        Err(error) => {
+            tracing::warn!(%error, "could not load settings to save the floating mic setting")
+        }
     }
 }
 

@@ -22,11 +22,11 @@ pub(crate) mod deep_link;
 mod drop_transcribe;
 mod explainer;
 mod find_popover;
+pub(crate) mod floating_mic;
 mod found;
 mod found_choice;
 mod fun;
 mod general;
-pub(crate) mod floating_mic;
 pub(crate) mod glass;
 mod history;
 #[cfg_attr(target_os = "linux", path = "rune_ui/linux_host.rs")]
@@ -622,6 +622,9 @@ pub(crate) struct Ui {
     /// When a text field last changed without being saved.
     draft_since: Option<Instant>,
     duck_volume_drag: Option<f32>,
+    /// General › Settings backup's file dialog, and its last outcome.
+    backup_dialog: Option<general::backup::BackupJob>,
+    backup_feedback: Option<String>,
     models: models::Models,
     history: history::HistoryPane,
     /// Labs › Transcribe dropped audio: the drop target, its queue, and the
@@ -781,6 +784,8 @@ impl Ui {
             preparing: None,
             draft_since: None,
             duck_volume_drag: None,
+            backup_dialog: None,
+            backup_feedback: None,
             models: models::Models::default(),
             history: history::HistoryPane::default(),
             drop: drop_transcribe::DropTranscribe::default(),
@@ -1427,6 +1432,9 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
             && on_screen,
     );
     changed |= history::poll(ui);
+    if ui.pane == Pane::General && !ui.labs_open {
+        changed |= general::backup::poll(ui);
+    }
     #[cfg(hex_capture)]
     let mut changed = scrawl::poll_list(ui) | changed;
     #[cfg(all(target_os = "macos", hex_capture))]

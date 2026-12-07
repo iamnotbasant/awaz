@@ -434,9 +434,7 @@ pub(super) fn card(ui: &Ui, p: Paint) -> El {
         .child(actions)
         .child(export_row);
     if let Some((exported_ids, msg)) = &ui.history.export_feedback
-        && exported_ids
-            .iter()
-            .any(|id| selection.contains(*id))
+        && exported_ids.iter().any(|id| selection.contains(*id))
     {
         body = body.child(
             text(msg.clone())

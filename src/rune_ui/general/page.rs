@@ -21,6 +21,7 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             ("more-dictation", tr("Dictation"), dictation(ui, p, layer)),
             ("output", tr("Output"), output(ui, p, layer)),
             ("application", tr("Application"), application(ui, p, layer)),
+            ("backup", tr("Settings backup"), backup::rows(ui, p, layer)),
         ] {
             if !rows.is_empty() {
                 content = content.child(section(p, key, title, rows));

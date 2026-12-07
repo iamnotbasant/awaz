@@ -32,7 +32,9 @@ pub(crate) struct SilenceAutoStop {
 impl SilenceAutoStop {
     pub(crate) fn new(setting: Setting) -> Self {
         Self {
-            threshold_frames: setting.seconds().map(|seconds| seconds as usize * FRAMES_PER_SECOND),
+            threshold_frames: setting
+                .seconds()
+                .map(|seconds| seconds as usize * FRAMES_PER_SECOND),
             speech: SpeechFrames::default(),
             frame: Vec::new(),
             rate: 0,

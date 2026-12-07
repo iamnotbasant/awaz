@@ -1,7 +1,7 @@
 //! Headless screenshot fixtures for Awaz 1.3.1 verification (`--snap`).
 
 use super::*;
-use crate::app_settings::{CleanupProvider, DictationProvider};
+use crate::app_settings::{CleanupProvider, DictationProvider, SilenceAutoStop};
 use crate::crash_report::{CrashReport, ReportCategory};
 use crate::history::{
     CleanupOutcomeKind, CleanupRecord, HistoryEntry, HistoryKind, HistoryRetention, now_ms,
@@ -123,6 +123,24 @@ pub(super) fn cleanup(ui: &mut Ui) {
 pub(super) fn history(ui: &mut Ui) {
     base_awaz_ui(ui);
     ui.pane = Pane::History;
+}
+
+/// History with two entries selected: the multi-select card and its
+/// Export TXT / SRT / MD buttons.
+pub(super) fn history_export(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::History;
+    ui.history.selection.select(&[103, 102]);
+}
+
+/// General with Advanced open: the Floating mic toggle, the Silence
+/// auto-stop pick, and the Settings backup section.
+pub(super) fn floating_mic(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::General;
+    ui.advanced = vec![Pane::General];
+    ui.settings.floating_mic_hud = true;
+    ui.settings.silence_auto_stop = SilenceAutoStop::Secs5;
 }
 
 pub(super) fn storage(ui: &mut Ui) {

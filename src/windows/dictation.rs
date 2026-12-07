@@ -287,8 +287,7 @@ pub fn run(
     // Silence auto-stop: the live silence watch for the recording, rebuilt
     // when its setting changes while idle.
     let mut silence_setting = silence_auto_stop;
-    let mut silence =
-        crate::dictation::silence_auto_stop::SilenceAutoStop::new(silence_setting);
+    let mut silence = crate::dictation::silence_auto_stop::SilenceAutoStop::new(silence_setting);
     // Labs › Keep mic open after dictating: a finished capture's
     // microphone stays open for its window before release.
     let mut linger = MicrophoneLinger::default();
