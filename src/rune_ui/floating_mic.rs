@@ -22,6 +22,13 @@ const WINDOW: (f32, f32) = (116.0, 52.0);
 /// Its rest margin from the screen's top-right corner.
 const MARGIN: f32 = 12.0;
 
+/// Moves the overlay window to an offset from its corner.
+type Place = Arc<dyn Fn((f32, f32)) + Send + Sync>;
+/// Saves the dragged offset to settings.
+type SaveOffset = Arc<dyn Fn((f32, f32)) + Send + Sync>;
+/// Hides the overlay window.
+type Hide = Arc<dyn Fn() + Send + Sync>;
+
 /// What a tap on the floating mic asks for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum FloatingMicCommand {
@@ -40,11 +47,11 @@ pub(crate) struct FloatingMic {
     drag_from: Option<(f32, f32)>,
     commands: SyncSender<FloatingMicCommand>,
     /// Moves the overlay window to an offset from its corner.
-    place: Option<Arc<dyn Fn((f32, f32)) + Send + Sync>>,
+    place: Option<Place>,
     /// Saves the dragged offset to settings.
-    save_offset: Option<Arc<dyn Fn((f32, f32)) + Send + Sync>>,
+    save_offset: Option<SaveOffset>,
     /// Hides the overlay window.
-    hide: Option<Arc<dyn Fn() + Send + Sync>>,
+    hide: Option<Hide>,
 }
 
 impl FloatingMic {
