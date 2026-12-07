@@ -350,6 +350,17 @@ impl WindowsDesktopHost {
                 }
                 self.remember_listening(self.listen_when_ready);
             }
+            Request::ToggleFloatingMic => {
+                // The tray flips the floating mic setting; the runtime's
+                // next tick shows or hides its button.
+                let base = self.settings.clone();
+                let mut next = base.clone();
+                next.floating_mic_hud = !next.floating_mic_hud;
+                if let Err(error) = base.update(&next) {
+                    tracing::warn!(%error, "could not save the floating mic setting");
+                }
+                self.reload_settings();
+            }
             Request::ChooseModel { model, language } => self.choose_model(model, language),
             Request::SwapModel => self.swap_model(),
             Request::CancelModel => {

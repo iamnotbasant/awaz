@@ -688,6 +688,43 @@ pub fn save_meeting_provider(choice: MeetingProviderChoice) {
 /// display it landed on (Labs › Indicator on any display; `None` is the
 /// primary display). Off, the capsules pass the display they already read,
 /// so that field never changes.
+/// Saves where the floating mic button rests, as its offset in points from
+/// its top-right corner, after a drag.
+pub fn save_floating_mic_offset(offset: (f32, f32)) {
+    match AppSettings::load() {
+        Ok(mut settings) => {
+            if settings.floating_mic_offset == offset {
+                return;
+            }
+            let base = settings.clone();
+            settings.floating_mic_offset = offset;
+            if let Err(error) = base.update(&settings) {
+                tracing::warn!(%error, "could not save where the floating mic rests");
+            }
+        }
+        Err(error) => tracing::warn!(%error, "could not load settings to save the floating mic spot"),
+    }
+}
+
+/// Saves the floating mic HUD on/off, as the mic's close button and the tray
+/// ask it. Settings the window saves flow to the runtime through its usual
+/// reload; a runtime-only change uses this.
+pub fn save_floating_mic_hud(enabled: bool) {
+    match AppSettings::load() {
+        Ok(mut settings) => {
+            if settings.floating_mic_hud == enabled {
+                return;
+            }
+            let base = settings.clone();
+            settings.floating_mic_hud = enabled;
+            if let Err(error) = base.update(&settings) {
+                tracing::warn!(%error, "could not save the floating mic setting");
+            }
+        }
+        Err(error) => tracing::warn!(%error, "could not load settings to save the floating mic setting"),
+    }
+}
+
 pub fn save_meeting_indicator_anchor(corner: MeetingIndicatorCorner, display: Option<&str>) {
     match AppSettings::load() {
         Ok(mut settings) => {

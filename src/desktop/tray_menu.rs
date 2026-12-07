@@ -64,6 +64,8 @@ mod tray {
         /// The update item: restart into it, download it, or switch channel.
         Update,
         ToggleListening,
+        /// The tray's Floating mic item: show or hide the floating mic HUD.
+        FloatingMic,
         Quit,
         RecordMeeting,
         /// Stop & transcribe the recording meeting.
@@ -77,6 +79,7 @@ mod tray {
             Some(match id {
                 "show" => Self::Show,
                 "paste-last" => Self::PasteLast,
+                "floating-mic" => Self::FloatingMic,
                 "copy-last-dictation-audio" => Self::CopyLastDictationAudio,
                 "update" => Self::Update,
                 "toggle" => Self::ToggleListening,
@@ -113,6 +116,8 @@ mod tray {
         /// Labs › Copy dictation audio: `None` hides its item, `Some`
         /// lists it, enabled while a kept recording can be copied.
         pub(crate) dictation_audio: Option<bool>,
+        /// The floating mic HUD button is showing.
+        pub(crate) floating_mic: bool,
     }
 
     impl TrayView {
@@ -129,6 +134,7 @@ mod tray {
                 models,
                 meetings: None,
                 dictation_audio: None,
+                floating_mic: false,
             }
         }
 
@@ -170,6 +176,13 @@ mod tray {
             menu.push(
                 TrayItem::action("paste-last", tr("Paste last dictation")).enabled(self.listening),
             );
+            // The floating mic HUD, ticked while its button shows over every
+            // app; tapping it here brings the button back after its close.
+            let mark = if self.floating_mic { "✓ " } else { "    " };
+            menu.push(TrayItem::action(
+                "floating-mic",
+                format!("{mark}{}", tr("Floating mic")),
+            ));
             if let Some(has_audio) = self.dictation_audio {
                 // Labs › Copy dictation audio: dimmed while no History entry
                 // kept its audio.

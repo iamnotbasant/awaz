@@ -535,6 +535,16 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         )
     };
     let hud = crate::rune_hud::install(&mut app);
+    // The floating mic HUD: a small always-on-top mic button over every app.
+    // Its commands drain in the pump, which also keeps its window in step
+    // with the setting and the recording.
+    let (floating_mic_commands, floating_mic_receiver) = mpsc::sync_channel(8);
+    let floating_mic = crate::rune_ui::floating_mic::install(
+        &mut app,
+        floating_mic_commands,
+        settings.floating_mic_offset,
+        crate::app_settings::save_floating_mic_offset,
+    );
     crate::rune_ui::live_text::install(&mut app, crate::rune_hud::live_text_place);
     crate::voice_remote::hud::install(&mut app, crate::rune_hud::live_text_place);
     #[cfg(hex_capture)]
@@ -574,6 +584,11 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         shutdown,
         indicator_events,
         hud,
+        floating_mic,
+        floating_mic_commands: floating_mic_receiver,
+        mic_visible: None,
+        mic_recording: None,
+        mic_offset: None,
         status_actions: None,
         controller_events,
         controller_commands: calendar_commands,
@@ -698,6 +713,14 @@ struct Pump {
     shutdown: &'static AtomicBool,
     indicator_events: Receiver<DictationIndicatorEvent>,
     hud: crate::rune_hud::HudSender,
+    /// The floating mic HUD button, and the taps it sends.
+    floating_mic: crate::rune_ui::floating_mic::FloatingMicHandle,
+    floating_mic_commands: Receiver<crate::rune_ui::floating_mic::FloatingMicCommand>,
+    /// The mic button's last known window state, so its overlay only moves
+    /// when the setting, the offset, or the recording actually changes.
+    mic_visible: Option<bool>,
+    mic_recording: Option<bool>,
+    mic_offset: Option<(f32, f32)>,
     status_actions: Option<Receiver<StatusItemAction>>,
     controller_events: Receiver<ControllerEvent>,
     /// The meeting controller's commands: the menu's Join takes the same
@@ -972,6 +995,43 @@ impl Pump {
         if let Some(overlays) = &mut self.capture_overlays {
             overlays.follow_recordings();
         }
+        // The floating mic: its taps arrive here, and its window follows the
+        // setting, the dragged offset, and the recording.
+        for command in self.floating_mic_commands.try_iter() {
+            match command {
+                crate::rune_ui::floating_mic::FloatingMicCommand::ToggleDictation => {
+                    let (reply, _) = std::sync::mpsc::sync_channel(1);
+                    let _ = self.runtime.recognition(RecognitionControl::Capture {
+                        action: crate::control::CaptureAction::Toggle,
+                        print: None,
+                        raw: false,
+                        reply,
+                    });
+                }
+                crate::rune_ui::floating_mic::FloatingMicCommand::Hide => {
+                    crate::app_settings::save_floating_mic_hud(false);
+                    let _ = self.runtime.send(Request::ReloadSettings);
+                    self.floating_mic.set_visible(false);
+                    self.mic_visible = Some(false);
+                }
+            }
+        }
+        if let Some(published) = self.runtime.published() {
+            let visible = published.settings.floating_mic_hud;
+            if self.mic_visible != Some(visible) {
+                self.floating_mic.set_visible(visible);
+                self.mic_visible = Some(visible);
+            }
+            if self.mic_recording != Some(published.dictating) {
+                self.floating_mic.set_recording(published.dictating);
+                self.mic_recording = Some(published.dictating);
+            }
+            let offset = published.settings.floating_mic_offset;
+            if self.mic_offset != Some(offset) {
+                self.floating_mic.set_offset(offset);
+                self.mic_offset = Some(offset);
+            }
+        }
         if self.status_actions.is_none() {
             return;
         }
@@ -985,6 +1045,7 @@ impl Pump {
                 }
                 crate::macos_rune::status_item::update_annotate(&published.settings);
                 crate::macos_rune::status_item::update_paste_last(&published.settings);
+                crate::macos_rune::status_item::update_floating_mic(&published.settings);
             }
             self.model_menu_at = now + MODEL_MENU_REFRESH;
         }
@@ -1040,6 +1101,19 @@ impl Pump {
                     raw: false,
                     reply,
                 });
+            }
+            // The floating mic HUD: flip its setting, adopt it, and retick
+            // the menu row; the pump's next tick shows or hides its button.
+            StatusItemAction::ToggleFloatingMic => {
+                let Some(published) = self.runtime.published() else {
+                    return;
+                };
+                let enabled = !published.settings.floating_mic_hud;
+                crate::app_settings::save_floating_mic_hud(enabled);
+                let _ = self.runtime.send(Request::ReloadSettings);
+                let mut settings = published.settings.clone();
+                settings.floating_mic_hud = enabled;
+                crate::macos_rune::status_item::update_floating_mic(&settings);
             }
             StatusItemAction::SelectModel(model) => {
                 let _ = self.runtime.send(Request::SelectInstalledModel(model));

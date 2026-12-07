@@ -26,6 +26,7 @@ mod found;
 mod found_choice;
 mod fun;
 mod general;
+pub(crate) mod floating_mic;
 pub(crate) mod glass;
 mod history;
 #[cfg_attr(target_os = "linux", path = "rune_ui/linux_host.rs")]
@@ -155,6 +156,66 @@ pub(crate) fn run_app(
     let meetings = crate::meeting::runtime::Meetings::install(&mut app, shutdown)
         .inspect_err(|error| tracing::error!(%error, "meetings could not start"))
         .ok();
+    // The floating mic HUD: a small always-on-top mic button over every app.
+    // A thread below drains its commands and keeps its window in step with
+    // the setting, the dragged offset, and the recording.
+    let (floating_mic_commands, floating_mic_receiver) = std::sync::mpsc::sync_channel(8);
+    let floating_mic = crate::rune_ui::floating_mic::install(
+        &mut app,
+        floating_mic_commands,
+        host.snapshot().settings.floating_mic_offset,
+        crate::app_settings::save_floating_mic_offset,
+    );
+    {
+        let host = host.clone();
+        std::thread::Builder::new()
+            .name("hex-floating-mic".into())
+            .spawn(move || {
+                use std::sync::atomic::Ordering;
+                let mut visible = None;
+                let mut recording = None;
+                let mut offset = None;
+                while !shutdown.load(Ordering::Relaxed) {
+                    for command in floating_mic_receiver.try_iter() {
+                        match command {
+                            crate::rune_ui::floating_mic::FloatingMicCommand::ToggleDictation => {
+                                if let Err(error) = host.toggle_dictation() {
+                                    tracing::warn!(%error, "floating mic could not toggle dictation");
+                                }
+                            }
+                            crate::rune_ui::floating_mic::FloatingMicCommand::Hide => {
+                                crate::app_settings::save_floating_mic_hud(false);
+                                let _ = host.request(
+                                    crate::linux::app::HostRequest::ReloadSettings,
+                                );
+                                floating_mic.set_visible(false);
+                                visible = Some(false);
+                            }
+                        }
+                    }
+                    let snapshot = host.snapshot();
+                    let visible_now = snapshot.settings.floating_mic_hud;
+                    if visible != Some(visible_now) {
+                        floating_mic.set_visible(visible_now);
+                        visible = Some(visible_now);
+                    }
+                    let recording_now = snapshot.desktop.activity.state.is_some_and(|state| {
+                        state == crate::desktop::events::VoiceState::Dictating
+                    });
+                    if recording != Some(recording_now) {
+                        floating_mic.set_recording(recording_now);
+                        recording = Some(recording_now);
+                    }
+                    let offset_now = snapshot.settings.floating_mic_offset;
+                    if offset != Some(offset_now) {
+                        floating_mic.set_offset(offset_now);
+                        offset = Some(offset_now);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
+            })
+            .expect("could not start the floating mic thread");
+    }
     let handle = app.handle();
     host.set_window_visible({
         let handle = handle.clone();

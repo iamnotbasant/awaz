@@ -224,6 +224,12 @@ fn perform(host: &HostHandle, published: &Published, command: TrayCommand) {
                 DesktopAction::StartListening
             }))
         }
+        TrayCommand::FloatingMic => {
+            // The tray flips the floating mic setting; the mic thread shows
+            // or hides its button on the next poll.
+            crate::app_settings::save_floating_mic_hud(!snapshot.settings.floating_mic_hud);
+            host.request(HostRequest::ReloadSettings)
+        }
         TrayCommand::RecordMeeting => {
             crate::meeting::runtime::request(crate::meeting::MeetingRequest::Start { title: None })
                 .map_err(|error| color_eyre::eyre::eyre!(error))

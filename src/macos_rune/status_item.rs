@@ -38,6 +38,8 @@ pub enum StatusItemAction {
     OpenVocabulary,
     /// Labs › Dictate from menu bar: start a dictation, or stop the one recording.
     ToggleDictation,
+    /// The floating mic HUD: show or hide the floating mic button.
+    ToggleFloatingMic,
     SelectModel(TranscriptionModelId),
     CancelModelPreparation,
     PasteLast,
@@ -269,6 +271,15 @@ objc2::define_class!(
             let _ = self.ivars().actions.try_send(StatusItemAction::TogglePause);
         }
 
+        /// The floating mic HUD: show or hide the floating mic button.
+        #[unsafe(method(toggleFloatingMic:))]
+        fn toggle_floating_mic(&self, _sender: &AnyObject) {
+            let _ = self
+                .ivars()
+                .actions
+                .try_send(StatusItemAction::ToggleFloatingMic);
+        }
+
         #[unsafe(method(toggleAnnotate:))]
         fn toggle_annotate(&self, _sender: &AnyObject) {
             let _ = self.ivars().actions.try_send(StatusItemAction::ToggleAnnotate);
@@ -329,6 +340,8 @@ enum Row {
     MeetingSeparator,
     /// Labs › Dictate from menu bar: hidden until the menu opens with it on.
     Dictate,
+    /// The floating mic HUD: ticked while its button shows over every app.
+    FloatingMic,
     /// Labs › Pause from menu bar: hidden until the menu opens with it on.
     PauseHex,
     /// Annotate (or Stop Annotating while recording), shown while Annotate is
@@ -357,7 +370,7 @@ enum Row {
 /// How many upcoming meetings the menu lists at most.
 const UPCOMING_ROWS: usize = crate::calendar_menu::MAX_ROWS;
 
-const ROWS: [Row; 28] = [
+const ROWS: [Row; 29] = [
     Row::UpcomingHeader,
     Row::UpcomingSlot,
     Row::UpcomingSlot,
@@ -373,6 +386,7 @@ const ROWS: [Row; 28] = [
     Row::RecordMeeting,
     Row::MeetingSeparator,
     Row::Dictate,
+    Row::FloatingMic,
     Row::PauseHex,
     Row::Annotate,
     Row::PasteLast,
@@ -404,6 +418,7 @@ impl Row {
             Row::CopySection => label("Copy Section", tr("Copy section")),
             Row::RecordMeeting => label("Record Meeting", tr("Record meeting")),
             Row::Dictate => dictate::title(false),
+            Row::FloatingMic => tr("Floating mic").into(),
             Row::PauseHex => pause_title(false),
             Row::Annotate => annotate_title(false),
             #[cfg(hex_capture)]
@@ -452,6 +467,7 @@ impl Row {
             Row::MuteMeeting => sel!(muteMeeting:),
             Row::RecordMeeting => sel!(startMeeting:),
             Row::Dictate => sel!(toggleDictation:),
+            Row::FloatingMic => sel!(toggleFloatingMic:),
             Row::PauseHex => sel!(togglePause:),
             Row::Annotate => sel!(toggleAnnotate:),
             Row::PasteLast => sel!(pasteLast:),
@@ -597,6 +613,8 @@ struct StatusItemController {
     /// Labs › Dictate from menu bar's row and the title on it now.
     dictate: Retained<NSMenuItem>,
     dictate_title: RefCell<String>,
+    /// The floating mic HUD's row, ticked while its button shows.
+    floating_mic: Retained<NSMenuItem>,
     annotate: Retained<NSMenuItem>,
     annotate_state: RefCell<(String, Option<KeyEquivalent>)>,
     paste_last: Retained<NSMenuItem>,
@@ -786,6 +804,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             meeting_button: RefCell::new((String::new(), false)),
             dictate: row(Row::Dictate),
             dictate_title: RefCell::new(dictate::title(false)),
+            floating_mic: row(Row::FloatingMic),
             annotate: row(Row::Annotate),
             annotate_state: RefCell::new((annotate_title(false), None)),
             paste_last: row(Row::PasteLast),
@@ -1036,6 +1055,19 @@ fn mute_title() -> String {
     } else {
         label("Mute Microphone", tr("Mute microphone"))
     }
+}
+
+/// The floating mic HUD's row: ticked while its button shows over every app.
+pub fn update_floating_mic(settings: &AppSettings) {
+    STATUS_ITEM.with(|controller| {
+        let controller = controller.borrow();
+        let Some(controller) = controller.as_ref() else {
+            return;
+        };
+        controller
+            .floating_mic
+            .setState(if settings.floating_mic_hud { 1 } else { 0 });
+    });
 }
 
 /// Labs › Pause from menu bar's row: Pause Hex while shortcuts run, Resume

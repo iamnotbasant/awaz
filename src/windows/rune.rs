@@ -87,6 +87,8 @@ pub(crate) enum Request {
     ReloadSettings,
     /// The tray's Enable / Disable Hex.
     ToggleListening,
+    /// The tray's Floating mic: show or hide the floating mic button.
+    ToggleFloatingMic,
     /// The tray's Paste last dictation, into the app its menu covered.
     PasteLast,
     /// The window's Quit Hex: stop the listener, then end the app.
@@ -256,6 +258,16 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
     let meetings = crate::meeting::runtime::Meetings::install(&mut app, shutdown)
         .inspect_err(|error| tracing::error!(%error, "meetings could not start"))
         .ok();
+    // The floating mic HUD: a small always-on-top mic button over every app.
+    // Its commands drain in the runtime thread, which also keeps its window
+    // in step with the setting and the recording.
+    let (floating_mic_commands, floating_mic_receiver) = mpsc::sync_channel(8);
+    let floating_mic = crate::rune_ui::floating_mic::install(
+        &mut app,
+        floating_mic_commands,
+        settings.floating_mic_offset,
+        crate::app_settings::save_floating_mic_offset,
+    );
     let added_tray = match adding_tray {
         Ok(thread) => thread
             .join()
@@ -320,6 +332,8 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
                 &runtime_shared,
                 shutdown,
                 hud,
+                floating_mic,
+                floating_mic_receiver,
                 #[cfg(hex_capture)]
                 capture_overlays,
                 runtime_tray.as_deref(),
@@ -408,6 +422,8 @@ fn run_runtime(
     shared: &Shared,
     shutdown: &AtomicBool,
     indicator: crate::rune_hud::HudSender,
+    floating_mic: crate::rune_ui::floating_mic::FloatingMicHandle,
+    floating_mic_commands: Receiver<crate::rune_ui::floating_mic::FloatingMicCommand>,
     #[cfg(hex_capture)]
     mut capture_overlays: crate::rune_ui::capture_capsule::feed::CaptureOverlays,
     tray: Option<&rune::Tray>,
@@ -417,6 +433,11 @@ fn run_runtime(
     let mut tray_view = None;
     let mut tray_meetings = None;
     let mut tray_dictation_audio = None;
+    // The floating mic's last known window state, so its overlay only moves
+    // when the setting, the offset, or the recording actually changes.
+    let mut mic_visible = None;
+    let mut mic_recording = None;
+    let mut mic_offset = None;
     indicator.set_position(settings.indicator_position);
     let mut host = WindowsDesktopHost::new(
         event_path,
@@ -475,6 +496,42 @@ fn run_runtime(
             changed
         };
         *lock(&shared.listener) = host.listener_commands();
+        // The floating mic: its taps arrive here, and its window follows the
+        // setting, the dragged offset, and the recording.
+        for command in floating_mic_commands.try_iter() {
+            match command {
+                crate::rune_ui::floating_mic::FloatingMicCommand::ToggleDictation => {
+                    if let Some(sender) = host.listener_commands() {
+                        let _ = sender.send(crate::windows::dictation::ListenerCommand::Dictation {
+                            action: crate::control::CaptureAction::Toggle,
+                            raw: false,
+                        });
+                    }
+                }
+                crate::rune_ui::floating_mic::FloatingMicCommand::Hide => {
+                    crate::app_settings::save_floating_mic_hud(false);
+                    floating_mic.set_visible(false);
+                    mic_visible = Some(false);
+                }
+            }
+        }
+        let mic_visible_now = published.settings.floating_mic_hud;
+        if mic_visible != Some(mic_visible_now) {
+            floating_mic.set_visible(mic_visible_now);
+            mic_visible = Some(mic_visible_now);
+        }
+        let mic_recording_now = published
+            .state
+            .is_some_and(|state| state == crate::desktop::events::VoiceState::Dictating);
+        if mic_recording != Some(mic_recording_now) {
+            floating_mic.set_recording(mic_recording_now);
+            mic_recording = Some(mic_recording_now);
+        }
+        let mic_offset_now = published.settings.floating_mic_offset;
+        if mic_offset != Some(mic_offset_now) {
+            floating_mic.set_offset(mic_offset_now);
+            mic_offset = Some(mic_offset_now);
+        }
         if changed {
             for wake in lock(&shared.wakers).iter() {
                 wake();
@@ -741,6 +798,7 @@ fn tray_view_for(published: &Published, dictation_audio: Option<bool>) -> TrayVi
     TrayView {
         meetings: crate::meeting::runtime::tray_state(),
         dictation_audio,
+        floating_mic: published.settings.floating_mic_hud,
         ..TrayView::new(
             published.listener.running,
             published.state,
@@ -1033,6 +1091,7 @@ fn create_tray(window: rune::AppHandle<Ui>) -> Result<rune::Tray> {
                 let request = match command {
                     TrayCommand::PasteLast => Request::PasteLast,
                     TrayCommand::ToggleListening => Request::ToggleListening,
+                    TrayCommand::FloatingMic => Request::ToggleFloatingMic,
                     TrayCommand::UseModel(model) => {
                         let Some(published) = published else { return };
                         Request::ChooseModel {
