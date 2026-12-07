@@ -47,6 +47,22 @@ impl CaptureState {
             Capture::Idle { .. } | Capture::Armed { .. } | Capture::Held { .. } => false,
         }
     }
+
+    /// Silence auto-stop: ends the capture as a key release would, whether
+    /// the press is held or hands-free locked. A later physical release
+    /// finds the capture idle and sends nothing the listener acts on.
+    pub(super) fn finish_on_silence(&mut self) -> bool {
+        match self.phase {
+            Capture::Locked { flavour } | Capture::Held { flavour, .. } => {
+                self.phase = Capture::Idle {
+                    flavour,
+                    last_release_ms: None,
+                };
+                true
+            }
+            Capture::Idle { .. } | Capture::Armed { .. } => false,
+        }
+    }
 }
 
 impl WindowsHotkeyMonitor {
@@ -84,6 +100,21 @@ impl WindowsHotkeyMonitor {
 
     pub(crate) fn finish_at_limit(&self) -> bool {
         self.finish_locked(None)
+    }
+
+    /// Silence auto-stop: ends a held or hands-free capture exactly as the
+    /// shortcut's release would, so the recording transcribes at once.
+    pub(crate) fn finish_on_silence(&self) -> bool {
+        let mut guard = CALLBACK_STATE.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(state) = guard.as_mut() else {
+            return false;
+        };
+        if !state.capture.finish_on_silence() {
+            return false;
+        }
+        let time = unsafe { GetTickCount() };
+        send_event(state, HotkeyAction::Finish, time);
+        true
     }
 
     fn finish_locked(&self, phrase: Option<String>) -> bool {

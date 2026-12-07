@@ -391,6 +391,21 @@ pub(super) const KEYS: &[Key] = &[
         "Local display name shown in Awaz Profile",
     ),
     key(
+        "floating_mic_hud",
+        Kind::Bool,
+        "Show the floating mic button over every app; tapping it starts or stops dictation",
+    ),
+    key(
+        "floating_mic_offset",
+        Kind::Json,
+        "Where the floating mic button rests, as [x, y] offset in points from its top-right corner",
+    ),
+    key(
+        "silence_auto_stop",
+        Kind::Choice(&["off", "3s", "5s", "10s"]),
+        "Stop a dictation after this much silence, then transcribe at once; off by default",
+    ),
+    key(
         "typing_wpm",
         Kind::Integer { min: 10, max: 200 },
         "Words a minute you type, which Dictation stats compares against your dictations to show the time saved; 40 by default",

@@ -138,6 +138,9 @@ pub struct WindowsDictationConfig {
     pub share_dictation_shortcut: bool,
     pub while_dictating: crate::app_settings::RecordingAudioBehavior,
     pub release_microphone_while_idle: bool,
+    /// Silence auto-stop: how long a dictation may sit silent before it
+    /// ends itself and transcribes (OFF by default).
+    pub silence_auto_stop: crate::app_settings::SilenceAutoStop,
     pub feedback_volume: u8,
     pub sound_theme: crate::feedback::SoundSet,
     pub history: Option<crate::history::History>,
@@ -206,6 +209,7 @@ impl WindowsDictationConfig {
             share_dictation_shortcut: settings.share_dictation_shortcut,
             while_dictating: settings.recording_audio_behavior,
             release_microphone_while_idle: settings.release_microphone_while_idle,
+            silence_auto_stop: settings.silence_auto_stop,
             feedback_volume: if settings.sound_effects {
                 (settings.sound_effect_volume.clamp(0.0, 1.0) * 100.0).round() as u8
             } else {
@@ -252,6 +256,7 @@ pub fn run(
         hotkey,
         while_dictating,
         release_microphone_while_idle,
+        silence_auto_stop,
         feedback_volume,
         sound_theme,
         history,
@@ -279,6 +284,11 @@ pub fn run(
         tracing::warn!(%error, "Windows recording feedback is unavailable");
     }
     let mut release_while_idle = release_microphone_while_idle;
+    // Silence auto-stop: the live silence watch for the recording, rebuilt
+    // when its setting changes while idle.
+    let mut silence_setting = silence_auto_stop;
+    let mut silence =
+        crate::dictation::silence_auto_stop::SilenceAutoStop::new(silence_setting);
     // Labs › Keep mic open after dictating: a finished capture's
     // microphone stays open for its window before release.
     let mut linger = MicrophoneLinger::default();
@@ -450,6 +460,11 @@ pub fn run(
                 while_dictating = next_config.while_dictating;
                 audio_suppressor =
                     crate::windows::audio_control::AudioSuppressor::start(while_dictating);
+            }
+            if next_config.silence_auto_stop != silence_setting {
+                silence_setting = next_config.silence_auto_stop;
+                silence =
+                    crate::dictation::silence_auto_stop::SilenceAutoStop::new(silence_setting);
             }
             if next_config.device != device
                 || next_config.release_microphone_while_idle != release_while_idle
@@ -1023,6 +1038,11 @@ pub fn run(
                     device_label = input.device_name().to_string();
                 }
                 capture.ingest_with_pending(&samples, captured_through, None);
+                // Silence auto-stop: a fresh watch for every recording (the
+                // reset below runs on every chunk while nothing records).
+                if !phase.is_recording() {
+                    silence.reset();
+                }
                 // A press that could not start when it was taken begins at
                 // the first chunk that can capture, whether the stream just
                 // opened or is one the press distrusted (a stalled stream the
@@ -1103,6 +1123,13 @@ pub fn run(
                     }
                     if capture.take_limit_reached() {
                         hotkey.finish_at_limit();
+                    }
+                    // Silence auto-stop: silence after speech ends the
+                    // recording at once, exactly as releasing the shortcut
+                    // would; OFF stays off, and silence before the first
+                    // word never triggers.
+                    if silence.push(&samples, input.sample_rate()) {
+                        hotkey.finish_on_silence();
                     }
                 }
             }

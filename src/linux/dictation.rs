@@ -170,6 +170,10 @@ pub(crate) fn run(
     // microphone opens only while a dictation records.
     let mut input = microphone_input(&settings, device);
     let mut release_while_idle = settings.release_microphone_while_idle;
+    // Silence auto-stop: the live silence watch for the recording, rebuilt
+    // when its setting changes while idle.
+    let mut silence =
+        crate::dictation::silence_auto_stop::SilenceAutoStop::new(settings.silence_auto_stop);
     // Labs › Keep mic open after dictating: a finished capture's
     // microphone stays open for its window before release.
     let mut linger = MicrophoneLinger::default();
@@ -496,6 +500,11 @@ pub(crate) fn run(
                 if next.recording_audio_behavior != settings.recording_audio_behavior {
                     suppressor = crate::linux::audio_control::AudioSuppressor::dictation(
                         next.recording_audio_behavior,
+                    );
+                }
+                if next.silence_auto_stop != settings.silence_auto_stop {
+                    silence = crate::dictation::silence_auto_stop::SilenceAutoStop::new(
+                        next.silence_auto_stop,
                     );
                 }
                 let airpods_lab = crate::labs::Feature::AirPodsDirectCapture.on(&next);
@@ -1174,6 +1183,26 @@ pub(crate) fn run(
                     }
                 }
                 last_captured_through = Some(captured_through);
+                // Silence auto-stop: silence after speech ends the recording
+                // at once, exactly as releasing the shortcut would; OFF
+                // stays off, silence before the first word never triggers,
+                // and a local API client's dictation is never cut.
+                if capture.is_recording() && finishing.is_none() && !service.is_active() {
+                    if silence.push(captured, sample_rate) {
+                        finishing = Some(enter_finishing(
+                            &mut capture,
+                            &settings,
+                            &suppressor,
+                            captured_through,
+                            recording_flavour,
+                            recording_by_shortcut,
+                            None,
+                            None,
+                        ));
+                    }
+                } else {
+                    silence.reset();
+                }
                 if capture.is_recording() {
                     indicator.meter(captured);
                     service.audio(captured, Instant::now());

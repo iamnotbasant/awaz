@@ -201,6 +201,44 @@ impl IndicatorPosition {
     pub const ALL: [Self; 3] = [Self::Top, Self::Bottom, Self::Hidden];
 }
 
+/// How long a dictation may sit silent before it ends itself and
+/// transcribes: OFF by default, so mid-sentence pauses never cut one.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum SilenceAutoStop {
+    #[default]
+    #[serde(rename = "off")]
+    Off,
+    #[serde(rename = "3s")]
+    Secs3,
+    #[serde(rename = "5s")]
+    Secs5,
+    #[serde(rename = "10s")]
+    Secs10,
+}
+
+impl SilenceAutoStop {
+    pub const ALL: [Self; 4] = [Self::Off, Self::Secs3, Self::Secs5, Self::Secs10];
+
+    /// The silence, in whole seconds, that ends a dictation; `None` is OFF.
+    pub const fn seconds(self) -> Option<u64> {
+        match self {
+            Self::Off => None,
+            Self::Secs3 => Some(3),
+            Self::Secs5 => Some(5),
+            Self::Secs10 => Some(10),
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Secs3 => "3 seconds",
+            Self::Secs5 => "5 seconds",
+            Self::Secs10 => "10 seconds",
+        }
+    }
+}
+
 /// Which release-service channel a direct install updates from
 /// (`crate::updater`).
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -384,6 +422,17 @@ pub struct AppSettings {
     /// How long kept dictation audio recordings are retained.
     #[serde(default = "storage::default_recording_retention")]
     pub recording_retention: crate::history::HistoryRetention,
+    /// Whether the floating mic button shows over every app; tapping it
+    /// starts or stops dictation.
+    #[serde(default)]
+    pub floating_mic_hud: bool,
+    /// Where the floating mic button rests, as its offset in points from
+    /// the top-right corner it was dragged from.
+    #[serde(default)]
+    pub floating_mic_offset: (f32, f32),
+    /// How long a dictation may sit silent before it ends itself.
+    #[serde(default)]
+    pub silence_auto_stop: SilenceAutoStop,
     /// Local user display name shown in Profile.
     #[serde(default)]
     pub profile_name: String,
@@ -549,6 +598,9 @@ impl Default for AppSettings {
             save_transcripts: storage::default_save_transcripts(),
             save_recordings: false,
             recording_retention: storage::default_recording_retention(),
+            floating_mic_hud: false,
+            floating_mic_offset: (0.0, 0.0),
+            silence_auto_stop: SilenceAutoStop::default(),
             profile_name: String::new(),
             typing_wpm: DEFAULT_TYPING_WPM,
             meetings: MeetingSettings::default(),
