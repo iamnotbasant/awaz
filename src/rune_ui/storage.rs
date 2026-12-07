@@ -59,7 +59,7 @@ pub(super) fn storage_section(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         icon_toggle_row(
             p,
             "storage-save-transcripts",
-            &HISTORY_ICON,
+            HISTORY_ICON,
             tr("Save transcripts"),
             Some(tr("Keep dictated text in History")),
             settings.save_transcripts,
@@ -90,7 +90,7 @@ pub(super) fn storage_section(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         icon_row(
             p,
             "storage-history-retention",
-            &HISTORY_ICON,
+            HISTORY_ICON,
             tr("History retention"),
             Some(tr("How long transcripts stay in History")),
             pick_select(

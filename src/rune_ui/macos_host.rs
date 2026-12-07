@@ -127,6 +127,7 @@ impl Backend {
         Ok(saved)
     }
 
+    #[allow(dead_code)]
     pub(super) fn quit(&mut self) {
         crate::macos_rune::quit();
     }

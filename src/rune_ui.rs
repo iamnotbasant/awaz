@@ -601,6 +601,7 @@ pub(crate) struct Ui {
     hud_saved: bool,
     /// Settings saves and Quit Hex a fixture recorded.
     saved: usize,
+    #[allow(dead_code)]
     quit_requested: bool,
     /// The person asked for an update check.
     update_asked: bool,
@@ -1129,6 +1130,7 @@ impl Ui {
     }
 
     /// Saves pending edits, then lets the host finish its work and exit.
+    #[allow(dead_code)]
     fn quit(&mut self) {
         self.flush_drafts();
         settings::cancel_capture(self);

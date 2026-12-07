@@ -172,6 +172,12 @@ pub(super) fn item_with_icon(
     )
 }
 
+/// [`item_with_press`] with no extra badge (still used by macOS unified capture).
+#[cfg_attr(not(all(target_os = "macos", hex_capture)), allow(dead_code))]
+pub(super) fn item_with_press(p: Paint, item: Item, press: impl Fn(El) -> El) -> El {
+    item_with_press_and_badge(p, item, None, press)
+}
+
 /// [`item_with_icon`] whose press its pane wires itself, for a list that
 /// selects several (History's Shift-, Command-, and drag-selection) with an
 /// optional status badge on the meta line: `press` gets the finished row, which

@@ -103,6 +103,7 @@ impl Backend {
     }
 
     /// The host drains its work, then asks the app to quit.
+    #[allow(dead_code)]
     pub(super) fn quit(&mut self) {
         if let Self::Host(host, capture) = self {
             *capture = None;

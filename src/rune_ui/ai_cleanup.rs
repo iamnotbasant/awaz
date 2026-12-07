@@ -65,7 +65,7 @@ pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
     } else {
         "Off"
     };
-    let record = latest_cleanup_status(ui).unwrap_or_else(|| CleanupRecord {
+    let record = latest_cleanup_status(ui).unwrap_or(CleanupRecord {
         kind: CleanupOutcomeKind::Off,
         provider: None,
         error: None,
@@ -148,20 +148,10 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         }
     };
     let last_cleanup = latest_cleanup_status(ui);
-    let last_record = last_cleanup.unwrap_or_else(|| {
-        if ui.settings.server.cleanup_enabled && provider != CleanupProvider::Off {
-            CleanupRecord {
-                kind: CleanupOutcomeKind::Off,
-                provider: None,
-                error: None,
-            }
-        } else {
-            CleanupRecord {
-                kind: CleanupOutcomeKind::Off,
-                provider: None,
-                error: None,
-            }
-        }
+    let last_record = last_cleanup.unwrap_or(CleanupRecord {
+        kind: CleanupOutcomeKind::Off,
+        provider: None,
+        error: None,
     });
     let status_desc = match (&last_record.kind, &last_record.error) {
         (CleanupOutcomeKind::Failed, Some(err)) => {

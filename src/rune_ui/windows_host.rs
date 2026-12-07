@@ -102,6 +102,7 @@ impl Backend {
 
     /// Asks the runtime to stop the listener and end the app, as the
     /// tray's Quit Hex does.
+    #[allow(dead_code)]
     pub(super) fn quit(&mut self) {
         if let Err(error) = self.send(Request::Quit) {
             tracing::warn!(%error, "could not quit Awaz");
