@@ -251,6 +251,7 @@ impl HistoryPane {
         // read the stats again.
         let played = self.poll_playback();
         let copied = self.poll_audio();
+        let exported = self.poll_export();
         let mut changed = false;
         let typing_wpm = crate::app_settings::clamp_typing_wpm(typing_wpm);
         if self.typing_wpm != typing_wpm {
@@ -271,7 +272,7 @@ impl HistoryPane {
             changed = true;
         }
         let Some(store) = self.store.as_ref().filter(|_| visible) else {
-            return answered || played || copied || changed;
+            return answered || played || copied || exported || changed;
         };
         let revision_changed = self.revision != Some(store.revision());
         if self.search.text != self.searched || revision_changed {
@@ -284,7 +285,7 @@ impl HistoryPane {
             self.reload_stats(stats_on);
             return true;
         }
-        answered || played || copied || changed
+        answered || played || copied || exported || changed
     }
 
     /// Takes Transcribe again's answer once its worker sends it.
@@ -747,7 +748,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                 let primary = pane.selected == Some(id);
                 let selected_below = rows.peek().is_some_and(|(_, (_, selected))| *selected);
                 list = list.child(
-                    ld::item_with_press(
+                    ld::item_with_press_and_badge(
                         p,
                         Item {
                             key: format!("history-entry{id}"),
@@ -759,6 +760,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                             hover: vec![copy_action(ui, p, id, true)],
                             selected,
                         },
+                        Some(details::list_badge(p, entry)),
                         move |row| {
                             let row = if selected && (selected_above || selected_below) {
                                 let top = if selected_above { 0.0 } else { p.k.radius.md };
@@ -770,6 +772,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                             selection::gesture(row, id, primary)
                         },
                     )
+                    .transition(details::row_transition())
                     .position_in_set(index + 1, count),
                 );
                 selected_above = selected;
@@ -1031,6 +1034,7 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if let Some(model) = model_label(entry.model.as_deref(), entry.language.as_deref()) {
         facts.push((tr("Speech model"), model));
     }
+    facts.push((tr("Date & time"), details::format_local_datetime(entry.timestamp_ms)));
     facts.push((tr("Latency"), latency));
     // A failed entry has no text: show the exact error instead of a blank body.
     let body_text = if entry.kind == HistoryKind::Failed {
@@ -1038,29 +1042,17 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     } else {
         entry.final_text.clone()
     };
-    let mut body = col().key("detail-body").gap(20.0).child(
-        text(body_text)
-            .key("final")
-            .font(p.k.ty.body)
-            .color(p.text())
-            .wrap(),
-    );
-    if entry.raw_text.trim() != entry.final_text.trim() {
-        body = body.child(
-            col()
-                .key("raw")
-                .gap(6.0)
-                .child(section_label(p, "label", tr("Raw transcript")))
-                .child(
-                    text(entry.raw_text.clone())
-                        .key("value")
-                        .font(p.k.ty.body)
-                        .color(p.muted())
-                        .wrap(),
-                ),
-        );
-    }
-    body = body.child(ld::facts(p, facts));
+    let mut body = col()
+        .key("detail-body")
+        .gap(20.0)
+        .child(
+            text(body_text)
+                .key("final")
+                .font(p.k.ty.body)
+                .color(p.text())
+                .wrap(),
+        )
+        .child(details::expanded_detail_sections(ui, p, entry, facts));
     // A failed Server entry keeps its recording for Transcribe again even
     // while Keep recordings is off, so its retry stays available.
     if entry.has_recording()
@@ -1096,6 +1088,8 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             ))
     });
     if !armed {
+        actions.push(details::expand_toggle_button(ui, p));
+        actions.push(details::export_button(ui, p, id));
         actions.push(copy_action(ui, p, id, false));
         actions.push(ld::ghost_icon(
             p,
@@ -1114,7 +1108,10 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         .shrink()
         .child(ld::card_header(
             ld::card_title(p, tr(entry.kind.label())),
-            vec![ld::meta_text(p, &event_age(entry.timestamp_ms))],
+            vec![
+                ld::meta_text(p, &event_age(entry.timestamp_ms)),
+                ld::meta_text(p, &details::format_local_datetime(entry.timestamp_ms)),
+            ],
             actions,
         ))
         .children(confirm)

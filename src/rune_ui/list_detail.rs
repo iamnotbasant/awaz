@@ -173,15 +173,30 @@ pub(super) fn item_with_icon(
 }
 
 /// [`item_with_icon`] whose press its pane wires itself, for a list that
-/// selects several (History's Shift-, Command-, and drag-selection): `press`
-/// gets the finished row, which it draws and gives its gesture.
-pub(super) fn item_with_press(p: Paint, item: Item, press: impl Fn(El) -> El) -> El {
+/// selects several (History's Shift-, Command-, and drag-selection) with an
+/// optional status badge on the meta line: `press` gets the finished row, which
+/// it draws and gives its gesture.
+pub(super) fn item_with_press_and_badge(
+    p: Paint,
+    item: Item,
+    badge: Option<El>,
+    press: impl Fn(El) -> El,
+) -> El {
     let selected = item.selected;
-    super::lists::source_item(press(item_body(p, item, None)), selected)
+    super::lists::source_item(press(item_body_with_badge(p, item, None, badge)), selected)
 }
 
 /// One row's box, words, and selected fill, before any press handling.
 pub(super) fn item_body(p: Paint, item: Item, leading: Option<&'static Icon>) -> El {
+    item_body_with_badge(p, item, leading, None)
+}
+
+fn item_body_with_badge(
+    p: Paint,
+    item: Item,
+    leading: Option<&'static Icon>,
+    badge: Option<El>,
+) -> El {
     let c = &p.k.c;
     // A row of the list: its title names it and its meta and time describe
     // it, so their texts stay out of the tree.
@@ -237,14 +252,24 @@ pub(super) fn item_body(p: Paint, item: Item, leading: Option<&'static Icon>) ->
                 )
                 .child(end),
         )
-        .child(
-            text(item.meta)
+        .child({
+            let meta_text = text(item.meta)
                 .key("meta")
                 .font(p.k.ty.small)
                 .color(item.meta_ink.unwrap_or(p.muted()))
                 .truncate()
-                .a11y_hidden(),
-        )
+                .a11y_hidden();
+            if let Some(badge_el) = badge {
+                row()
+                    .key("meta-row")
+                    .gap(8.0)
+                    .center_y()
+                    .child(meta_text.shrink())
+                    .child(badge_el)
+            } else {
+                meta_text
+            }
+        })
         .children(item.note.map(|note| {
             text(note)
                 .key("note")
