@@ -44,6 +44,48 @@ const MAX_TOTAL_TEXT_BYTES: usize = 16 * 1024 * 1024;
 const PRUNE_INTERVAL: Duration = Duration::from_secs(60);
 pub const MAX_SEARCH_RESULTS: usize = 200;
 
+/// Outcome of post-dictation AI cleanup for a retained entry.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CleanupOutcomeKind {
+    Off,
+    Cleaned,
+    Failed,
+}
+
+/// Bounded record of whether AI cleanup ran after transcription.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct CleanupRecord {
+    pub kind: CleanupOutcomeKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Current disk usage of retained history and audio recordings.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StorageUsage {
+    pub entries: usize,
+    pub history_bytes: u64,
+    pub recordings: usize,
+    pub recording_bytes: u64,
+}
+
+/// Retained items that are past the configured retention window and awaiting confirmation.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PendingExpiry {
+    pub entries: usize,
+    pub recordings: usize,
+    pub bytes: u64,
+}
+
+impl PendingExpiry {
+    pub const fn is_empty(self) -> bool {
+        self.entries == 0 && self.recordings == 0
+    }
+}
+
 /// How long successful results remain in retained history.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -53,6 +95,8 @@ pub enum HistoryRetention {
     #[default]
     Week,
     Month,
+    Quarter,
+    Year,
     Forever,
 }
 
@@ -61,7 +105,24 @@ impl HistoryRetention {
     pub fn cutoff(self, now_ms: u64) -> Option<u64> {
         self.max_age_ms().map(|age| now_ms.saturating_sub(age))
     }
-    pub const ALL: [Self; 5] = [Self::Off, Self::Day, Self::Week, Self::Month, Self::Forever];
+    pub const ALL: [Self; 7] = [
+        Self::Off,
+        Self::Day,
+        Self::Week,
+        Self::Month,
+        Self::Quarter,
+        Self::Year,
+        Self::Forever,
+    ];
+    pub const RECORDING_CHOICES: [Self; 4] =
+        [Self::Week, Self::Month, Self::Quarter, Self::Forever];
+    pub const HISTORY_STORAGE_CHOICES: [Self; 5] = [
+        Self::Week,
+        Self::Month,
+        Self::Quarter,
+        Self::Year,
+        Self::Forever,
+    ];
 
     pub const fn label(self) -> &'static str {
         match self {
@@ -69,6 +130,8 @@ impl HistoryRetention {
             Self::Day => "24 hours",
             Self::Week => "7 days",
             Self::Month => "30 days",
+            Self::Quarter => "90 days",
+            Self::Year => "365 days",
             Self::Forever => "Forever",
         }
     }
@@ -79,11 +142,14 @@ impl HistoryRetention {
 
     pub const fn max_age_ms(self) -> Option<u64> {
         const HOUR_MS: u64 = 60 * 60 * 1_000;
+        const DAY_MS: u64 = 24 * HOUR_MS;
         match self {
             Self::Off | Self::Forever => None,
-            Self::Day => Some(24 * HOUR_MS),
-            Self::Week => Some(7 * 24 * HOUR_MS),
-            Self::Month => Some(30 * 24 * HOUR_MS),
+            Self::Day => Some(DAY_MS),
+            Self::Week => Some(7 * DAY_MS),
+            Self::Month => Some(30 * DAY_MS),
+            Self::Quarter => Some(90 * DAY_MS),
+            Self::Year => Some(365 * DAY_MS),
         }
     }
 }
@@ -177,6 +243,9 @@ pub struct HistoryEntry {
     /// Earlier transcripts, newest first ([`versions`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub versions: Vec<HistoryVersion>,
+    /// Post-dictation AI cleanup outcome, if recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cleanup: Option<CleanupRecord>,
 }
 
 fn is_zero(value: &u64) -> bool {
@@ -249,6 +318,8 @@ pub struct HistoryDraft {
     /// Why a [`HistoryKind::Failed`] entry has no text: the exact
     /// transcription error. `None` for successful entries.
     pub error: Option<String>,
+    /// Post-dictation AI cleanup status for this entry.
+    pub cleanup: Option<CleanupRecord>,
 }
 
 /// The name of the speech model dictation runs: the one the engine holds,
@@ -336,6 +407,8 @@ pub struct HistoryStore {
     defer_saves: bool,
     /// A deferred record not yet on disk.
     unsaved: bool,
+    /// When true (desktop app), time-based expiry waits for explicit user confirmation.
+    defer_expiry: bool,
 }
 
 fn file_state(path: &std::path::Path) -> Option<(SystemTime, u64)> {
@@ -347,7 +420,23 @@ impl HistoryStore {
     /// Open the store, recover from unreadable content, and prune expired
     /// entries. A malformed file is preserved beside the store instead of
     /// being silently destroyed.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn open(path: PathBuf, retention: HistoryRetention, now_ms: u64) -> Self {
+        Self::open_inner(path, retention, now_ms, false)
+    }
+
+    /// Open the store without silently deleting time-expired entries; the UI
+    /// asks for confirmation first via [`Self::pending_expiry`] and [`Self::confirm_expiry`].
+    pub fn open_deferred(path: PathBuf, retention: HistoryRetention, now_ms: u64) -> Self {
+        Self::open_inner(path, retention, now_ms, true)
+    }
+
+    fn open_inner(
+        path: PathBuf,
+        retention: HistoryRetention,
+        now_ms: u64,
+        defer_expiry: bool,
+    ) -> Self {
         let mut store = Self {
             #[cfg(all(target_os = "macos", hex_capture))]
             cancel_generation: 0,
@@ -366,6 +455,7 @@ impl HistoryStore {
             revision: 0,
             defer_saves: false,
             unsaved: false,
+            defer_expiry,
         };
         store.file_state = file_state(&store.path);
         match fs::read(&store.path) {
@@ -458,7 +548,8 @@ impl HistoryStore {
     /// entry past retention is pruned in memory first, so the revision also
     /// moves when time expires one; the idle worker saves that prune.
     pub fn revision(&mut self, now_ms: u64) -> u64 {
-        if let Some(cutoff) = self.retention.cutoff(now_ms)
+        if !self.defer_expiry
+            && let Some(cutoff) = self.retention.cutoff(now_ms)
             && self
                 .entries
                 .first()
@@ -481,7 +572,7 @@ impl HistoryStore {
         now_ms: u64,
         cancelled: bool,
     ) -> io::Result<Option<u64>> {
-        if self.retention.is_off() {
+        if self.retention.is_off() || !crate::app_settings::save_transcripts() {
             return Ok(None);
         }
         let words = draft.final_text.split_whitespace().count() as u64;
@@ -528,6 +619,7 @@ impl HistoryStore {
             language: None,
             text_ms: None,
             versions: Vec::new(),
+            cleanup: draft.cleanup,
         });
         self.prune(now_ms);
         self.save_record()?;
@@ -841,7 +933,9 @@ impl HistoryStore {
 
     fn prune(&mut self, now_ms: u64) -> bool {
         let mut changed = false;
-        if let Some(cutoff) = self.retention.cutoff(now_ms) {
+        if !self.defer_expiry
+            && let Some(cutoff) = self.retention.cutoff(now_ms)
+        {
             let before = self.entries.len();
             self.entries.retain(|entry| entry.timestamp_ms >= cutoff);
             changed |= self.entries.len() != before;
@@ -959,6 +1053,85 @@ impl HistoryStore {
         Ok(())
     }
 
+    /// Current disk usage of retained history entries and kept audio recordings.
+    pub fn storage_usage(&self) -> StorageUsage {
+        let history_bytes = fs::metadata(&self.path).map_or(0, |m| m.len());
+        let mut recordings = 0usize;
+        let mut recording_bytes = 0u64;
+        for entry in &self.entries {
+            if entry.has_recording() {
+                recordings += 1;
+                recording_bytes = recording_bytes.saturating_add(entry.recording_bytes);
+            }
+        }
+        StorageUsage {
+            entries: self.entries.len(),
+            history_bytes,
+            recordings,
+            recording_bytes,
+        }
+    }
+
+    /// Counts entries and recordings past `self.retention` / `recording_retention`
+    /// without deleting anything yet.
+    pub fn pending_expiry(
+        &self,
+        now_ms: u64,
+        recording_retention: HistoryRetention,
+    ) -> PendingExpiry {
+        let entry_cutoff = self.retention.cutoff(now_ms);
+        let rec_cutoff = recording_retention.cutoff(now_ms);
+        let mut out = PendingExpiry::default();
+        for entry in &self.entries {
+            let entry_expired = entry_cutoff.is_some_and(|c| entry.timestamp_ms < c);
+            if entry_expired {
+                out.entries += 1;
+                if entry.has_recording() {
+                    out.recordings += 1;
+                    out.bytes = out.bytes.saturating_add(entry.recording_bytes);
+                }
+            } else if entry.has_recording() && rec_cutoff.is_some_and(|c| entry.timestamp_ms < c) {
+                out.recordings += 1;
+                out.bytes = out.bytes.saturating_add(entry.recording_bytes);
+            }
+        }
+        out
+    }
+
+    /// Deletes entries and recordings past retention after user confirmation.
+    pub fn confirm_expiry(
+        &mut self,
+        now_ms: u64,
+        recording_retention: HistoryRetention,
+    ) -> io::Result<()> {
+        let mut changed = false;
+        if let Some(cutoff) = self.retention.cutoff(now_ms) {
+            let before = self.entries.len();
+            self.entries.retain(|entry| entry.timestamp_ms >= cutoff);
+            changed |= self.entries.len() != before;
+        }
+        if let Some(cutoff) = recording_retention.cutoff(now_ms) {
+            for entry in &mut self.entries {
+                if entry.has_recording() && entry.timestamp_ms < cutoff {
+                    entry.recording_bytes = 0;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.persist()?;
+        }
+        Ok(())
+    }
+
+    /// The newest entry's cleanup outcome, if any.
+    pub fn latest_cleanup(&self) -> Option<CleanupRecord> {
+        self.entries
+            .iter()
+            .rev()
+            .find_map(|entry| entry.cleanup.clone())
+    }
+
     fn preserve_corrupt(&self) {
         let backup = self.path.with_extension("json.corrupt");
         if let Err(error) = fs::rename(&self.path, &backup) {
@@ -1048,10 +1221,36 @@ impl History {
         Self { store, saves }
     }
 
-    /// Open the default store in Application Support.
+    /// Open the default store in Application Support (with confirmation-based expiry).
     pub fn open_default(retention: HistoryRetention) -> color_eyre::Result<Self> {
         let path = crate::app_paths::support_dir()?.join("history.json");
-        Ok(Self::new(HistoryStore::open(path, retention, now_ms())))
+        Ok(Self::new(HistoryStore::open_deferred(
+            path,
+            retention,
+            now_ms(),
+        )))
+    }
+
+    pub fn storage_usage(&self) -> StorageUsage {
+        self.synced_read().storage_usage()
+    }
+
+    pub fn pending_expiry(&self, recording_retention: HistoryRetention) -> PendingExpiry {
+        self.synced_read()
+            .pending_expiry(now_ms(), recording_retention)
+    }
+
+    pub fn confirm_expiry(&self, recording_retention: HistoryRetention) -> io::Result<()> {
+        self.synced().confirm_expiry(now_ms(), recording_retention)
+    }
+
+    pub fn latest_cleanup(&self) -> Option<CleanupRecord> {
+        self.synced_read().latest_cleanup()
+    }
+
+    /// All non-cancelled retained entries, newest first, for Statistics.
+    pub fn all_entries(&self) -> Vec<HistoryEntry> {
+        self.synced_read().entries().cloned().collect()
     }
 
     /// Records `draft` in memory at once; the worker saves it right after.
@@ -1294,6 +1493,7 @@ mod tests {
             total_ms: 1_100,
             recording: None,
             model: None,
+            cleanup: None,
         }
     }
 

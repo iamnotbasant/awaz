@@ -367,8 +367,28 @@ pub(super) const KEYS: &[Key] = &[
     ),
     key(
         "history_retention",
-        Kind::Choice(&["off", "day", "week", "month", "forever"]),
+        Kind::Choice(&["off", "day", "week", "month", "quarter", "year", "forever"]),
         "How long dictation history is kept",
+    ),
+    key(
+        "save_transcripts",
+        Kind::Bool,
+        "Save finished dictation transcripts to History",
+    ),
+    key(
+        "save_recordings",
+        Kind::Bool,
+        "Save dictation audio recordings alongside History",
+    ),
+    key(
+        "recording_retention",
+        Kind::Choice(&["off", "day", "week", "month", "quarter", "year", "forever"]),
+        "How long kept dictation audio recordings are retained",
+    ),
+    key(
+        "profile_name",
+        Kind::Text,
+        "Local display name shown in Awaz Profile",
     ),
     key(
         "typing_wpm",

@@ -268,9 +268,12 @@ impl Core {
     }
 
     fn notes(&self, packaged: bool) -> Option<UpdateNotes> {
-        (self.status(packaged) == DesktopUpdateStatus::ReadyToRestart)
-            .then(|| self.notes.clone())
-            .flatten()
+        matches!(
+            self.status(packaged),
+            DesktopUpdateStatus::ReadyToRestart | DesktopUpdateStatus::Available
+        )
+        .then(|| self.notes.clone())
+        .flatten()
     }
 
     /// Requests an immediate check. Mid-download requests record
@@ -521,14 +524,44 @@ pub struct Updater {
 }
 
 impl Updater {
-    /// Awaz 1.0.0 disables the in-app updater completely: no launch checks,
-    /// no periodic checks, no network calls, and no update UI.
+    /// Starts the background GitHub Releases update checker (unless disabled by
+    /// `HEX_DISABLE_UPDATES=1`, organization policy, or test builds).
     pub fn start() -> Self {
-        let shared = Arc::new(Shared::new(
-            Phase::Disabled(DesktopUpdateStatus::Unavailable),
-            false,
-            None,
-        ));
+        if managed_by_policy() {
+            return Self {
+                shared: Arc::new(Shared::new(
+                    Phase::Disabled(DesktopUpdateStatus::Managed),
+                    false,
+                    None,
+                )),
+            };
+        }
+        if updates_off_by_env() || cfg!(test) {
+            return Self {
+                shared: Arc::new(Shared::new(
+                    Phase::Disabled(DesktopUpdateStatus::Unavailable),
+                    false,
+                    None,
+                )),
+            };
+        }
+        let shared = Arc::new(Shared::new(Phase::Idle, false, None));
+        *lock(&shared.worker_done) = false;
+        shared.worker_running.store(true, Ordering::Release);
+        let worker_shared = Arc::clone(&shared);
+        if std::thread::Builder::new()
+            .name("awaz-updater".into())
+            .spawn(move || {
+                run_github(worker_shared.as_ref());
+                worker_shared.worker_running.store(false, Ordering::Release);
+                *lock(&worker_shared.worker_done) = true;
+                worker_shared.worker_done_signal.notify_all();
+            })
+            .is_err()
+        {
+            shared.worker_running.store(false, Ordering::Release);
+            *lock(&shared.worker_done) = true;
+        }
         Self { shared }
     }
 
@@ -553,11 +586,27 @@ impl Updater {
         }
     }
 
-    /// Updater is disabled in Awaz 1.0.0.
-    pub fn check_now(&self) {}
+    /// Requests an immediate GitHub release check.
+    pub fn check_now(&self) {
+        let wake = lock(&self.shared.core).request_check();
+        if wake {
+            self.shared.signal.notify_all();
+        }
+    }
 
-    /// Updater is disabled in Awaz 1.0.0.
-    pub fn window_focused(&self) {}
+    /// Checks on window focus at most once per `FOCUS_CHECK_GAP` if idle/errored.
+    pub fn window_focused(&self) {
+        let mut core = lock(&self.shared.core);
+        if let Some((_, last)) = &core.last_check
+            && last.elapsed() < FOCUS_CHECK_GAP
+        {
+            return;
+        }
+        if matches!(core.phase, Phase::Idle | Phase::Error) && core.request_check() {
+            drop(core);
+            self.shared.signal.notify_all();
+        }
+    }
 
     pub fn stop(&self) {
         self.shared.canceled.store(true, Ordering::Release);
@@ -663,9 +712,139 @@ impl Updater {
 /// `HEX_DISABLE_UPDATES=1` turns this launch's updater off, as a test build
 /// has it: no checks, no network, nothing offered. For copies of Hex that
 /// must stay quiet, such as benchmarks (docs/perf.md).
-#[allow(dead_code)]
 fn updates_off_by_env() -> bool {
-    true
+    std::env::var("HEX_DISABLE_UPDATES").as_deref() == Ok("1")
+}
+
+const GITHUB_RELEASES_API: &str = "https://api.github.com/repos/iamnotbasant/awaz/releases/latest";
+const GITHUB_RELEASES_PAGE: &str = "https://github.com/iamnotbasant/awaz/releases";
+
+#[derive(serde::Deserialize)]
+struct GitHubRelease {
+    tag_name: String,
+    html_url: String,
+    #[serde(default)]
+    body: Option<String>,
+}
+
+/// Parses `v1.2.7` / `1.2.7` / `1.2.7-beta` into `(major, minor, patch)`.
+pub(crate) fn parse_version_tuple(raw: &str) -> Option<(u64, u64, u64)> {
+    let trimmed = raw.trim().trim_start_matches(['v', 'V']);
+    let core = trimmed.split(['-', '+']).next()?;
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next()?.parse().ok()?;
+    Some((major, minor, patch))
+}
+
+/// True when `latest` is strictly newer than `running`.
+pub(crate) fn is_newer_version(latest: &str, running: &str) -> bool {
+    match (parse_version_tuple(latest), parse_version_tuple(running)) {
+        (Some(l), Some(r)) => l > r,
+        _ => false,
+    }
+}
+
+fn extract_release_items(body: &str) -> Vec<String> {
+    body.lines()
+        .map(str::trim)
+        .filter_map(|line| {
+            line.strip_prefix("- ")
+                .or_else(|| line.strip_prefix("* "))
+                .map(str::trim)
+        })
+        .filter(|line| !line.is_empty())
+        .take(5)
+        .map(str::to_owned)
+        .collect()
+}
+
+fn fetch_github_release(user_agent: &str) -> Result<Option<GitHubRelease>> {
+    let agent = crate::net::agent(GITHUB_RELEASES_API, |cfg| {
+        cfg.timeout_global(Some(Duration::from_secs(15)))
+            .http_status_as_error(false)
+    });
+    let mut response = agent
+        .get(GITHUB_RELEASES_API)
+        .header("User-Agent", user_agent)
+        .header("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|error| eyre!("{}", crate::net::unreachable(GITHUB_RELEASES_API, &error)))?;
+    let status = response.status().as_u16();
+    if status == 404 {
+        return Ok(None);
+    }
+    if status != 200 {
+        return Err(eyre!("GitHub releases returned HTTP {status}"));
+    }
+    let body = response
+        .body_mut()
+        .read_to_string()
+        .wrap_err("could not read GitHub release response")?;
+    let release: GitHubRelease =
+        serde_json::from_str(&body).wrap_err("could not parse GitHub release response")?;
+    Ok(Some(release))
+}
+
+fn run_github(shared: &Shared) {
+    let mut failures = 0u32;
+    if wait(shared, STARTUP_DELAY) {
+        return;
+    }
+    loop {
+        let _start = lock(&shared.core).begin_check();
+        let user_agent = transport::user_agent("stable", crate::VERSION);
+        lock(&shared.core).last_check = Some(("stable".into(), std::time::Instant::now()));
+        let result = fetch_github_release(&user_agent);
+        let delay = {
+            let mut core = lock(&shared.core);
+            let (next, delay) = match result {
+                Ok(Some(release)) if is_newer_version(&release.tag_name, crate::VERSION) => {
+                    failures = 0;
+                    let clean_version = release
+                        .tag_name
+                        .trim()
+                        .trim_start_matches(['v', 'V'])
+                        .to_owned();
+                    let url = if release.html_url.trim().is_empty() {
+                        GITHUB_RELEASES_PAGE.to_owned()
+                    } else {
+                        release.html_url
+                    };
+                    let items = release
+                        .body
+                        .as_deref()
+                        .map(extract_release_items)
+                        .unwrap_or_default();
+                    core.notes = Some(UpdateNotes {
+                        items,
+                        url: url.clone(),
+                        version: Some(clean_version),
+                    });
+                    (Phase::Available(Available::Download { url }), CHECK_INTERVAL)
+                }
+                Ok(_) => {
+                    failures = 0;
+                    core.notes = None;
+                    (Phase::Idle, CHECK_INTERVAL)
+                }
+                Err(error) => {
+                    tracing::warn!(error = %format!("{error:#}"), "GitHub update check failed");
+                    failures = (failures + 1).min(6);
+                    (
+                        Phase::Error,
+                        (Duration::from_secs(60) * 2u32.pow(failures)).min(MAX_BACKOFF),
+                    )
+                }
+            };
+            core.finish_check(next);
+            delay
+        };
+        if wait(shared, delay) {
+            return;
+        }
+    }
 }
 
 /// Whether an administrator turned updates off (`DisableUpdates`), read
@@ -1401,9 +1580,7 @@ mod tests {
     }
 
     #[test]
-    fn check_now_is_ignored_mid_download() {
-        // The updater is disabled in Awaz 1.0.0: a check requested
-        // mid-download records nothing and leaves the download alone.
+    fn check_now_keeps_download_phase_while_queuing_check() {
         let updater = Updater::idle_checking();
         lock(&updater.shared.core).begin_download();
         assert_eq!(updater.status(), DesktopUpdateStatus::Downloading);
@@ -1415,8 +1592,8 @@ mod tests {
             "a mid-download check keeps the Downloading status"
         );
         assert!(
-            !lock(&updater.shared.core).check_requested,
-            "no check is queued while the updater is disabled"
+            lock(&updater.shared.core).check_requested,
+            "check_now queues a re-check once the download completes"
         );
     }
 
@@ -1443,12 +1620,11 @@ mod tests {
         assert_eq!(updater.status(), DesktopUpdateStatus::ReadyToRestart);
 
         // Background download of a newer release also keeps the older staged
-        // update offered, and a check_now during it is ignored: the updater
-        // is disabled in Awaz 1.0.0, so no check is queued.
+        // update offered, and a check_now during it queues a follow-up check.
         lock(&updater.shared.core).begin_download();
         assert_eq!(updater.status(), DesktopUpdateStatus::ReadyToRestart);
         updater.check_now();
-        assert!(!lock(&updater.shared.core).check_requested);
+        assert!(lock(&updater.shared.core).check_requested);
 
         // Clicking Restart to update while a background download is running
         // switches status to Downloading for the restart flow.
@@ -1683,36 +1859,48 @@ mod tests {
     }
 
     #[test]
-    fn focusing_the_window_never_checks() {
-        // The updater is disabled in Awaz 1.0.0: focusing the window never
-        // requests a check, however stale the last check is.
+    fn focusing_the_window_checks_after_focus_gap() {
         let updater = Updater::idle_checking();
         updater.window_focused();
         assert!(
+            lock(&updater.shared.core).check_requested,
+            "focusing when idle with no prior check requests one"
+        );
+        lock(&updater.shared.core).check_requested = false;
+        lock(&updater.shared.core).last_check =
+            Some(("stable".into(), std::time::Instant::now()));
+        updater.window_focused();
+        assert!(
             !lock(&updater.shared.core).check_requested,
-            "the first focus checks nothing while the updater is disabled"
+            "a fresh check is not re-requested inside FOCUS_CHECK_GAP"
         );
         lock(&updater.shared.core).last_check = Some((
-            "dev".into(),
+            "stable".into(),
             std::time::Instant::now() - FOCUS_CHECK_GAP - Duration::from_secs(1),
         ));
         updater.window_focused();
         assert!(
-            !lock(&updater.shared.core).check_requested,
-            "a stale last check still checks nothing"
+            lock(&updater.shared.core).check_requested,
+            "a stale last check requests a refresh on focus"
         );
     }
 
     #[test]
-    fn updater_is_disabled_in_awaz() {
+    fn github_version_comparison_detects_newer_releases() {
+        assert!(is_newer_version("1.2.8", "1.2.7"));
+        assert!(is_newer_version("v1.3.0", "1.2.7"));
+        assert!(!is_newer_version("1.2.7", "1.2.7"));
+        assert!(!is_newer_version("1.1.7", "1.2.7"));
+        let items = extract_release_items("- First item\n* Second item\nPlain line\n");
+        assert_eq!(items, vec!["First item", "Second item"]);
+    }
+
+    #[test]
+    fn updater_starts_disabled_in_tests() {
         let updater = Updater::start();
         assert_eq!(updater.status(), DesktopUpdateStatus::Unavailable);
         assert!(updater.notes().is_none());
         assert!(updater.blocked().is_none());
-        assert!(manifest_url("stable").is_empty());
-        updater.check_now();
-        updater.window_focused();
-        assert_eq!(updater.status(), DesktopUpdateStatus::Unavailable);
         updater.stop();
     }
 }

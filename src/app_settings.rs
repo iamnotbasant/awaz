@@ -34,6 +34,7 @@ pub(crate) use persistence::LaunchLoad;
 pub(crate) use persistence::LaunchNote;
 mod shortcut_repair;
 mod slots;
+mod storage;
 mod typing_speed;
 
 #[cfg(hex_capture)]
@@ -64,6 +65,7 @@ pub use screenshots::{
 };
 pub use server::*;
 pub use slots::{HotkeySlot, ShortcutRefusal, ShortcutValidationError, validate_shortcut};
+pub use storage::{save_recordings, save_transcripts};
 pub use typing_speed::{
     DEFAULT_TYPING_WPM, MAX_TYPING_WPM, MIN_TYPING_WPM, clamp as clamp_typing_wpm,
 };
@@ -373,6 +375,18 @@ pub struct AppSettings {
     )]
     pub retired_voice_action: Option<serde_json::Value>,
     pub history_retention: crate::history::HistoryRetention,
+    /// Whether finished dictation transcripts are saved to History.
+    #[serde(default = "storage::default_save_transcripts")]
+    pub save_transcripts: bool,
+    /// Whether dictation audio recordings are saved to disk.
+    #[serde(default)]
+    pub save_recordings: bool,
+    /// How long kept dictation audio recordings are retained.
+    #[serde(default = "storage::default_recording_retention")]
+    pub recording_retention: crate::history::HistoryRetention,
+    /// Local user display name shown in Profile.
+    #[serde(default)]
+    pub profile_name: String,
     /// Words a minute the person types, which Dictation stats' time saved
     /// compares against what they dictated; clamped to 10–200.
     #[serde(
@@ -532,6 +546,10 @@ impl Default for AppSettings {
             dictation_processing: DictationProcessingSettings::default(),
             retired_voice_action: None,
             history_retention: crate::history::HistoryRetention::default(),
+            save_transcripts: storage::default_save_transcripts(),
+            save_recordings: false,
+            recording_retention: storage::default_recording_retention(),
+            profile_name: String::new(),
             typing_wpm: DEFAULT_TYPING_WPM,
             meetings: MeetingSettings::default(),
             #[cfg(hex_capture)]
@@ -930,6 +948,7 @@ impl AppSettings {
             Ordering::Release,
         );
         MEETING_NOTES_FILE.store(self.meetings.export.notes_file, Ordering::Release);
+        storage::apply(self.save_transcripts, self.save_recordings);
         *MEETING_OUTPUT_FOLDER
             .get_or_init(Default::default)
             .write()

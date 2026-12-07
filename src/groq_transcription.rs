@@ -11,8 +11,8 @@ use ureq::http::{HeaderMap, StatusCode};
 
 use crate::app_settings::GroqModel;
 use crate::server_transcription::{
-    bounded_keyterms, build_pcm_wav, current_settings, load_credentials, maybe_polish_transcript,
-    record_groq_usage, segment_samples_at_pauses,
+    bounded_keyterms, build_pcm_wav, current_settings, load_credentials, record_groq_usage,
+    segment_samples_at_pauses,
 };
 
 pub(crate) const MODEL_LABEL_TURBO: &str = "groq (whisper-large-v3-turbo)";
@@ -234,8 +234,11 @@ fn map_groq_error(status: u16, body: &str, retry_after: Option<Duration>) -> Att
 }
 
 /// Transcribe an entire clip sequentially in `<= 28 s` pause-cut chunks using
-/// Groq Whisper, then apply AI Cleanup if enabled.
-pub(crate) fn transcribe_clip_samples(samples: &[f32], language: &str) -> Result<String, String> {
+/// Groq Whisper, returning the raw joined transcript (before AI Cleanup).
+pub(crate) fn transcribe_clip_samples_raw(
+    samples: &[f32],
+    language: &str,
+) -> Result<String, String> {
     let creds = load_credentials();
     if !creds.has_groq() {
         return Err(NOT_CONFIGURED_ERROR.to_owned());
@@ -270,8 +273,9 @@ pub(crate) fn transcribe_clip_samples(samples: &[f32], language: &str) -> Result
             parts.push(part);
         }
     }
-    let raw = crate::transcription::engine::join_chunk_transcripts(&parts, &keyterms);
-    Ok(maybe_polish_transcript(raw))
+    Ok(crate::transcription::engine::join_chunk_transcripts(
+        &parts, &keyterms,
+    ))
 }
 
 fn transcribe_wav_chunk(
@@ -375,12 +379,15 @@ struct GroqChatReplyMessage {
     content: Option<String>,
 }
 
-/// Polish `raw` transcript using Groq's `openai/gpt-oss-120b`. Always fails
-/// open to `raw` on missing key, rate limits, network errors, or bad payloads.
-pub(crate) fn polish_with_groq(api_key: &str, raw: String) -> String {
+/// Polish `raw` transcript using Groq's `openai/gpt-oss-120b`.
+/// Returns `Ok(cleaned)` on success or `Err(reason)` on failure.
+pub(crate) fn polish_with_groq_detailed(api_key: &str, raw: &str) -> Result<String, String> {
     let key = api_key.trim();
-    if key.is_empty() || raw.trim().is_empty() {
-        return raw;
+    if key.is_empty() {
+        return Err("Missing Groq API key".to_owned());
+    }
+    if raw.trim().is_empty() {
+        return Ok(raw.to_owned());
     }
     let auth = format!("Bearer {key}");
     let payload = GroqChatRequest {
@@ -392,37 +399,45 @@ pub(crate) fn polish_with_groq(api_key: &str, raw: String) -> String {
             },
             GroqChatMessage {
                 role: "user",
-                content: &raw,
+                content: raw,
             },
         ],
         temperature: 0.1,
     };
-    let Ok(mut response) = groq_agent(GROQ_CHAT_URL, Duration::from_secs(20))
+    let mut response = groq_agent(GROQ_CHAT_URL, Duration::from_secs(20))
         .post(GROQ_CHAT_URL)
         .header("Authorization", &auth)
         .send_json(&payload)
-    else {
-        return raw;
-    };
+        .map_err(|error| crate::net::unreachable(GROQ_CHAT_URL, &error))?;
     let (rem_req, rem_tok) = parse_rate_limit_headers(response.headers());
     if rem_req.is_some() || rem_tok.is_some() {
         record_groq_usage(0, rem_req, rem_tok);
     }
-    if response.status() != StatusCode::OK {
+    let status = response.status();
+    let body = response.body_mut().read_to_string().unwrap_or_default();
+    if status != StatusCode::OK {
+        return Err(format!("Groq returned HTTP {}", status.as_u16()));
+    }
+    let parsed = serde_json::from_str::<GroqChatResponse>(&body)
+        .map_err(|_| "Invalid Groq cleanup response".to_owned())?;
+    parsed
+        .choices
+        .into_iter()
+        .next()
+        .and_then(|choice| choice.message.content)
+        .map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| "Groq returned an empty cleanup response".to_owned())
+}
+
+/// Polish `raw` transcript using Groq's `openai/gpt-oss-120b`. Always fails
+/// open to `raw` on missing key, rate limits, network errors, or bad payloads.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn polish_with_groq(api_key: &str, raw: String) -> String {
+    if raw.trim().is_empty() {
         return raw;
     }
-    let body = response.body_mut().read_to_string().unwrap_or_default();
-    match serde_json::from_str::<GroqChatResponse>(&body) {
-        Ok(resp) => resp
-            .choices
-            .into_iter()
-            .next()
-            .and_then(|choice| choice.message.content)
-            .map(|text| text.trim().to_owned())
-            .filter(|text| !text.is_empty())
-            .unwrap_or(raw),
-        Err(_) => raw,
-    }
+    polish_with_groq_detailed(api_key, &raw).unwrap_or(raw)
 }
 
 #[cfg(test)]

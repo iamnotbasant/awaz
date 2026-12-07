@@ -72,6 +72,7 @@ pub fn parse(text: &str, running: &str, offered: &str) -> Option<UpdateNotes> {
     Some(UpdateNotes {
         items,
         url: String::new(),
+        version: None,
     })
 }
 

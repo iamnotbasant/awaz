@@ -16,8 +16,8 @@ use zeroize::Zeroizing;
 
 use crate::app_settings::{ConnectorKind, CustomConnector};
 use crate::server_transcription::{
-    bounded_keyterms, build_pcm_wav, current_settings, maybe_polish_transcript, read_custom_key,
-    segment_samples_at_pauses, write_custom_key,
+    bounded_keyterms, build_pcm_wav, current_settings, read_custom_key, segment_samples_at_pauses,
+    write_custom_key,
 };
 
 /// The transcription prompt's language hint for a Hex language selection is
@@ -347,8 +347,8 @@ struct TranscribeResponse {
 }
 
 /// Transcribe an entire clip sequentially in pause-cut chunks with a custom
-/// connector, then apply AI Cleanup if enabled.
-pub(crate) fn transcribe_clip_samples(
+/// connector, returning the raw joined transcript (before AI Cleanup).
+pub(crate) fn transcribe_clip_samples_raw(
     connector_id: &str,
     samples: &[f32],
     language: &str,
@@ -392,8 +392,9 @@ pub(crate) fn transcribe_clip_samples(
         }
     }
     record_custom_usage(&connector.id, total_ms, 0);
-    let raw = crate::transcription::engine::join_chunk_transcripts(&parts, &keyterms);
-    Ok(maybe_polish_transcript(raw))
+    Ok(crate::transcription::engine::join_chunk_transcripts(
+        &parts, &keyterms,
+    ))
 }
 
 fn transcribe_wav_chunk(
@@ -467,19 +468,20 @@ fn send_transcribe_once(
     Ok(parsed.text)
 }
 
-/// Polish `raw` transcript with a custom connector's chat model. Always fails
-/// open to `raw` on missing key, rate limits, network errors, or bad payloads.
-pub(crate) fn polish_with_custom(connector: &CustomConnector, raw: String) -> String {
+/// Polish `raw` transcript with a custom connector's chat model.
+/// Returns `Ok(cleaned)` on success or `Err(reason)` on failure.
+pub(crate) fn polish_with_custom_detailed(
+    connector: &CustomConnector,
+    raw: &str,
+) -> Result<String, String> {
     if raw.trim().is_empty() {
-        return raw;
+        return Ok(raw.to_owned());
     }
     let key = read_custom_key(&connector.id);
     if key.trim().is_empty() {
-        return raw;
+        return Err("Missing custom connector API key".to_owned());
     }
-    let Ok(base) = normalize_base_url(&connector.base_url) else {
-        return raw;
-    };
+    let base = normalize_base_url(&connector.base_url)?;
     let url = format!("{base}/chat/completions");
     let payload = ChatRequest {
         model: &connector.model,
@@ -490,41 +492,34 @@ pub(crate) fn polish_with_custom(connector: &CustomConnector, raw: String) -> St
             },
             ChatMessage {
                 role: "user",
-                content: &raw,
+                content: raw,
             },
         ],
         temperature: 0.2,
         max_tokens: None,
     };
-    let mut response = match custom_agent(&url, Duration::from_secs(45))
+    let mut response = custom_agent(&url, Duration::from_secs(45))
         .post(&url)
         .header("Authorization", format!("Bearer {}", key.trim()))
         .send_json(&payload)
-    {
-        Ok(response) => response,
-        Err(_) => return raw,
-    };
-    if response.status() != StatusCode::OK {
-        return raw;
-    }
+        .map_err(|error| crate::net::unreachable(&url, &error))?;
+    let status = response.status();
     let body = response.body_mut().read_to_string().unwrap_or_default();
-    let Ok(parsed) = serde_json::from_str::<ChatResponse>(&body) else {
-        return raw;
-    };
-    let Some(cleaned) = parsed
+    if status != StatusCode::OK {
+        return Err(format!("Connector returned HTTP {}", status.as_u16()));
+    }
+    let parsed = serde_json::from_str::<ChatResponse>(&body)
+        .map_err(|_| "Invalid connector cleanup response".to_owned())?;
+    let cleaned = parsed
         .choices
         .into_iter()
         .filter_map(|choice| choice.message.content)
         .next()
-    else {
-        return raw;
-    };
-    let cleaned = cleaned.trim();
-    if cleaned.is_empty() {
-        return raw;
-    }
+        .map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| "Connector returned an empty cleanup response".to_owned())?;
     record_custom_usage(&connector.id, 0, 1);
-    cleaned.to_owned()
+    Ok(cleaned)
 }
 
 /// The saved key for a connector (empty when none is saved). Kept here so

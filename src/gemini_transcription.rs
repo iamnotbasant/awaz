@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use ureq::http::StatusCode;
 
 use crate::server_transcription::{
-    bounded_keyterms, build_pcm_wav, encode_base64, load_credentials, maybe_polish_transcript,
-    record_gemini_tokens, segment_samples_at_pauses,
+    bounded_keyterms, build_pcm_wav, encode_base64, load_credentials, record_gemini_tokens,
+    segment_samples_at_pauses,
 };
 
 /// The Gemini model that transcribes speech: audio in, transcript out via
@@ -216,8 +216,11 @@ fn transcribe_prompt(hex_language: &str) -> String {
 }
 
 /// Transcribe an entire clip sequentially in pause-cut chunks using the
-/// Gemini API, then apply AI Cleanup if enabled.
-pub(crate) fn transcribe_clip_samples(samples: &[f32], language: &str) -> Result<String, String> {
+/// Gemini API, returning the raw joined transcript (before AI Cleanup).
+pub(crate) fn transcribe_clip_samples_raw(
+    samples: &[f32],
+    language: &str,
+) -> Result<String, String> {
     let creds = load_credentials();
     if !creds.has_gemini() {
         return Err(NOT_CONFIGURED_ERROR.to_owned());
@@ -247,8 +250,9 @@ pub(crate) fn transcribe_clip_samples(samples: &[f32], language: &str) -> Result
             parts.push(part);
         }
     }
-    let raw = crate::transcription::engine::join_chunk_transcripts(&parts, &keyterms);
-    Ok(maybe_polish_transcript(raw))
+    Ok(crate::transcription::engine::join_chunk_transcripts(
+        &parts, &keyterms,
+    ))
 }
 
 fn transcribe_wav_chunk(

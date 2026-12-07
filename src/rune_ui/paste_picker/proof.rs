@@ -154,6 +154,7 @@ fn a_held_shortcut_browses_real_rows_and_clicks_choose_the_original_item() {
                 total_ms: 0,
                 recording: None,
                 model: None,
+                cleanup: None,
             },
             120_000,
         )

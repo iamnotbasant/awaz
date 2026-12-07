@@ -174,9 +174,12 @@ pub fn init_process_logging(shutdown: &'static AtomicBool) -> Result<PathBuf> {
 fn log_panics() {
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        let backtrace = std::backtrace::Backtrace::force_capture().to_string();
+        let error = format!("{info}");
+        crate::crash_report::record_panic(&error, &backtrace);
         tracing::error!(
             thread = std::thread::current().name().unwrap_or("unnamed"),
-            backtrace = %std::backtrace::Backtrace::force_capture(),
+            %backtrace,
             "panic: {info}"
         );
         report(info);

@@ -164,6 +164,7 @@ impl super::History {
                 total_ms: 0,
                 recording: None,
                 model: None,
+                cleanup: None,
             },
             super::now_ms(),
             true,

@@ -338,6 +338,7 @@ mod tests {
             total_ms: 200,
             recording: None,
             model: None,
+            cleanup: None,
         };
         let sent = history.record(draft()).unwrap();
         let unsent = history.record(draft()).unwrap();

@@ -96,6 +96,7 @@ fn walkthrough(recover: bool) {
                     total_ms: 180,
                     recording: None,
                     model: None,
+                    cleanup: None,
                 },
                 now - 4000 - (10 - i) * 65_000,
             )

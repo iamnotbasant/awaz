@@ -198,6 +198,8 @@ pub(crate) enum DesktopUpdateStatus {
 pub(crate) struct UpdateNotes {
     pub(crate) items: Vec<String>,
     pub(crate) url: String,
+    #[serde(default)]
+    pub(crate) version: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]

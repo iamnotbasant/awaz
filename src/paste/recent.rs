@@ -230,6 +230,7 @@ mod tests {
                     total_ms: 0,
                     recording: None,
                     model: None,
+                    cleanup: None,
                 },
                 11,
             )
@@ -295,6 +296,7 @@ mod tests {
                         total_ms: 0,
                         recording: None,
                         model: None,
+                        cleanup: None,
                     },
                     1_000 + i,
                 )
@@ -345,6 +347,7 @@ mod tests {
                     total_ms: 0,
                     recording: None,
                     model: None,
+                    cleanup: None,
                 },
                 20,
             )

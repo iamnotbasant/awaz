@@ -46,6 +46,7 @@ pub(crate) const TRANSCRIPTION_FAILED_ERROR: &str = "Transcription service retur
 
 static RUNTIME_SETTINGS: OnceLock<RwLock<ServerSettings>> = OnceLock::new();
 static USAGE_STATE: OnceLock<RwLock<ProviderUsage>> = OnceLock::new();
+static LAST_CLEANUP: OnceLock<RwLock<Option<crate::history::CleanupRecord>>> = OnceLock::new();
 static SARVAM_CREDITS_EXHAUSTED: AtomicBool = AtomicBool::new(false);
 
 fn runtime_lock() -> &'static RwLock<ServerSettings> {
@@ -138,31 +139,61 @@ pub(crate) fn remote_model_label() -> Option<String> {
     }
 }
 
-pub(crate) fn transcribe_remote_clip_samples(
+/// Outcome of running post-dictation AI Cleanup (always fails open to raw).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct PolishOutcome {
+    pub raw: String,
+    pub text: String,
+    pub record: crate::history::CleanupRecord,
+}
+
+pub(crate) fn last_cleanup() -> Option<crate::history::CleanupRecord> {
+    LAST_CLEANUP
+        .get_or_init(|| RwLock::new(None))
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone()
+}
+
+fn record_last_cleanup(record: &crate::history::CleanupRecord) {
+    *LAST_CLEANUP
+        .get_or_init(|| RwLock::new(None))
+        .write()
+        .unwrap_or_else(|error| error.into_inner()) = Some(record.clone());
+}
+
+pub(crate) fn transcribe_remote_clip_samples_raw(
     samples: &[f32],
     language: &str,
 ) -> Result<String, String> {
     match dictation_provider() {
-        DictationProvider::Server => transcribe_clip_samples(samples, language),
+        DictationProvider::Server => transcribe_clip_samples_raw(samples, language),
         DictationProvider::Groq => {
-            crate::groq_transcription::transcribe_clip_samples(samples, language)
+            crate::groq_transcription::transcribe_clip_samples_raw(samples, language)
         }
         DictationProvider::Gemini => {
-            crate::gemini_transcription::transcribe_clip_samples(samples, language)
+            crate::gemini_transcription::transcribe_clip_samples_raw(samples, language)
         }
         // Whisper runs on the Groq Whisper API (same key and model as Groq).
         DictationProvider::Whisper => {
-            crate::groq_transcription::transcribe_clip_samples(samples, language)
+            crate::groq_transcription::transcribe_clip_samples_raw(samples, language)
         }
         DictationProvider::Custom => {
             let id = current_settings()
                 .custom_provider_id
                 .clone()
                 .unwrap_or_default();
-            crate::custom_transcription::transcribe_clip_samples(&id, samples, language)
+            crate::custom_transcription::transcribe_clip_samples_raw(&id, samples, language)
         }
         DictationProvider::Local => Err(NOT_CONFIGURED_ERROR.to_owned()),
     }
+}
+
+pub(crate) fn transcribe_remote_clip_samples(
+    samples: &[f32],
+    language: &str,
+) -> Result<String, String> {
+    transcribe_remote_clip_samples_raw(samples, language).map(maybe_polish_transcript)
 }
 
 pub(crate) fn usage_snapshot() -> ProviderUsage {
@@ -681,23 +712,57 @@ struct PolishResponse {
 }
 
 /// Optionally polish the finished transcript using the selected AI Cleanup
-/// provider (Off / Gemini / Groq). Always fails open to raw text.
-pub(crate) fn maybe_polish_transcript(raw: String) -> String {
+/// provider (Off / Gemini / Groq / Custom). Always fails open to raw text and
+/// returns the cleanup status record alongside raw + final text.
+pub(crate) fn maybe_polish_with_status(raw: String) -> PolishOutcome {
     let settings = current_settings();
     let creds = load_credentials();
-    maybe_polish_with(&settings, &creds, raw)
+    let outcome = maybe_polish_detailed(&settings, &creds, raw);
+    record_last_cleanup(&outcome.record);
+    outcome
 }
 
+/// Optionally polish the finished transcript using the selected AI Cleanup
+/// provider (Off / Gemini / Groq). Always fails open to raw text.
+pub(crate) fn maybe_polish_transcript(raw: String) -> String {
+    maybe_polish_with_status(raw).text
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
 fn maybe_polish_with(settings: &ServerSettings, creds: &ServerCredentials, raw: String) -> String {
-    if !settings.cleanup_enabled || raw.trim().is_empty() {
-        return raw;
+    maybe_polish_detailed(settings, creds, raw).text
+}
+
+pub(crate) fn maybe_polish_detailed(
+    settings: &ServerSettings,
+    creds: &ServerCredentials,
+    raw: String,
+) -> PolishOutcome {
+    use crate::history::{CleanupOutcomeKind, CleanupRecord};
+    if !settings.cleanup_enabled
+        || settings.cleanup_provider == CleanupProvider::Off
+        || raw.trim().is_empty()
+    {
+        return PolishOutcome {
+            text: raw.clone(),
+            raw,
+            record: CleanupRecord {
+                kind: CleanupOutcomeKind::Off,
+                provider: None,
+                error: None,
+            },
+        };
     }
-    match settings.cleanup_provider {
-        CleanupProvider::Off => raw,
-        CleanupProvider::Groq => {
-            crate::groq_transcription::polish_with_groq(&creds.groq_api_key, raw)
-        }
-        CleanupProvider::Gemini => polish_with_gemini(settings, creds, raw),
+    let (provider_name, result) = match settings.cleanup_provider {
+        CleanupProvider::Off => unreachable!(),
+        CleanupProvider::Groq => (
+            "Groq".to_owned(),
+            crate::groq_transcription::polish_with_groq_detailed(&creds.groq_api_key, &raw),
+        ),
+        CleanupProvider::Gemini => (
+            "Gemini".to_owned(),
+            polish_with_gemini_detailed(settings, creds, &raw),
+        ),
         CleanupProvider::Custom => {
             let Some(connector) = settings.cleanup_custom_id.as_deref().and_then(|id| {
                 settings
@@ -705,56 +770,90 @@ fn maybe_polish_with(settings: &ServerSettings, creds: &ServerCredentials, raw: 
                     .iter()
                     .find(|connector| connector.id == id)
             }) else {
-                return raw;
+                return PolishOutcome {
+                    text: raw.clone(),
+                    raw,
+                    record: CleanupRecord {
+                        kind: CleanupOutcomeKind::Failed,
+                        provider: Some("Custom".to_owned()),
+                        error: Some("Custom cleanup connector not found".to_owned()),
+                    },
+                };
             };
-            crate::custom_transcription::polish_with_custom(connector, raw)
+            (
+                connector.name.clone(),
+                crate::custom_transcription::polish_with_custom_detailed(connector, &raw),
+            )
         }
+    };
+    match result {
+        Ok(cleaned) => PolishOutcome {
+            raw,
+            text: cleaned,
+            record: CleanupRecord {
+                kind: CleanupOutcomeKind::Cleaned,
+                provider: Some(provider_name),
+                error: None,
+            },
+        },
+        Err(error) => PolishOutcome {
+            text: raw.clone(),
+            raw,
+            record: CleanupRecord {
+                kind: CleanupOutcomeKind::Failed,
+                provider: Some(provider_name),
+                error: Some(error),
+            },
+        },
     }
 }
 
-fn polish_with_gemini(settings: &ServerSettings, creds: &ServerCredentials, raw: String) -> String {
+fn polish_with_gemini_detailed(
+    settings: &ServerSettings,
+    creds: &ServerCredentials,
+    raw: &str,
+) -> Result<String, String> {
     let gemini_key = creds.gemini_api_key.trim();
     let access_key = creds.access_key.trim();
-    if gemini_key.is_empty() || access_key.is_empty() || settings.address.trim().is_empty() {
-        return raw;
+    if gemini_key.is_empty() {
+        return Err("Missing Gemini API key".to_owned());
     }
-    let Ok(base) = normalize_base_url(&settings.address) else {
-        return raw;
-    };
+    if access_key.is_empty() || settings.address.trim().is_empty() {
+        return Err("Awaz server address or access key not configured".to_owned());
+    }
+    let base = normalize_base_url(&settings.address)?;
     let url = format!("{base}/v1/polish");
     let auth = format!("Bearer {access_key}");
     let payload = PolishRequest {
-        text: &raw,
+        text: raw,
         style: "neutral",
     };
-    let Ok(mut response) = status_agent(&url, Duration::from_secs(20))
+    let mut response = status_agent(&url, Duration::from_secs(20))
         .post(&url)
         .header("Authorization", &auth)
         .header("x-gemini-api-key", gemini_key)
         .send_json(&payload)
-    else {
-        return raw;
-    };
-    if response.status() != StatusCode::OK {
-        return raw;
-    }
+        .map_err(|error| crate::net::unreachable(&url, &error))?;
+    let status = response.status();
     let body = response.body_mut().read_to_string().unwrap_or_default();
-    match serde_json::from_str::<PolishResponse>(&body) {
-        Ok(resp) => {
-            if let Some(tokens) = resp
-                .usage_metadata
-                .as_ref()
-                .map(GeminiUsageMetadata::tokens)
-            {
-                record_gemini_tokens(tokens);
-            }
-            if resp.is_polished && !resp.text.is_empty() {
-                resp.text
-            } else {
-                raw
-            }
-        }
-        Err(_) => raw,
+    if status != StatusCode::OK {
+        return Err(format!("Polish returned HTTP {}", status.as_u16()));
+    }
+    let resp = serde_json::from_str::<PolishResponse>(&body)
+        .map_err(|_| "Invalid Gemini polish response".to_owned())?;
+    if let Some(tokens) = resp
+        .usage_metadata
+        .as_ref()
+        .map(GeminiUsageMetadata::tokens)
+    {
+        record_gemini_tokens(tokens);
+    }
+    if resp.is_polished && !resp.text.is_empty() {
+        Ok(resp.text)
+    } else {
+        Err(resp
+            .reason
+            .unwrap_or_else(|| "Gemini returned unpolished text".to_owned()))
     }
 }
 
@@ -788,8 +887,12 @@ pub(crate) fn warm_polish_if_enabled() {
 }
 
 /// Transcribe an entire clip sequentially in `<= 28 s` pause-cut chunks when
-/// invoked synchronously (non-streaming `transcribe_clip` or History retry).
-pub(crate) fn transcribe_clip_samples(samples: &[f32], language: &str) -> Result<String, String> {
+/// invoked synchronously (non-streaming `transcribe_clip` or History retry),
+/// returning the raw joined transcript before AI Cleanup.
+pub(crate) fn transcribe_clip_samples_raw(
+    samples: &[f32],
+    language: &str,
+) -> Result<String, String> {
     if !is_configured() {
         return Err(NOT_CONFIGURED_ERROR.to_owned());
     }
@@ -810,8 +913,9 @@ pub(crate) fn transcribe_clip_samples(samples: &[f32], language: &str) -> Result
             parts.push(part);
         }
     }
-    let raw = crate::transcription::engine::join_chunk_transcripts(&parts, &keyterms);
-    Ok(maybe_polish_transcript(raw))
+    Ok(crate::transcription::engine::join_chunk_transcripts(
+        &parts, &keyterms,
+    ))
 }
 
 /// Split `samples` into chunks of at most [`MAX_SEGMENT_SAMPLES`] (28 s),

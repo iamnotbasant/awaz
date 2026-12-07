@@ -216,6 +216,7 @@ mod tests {
                         total_ms: 20,
                         recording: None,
                         model: None,
+                        cleanup: None,
                     },
                     base + i,
                 )

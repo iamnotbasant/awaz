@@ -47,6 +47,8 @@ mod codesign;
 mod continuation;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod control;
+#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
+mod crash_report;
 mod custom_transcription;
 mod desktop;
 mod dev_build;

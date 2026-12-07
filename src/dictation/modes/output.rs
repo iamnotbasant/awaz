@@ -15,7 +15,9 @@
 use std::time::Instant;
 
 use crate::dictation::paste_last::LastDictation;
-use crate::history::{History, HistoryDraft, HistoryKind, HistoryProcessing, Recording};
+use crate::history::{
+    CleanupRecord, History, HistoryDraft, HistoryKind, HistoryProcessing, Recording,
+};
 
 /// Error reported when the speech model returned empty or whitespace-only text
 /// without a stop phrase explaining it.
@@ -291,6 +293,8 @@ pub(crate) struct DeliveryInput {
     /// Whether this capture was started by a shortcut and is therefore
     /// eligible for Labs › YOLO mode.
     pub(crate) allow_yolo: bool,
+    /// Post-dictation AI cleanup outcome, if run.
+    pub(crate) cleanup: Option<CleanupRecord>,
 }
 
 /// Outcome of running the shared delivery policy.
@@ -431,6 +435,7 @@ pub(crate) fn record_history(
         recording: input.recording.take(),
         model: crate::history::dictation_model(),
         error: None,
+        cleanup: input.cleanup.clone(),
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -468,6 +473,7 @@ pub(crate) fn record_failed_history(
         recording,
         model: crate::history::dictation_model(),
         error: Some(error.to_owned()),
+        cleanup: None,
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -545,6 +551,7 @@ mod tests {
             total_started: Instant::now(),
             recording: None,
             allow_yolo: true,
+            cleanup: None,
         }
     }
 
