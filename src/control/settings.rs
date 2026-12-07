@@ -1395,7 +1395,7 @@ mod tests {
         assert_eq!(get(&settings, "nope").unwrap_err().code, "unknown-setting");
         let retention = get(&settings, "history_retention").unwrap();
         assert_eq!(retention[0].value, Value::String("week".into()));
-        assert_eq!(retention[0].choices.len(), 5);
+        assert_eq!(retention[0].choices.len(), 7);
     }
 
     #[test]

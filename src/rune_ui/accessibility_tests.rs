@@ -165,13 +165,12 @@ fn the_local_build_footer_keeps_its_commit_in_the_description() {
     );
     assert!(rt.find("update-status").is_none());
     assert!(rt.find("build-badge").is_none());
-    if host::QUIT_IN_WINDOW {
-        let [x, y, w, _] = rt.presented("version").unwrap().0;
-        let [qx, qy, qw, _] = rt.presented("quit").unwrap().0;
-        let [sx, _, sw, _] = rt.presented("sidebar").unwrap().0;
-        assert_eq!(y, qy, "the English version and Quit fit on one line");
-        assert!(sx <= x && x + w <= qx && qx + qw <= sx + sw);
-    }
+    let [x, y, w, _] = rt.presented("version").unwrap().0;
+    let [ux, uy, uw, _] = rt.presented("updates-entry").unwrap().0;
+    let [sx, _, sw, _] = rt.presented("sidebar").unwrap().0;
+    assert_eq!(y, uy, "the English version and Updates fit on one line");
+    assert!(sx <= x && x + w <= ux && ux + uw <= sx + sw);
+    assert!(rt.find("quit").is_none());
 }
 
 /// The stats dialog's daily chart is one image, and its name carries today's
@@ -216,7 +215,8 @@ fn the_sidebar_says_which_pane_shows_and_switches_through_accessibility() {
     settle(&mut rt);
     assert!(states(&node(&rt, "nav-whats-new")).contains(&"selected"));
     assert_eq!(name(&node(&rt, "pane-title")), "What's new");
-    assert_eq!(rt.find("quit").is_some(), host::QUIT_IN_WINDOW);
+    assert!(rt.find("quit").is_none());
+    assert!(rt.find("updates-entry").is_some());
 
     assert!(rt.accessibility_action("nav-labs", Action::Click, None));
     settle(&mut rt);

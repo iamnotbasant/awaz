@@ -52,6 +52,7 @@ pub(super) const HOST_SAVES_SHORTCUTS: bool = false;
 pub(super) const RECORDS_KEY_EVENTS: bool = false;
 pub(super) const TERMINAL_PASTE: bool = false;
 /// Quit Hex lives in the menu bar and the app menu (⌘Q).
+#[allow(dead_code)]
 pub(super) const QUIT_IN_WINDOW: bool = false;
 
 /// How often the native host re-reads permissions and driver state.

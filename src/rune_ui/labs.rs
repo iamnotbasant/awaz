@@ -50,6 +50,8 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         panes.push(Pane::Modes);
     }
     panes.push(Pane::History);
+    panes.push(Pane::Statistics);
+    panes.push(Pane::Profile);
     #[cfg(hex_capture)]
     let optional = [Pane::Meetings, Pane::Annotate, Pane::VoiceFilter];
     #[cfg(not(hex_capture))]

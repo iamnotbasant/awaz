@@ -14,6 +14,7 @@ use strings::TRANSLATIONS;
 mod agents;
 mod airpods_direct;
 mod airpods_stereo;
+mod awaz;
 mod bluetooth_warm;
 mod calls;
 mod chinese_output;
@@ -446,6 +447,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(signature::TRANSLATIONS)
         .chain(clipboard_phrase::TRANSLATIONS)
         .chain(agents::TRANSLATIONS)
+        .chain(awaz::TRANSLATIONS)
         .chain(server::TRANSLATIONS)
         .chain(failures::TRANSLATIONS)
         .chain(onboarding::TRANSLATIONS)
@@ -813,6 +815,13 @@ mod tests {
         include_str!("../rune_ui/output.rs"),
         include_str!("../rune_ui/models_pane.rs"),
         include_str!("../rune_ui/ai_cleanup.rs"),
+        include_str!("../rune_ui/storage.rs"),
+        include_str!("../rune_ui/history/details.rs"),
+        include_str!("../rune_ui/updates.rs"),
+        include_str!("../rune_ui/statistics.rs"),
+        include_str!("../rune_ui/profile.rs"),
+        include_str!("../rune_ui/sidebar.rs"),
+        include_str!("../rune_ui/sidebar_update.rs"),
         include_str!("../rune_ui/screenshot_thumbnail.rs"),
         include_str!("../rune_ui/screenshot_thumbnail/files.rs"),
         #[cfg(hex_capture)]

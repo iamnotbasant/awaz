@@ -22,6 +22,7 @@ pub(super) const RECORDS_KEY_EVENTS: bool = true;
 /// X11 and portal shortcuts paste with Ctrl+V; terminals want Ctrl+Shift+V.
 pub(super) const TERMINAL_PASTE: bool = true;
 /// Linux has no tray, so the window offers Quit Hex.
+#[allow(dead_code)]
 pub(super) const QUIT_IN_WINDOW: bool = true;
 
 /// Closes an open window and gives the event loop a moment to tear its

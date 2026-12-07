@@ -602,7 +602,7 @@ impl Updater {
         {
             return;
         }
-        if matches!(core.phase, Phase::Idle | Phase::Error) && core.request_check() {
+        if core.request_check() {
             drop(core);
             self.shared.signal.notify_all();
         }

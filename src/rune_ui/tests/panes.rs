@@ -1432,16 +1432,19 @@ fn the_meetings_switch_stays_put_and_a_swap_drops_pending_edits() {
 }
 
 #[test]
-fn an_update_is_hidden_when_updater_is_disabled() {
+fn an_available_update_offers_sidebar_banner() {
     let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(rt.find("sidebar-update-control").is_none());
-    assert!(rt.find("sidebar-update").is_none());
-    assert!(!texts(&rt).iter().any(|text| text == "Restart to update"));
     if let Some(view) = &mut rt.state.view {
         view.update_status = DesktopUpdateStatus::Available;
+        view.update_notes = Some(crate::desktop::host::UpdateNotes {
+            items: vec!["Fix dictation".into()],
+            url: "https://github.com/iamnotbasant/awaz/releases/latest".into(),
+            version: Some("1.2.8".into()),
+        });
     }
     refresh(&mut rt);
-    assert!(!texts(&rt).iter().any(|text| text == "Download update"));
+    assert!(rt.find("sidebar-update-control").is_some());
+    assert!(rt.find("updates-entry").is_some());
 }
 
 #[test]
@@ -1454,19 +1457,19 @@ fn release_notes_link_is_disabled() {
 }
 
 #[test]
-fn staged_update_notes_are_hidden_when_updater_is_disabled() {
+fn staged_update_notes_show_when_available() {
     let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(rt.find("sidebar-update-notes").is_none());
     if let Some(view) = &mut rt.state.view {
+        view.update_status = DesktopUpdateStatus::Available;
         view.update_notes = Some(crate::desktop::host::UpdateNotes {
             items: ["One", "Two", "Three", "Four"].map(String::from).to_vec(),
-            url: String::new(),
-            version: None,
+            url: "https://github.com/iamnotbasant/awaz/releases/latest".into(),
+            version: Some("1.2.8".into()),
         });
     }
     refresh(&mut rt);
-    assert!(rt.find("sidebar-update-notes").is_none());
-    assert!(rt.find("sidebar-update-control").is_none());
+    assert!(rt.find("sidebar-update-notes").is_some());
+    assert!(rt.find("sidebar-update-control").is_some());
 }
 
 #[test]

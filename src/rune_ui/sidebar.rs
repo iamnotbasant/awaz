@@ -80,6 +80,9 @@ pub(super) enum Pane {
     /// Recorded calls and their settings, or the setup screen while off.
     Meetings,
     History,
+    Statistics,
+    Profile,
+    Updates,
     /// Annotate (Scrawl's captures inside Hex): past annotations (or captures
     /// when Labs › Screenshots is on) and its settings, switched in the header.
     #[cfg(hex_capture)]
@@ -104,6 +107,9 @@ impl Pane {
         Pane::Modes,
         Pane::Meetings,
         Pane::History,
+        Pane::Statistics,
+        Pane::Profile,
+        Pane::Updates,
         #[cfg(hex_capture)]
         Pane::Annotate,
         Pane::VoiceFilter,
@@ -139,6 +145,9 @@ impl Pane {
             Pane::Output => tr("Output"),
             Pane::Modes => tr("Modes"),
             Pane::History => tr("History"),
+            Pane::Statistics => tr("Statistics"),
+            Pane::Profile => tr("Profile"),
+            Pane::Updates => tr("Updates"),
             Pane::Meetings => tr("Meetings"),
             #[cfg(hex_capture)]
             Pane::Annotate => tr("Annotate"),
@@ -157,6 +166,9 @@ impl Pane {
             Pane::Output => "nav-output",
             Pane::Modes => "nav-modes",
             Pane::History => "nav-history",
+            Pane::Statistics => "nav-statistics",
+            Pane::Profile => "nav-profile",
+            Pane::Updates => "nav-updates",
             Pane::Meetings => "nav-meetings",
             #[cfg(hex_capture)]
             Pane::Annotate => "nav-annotate",
@@ -175,6 +187,9 @@ impl Pane {
             Pane::Output => &OUTPUT_ICON,
             Pane::Modes => &MODES_ICON,
             Pane::History => &HISTORY_ICON,
+            Pane::Statistics => &icons::BAR_CHART,
+            Pane::Profile => &icons::USER,
+            Pane::Updates => &icons::DOWNLOAD,
             Pane::Meetings => &MEETINGS_ICON,
             #[cfg(hex_capture)]
             Pane::Annotate => &SCRAWL_ICON,
@@ -318,28 +333,35 @@ fn footer(ui: &Ui, p: Paint) -> El {
         }
         _ => version_line(ui, p, line("version", &version_label(), p.faint())),
     };
-    let version = if host::QUIT_IN_WINDOW {
-        // Long build labels and translations get a second line rather than
-        // crowding the badge or overlaying Quit's hit target.
-        row()
-            .key("version-and-quit")
-            .flex_wrap()
-            .justify_between()
-            .center_y()
-            .child(version)
-            .child(
-                line("quit", tr("Quit Awaz"), c.text_muted)
-                    .role("button")
-                    .label(tr("Quit Awaz"))
-                    .hover(c.hover)
-                    .press(c.pressed)
-                    .focusable(true)
-                    .focus_ring(2.0, -2.0, c.border_focus)
-                    .on_press(|ui: &mut Ui| ui.quit()),
-            )
-    } else {
-        version
+    let update_info = super::updates::available_update_info(ui);
+    let updates_label = match &update_info {
+        Some((ver, _)) => tr_fill("Update {}", ver),
+        None => tr("Updates").to_owned(),
     };
+    let updates_color = if update_info.is_some() {
+        p.accent()
+    } else {
+        c.text_muted
+    };
+    let version = row()
+        .key("version-and-updates")
+        .flex_wrap()
+        .justify_between()
+        .center_y()
+        .child(version)
+        .child(
+            line("updates-entry", &updates_label, updates_color)
+                .role("button")
+                .label(tr("Updates"))
+                .hover(c.hover)
+                .press(c.pressed)
+                .focusable(true)
+                .focus_ring(2.0, -2.0, c.border_focus)
+                .on_press(|ui: &mut Ui| {
+                    ui.labs_open = false;
+                    ui.pane = Pane::Updates;
+                }),
+        );
     col()
         .key("footer")
         .mt(8.0)

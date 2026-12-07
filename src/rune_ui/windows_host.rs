@@ -27,6 +27,7 @@ pub(super) const RECORDS_KEY_EVENTS: bool = false;
 /// General.
 pub(super) const TERMINAL_PASTE: bool = false;
 /// The window offers Quit Hex beside the tray's.
+#[allow(dead_code)]
 pub(super) const QUIT_IN_WINDOW: bool = true;
 
 /// How often shortcut capture samples the keyboard.

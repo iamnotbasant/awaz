@@ -323,6 +323,28 @@ line_icon!(
         "m13.5 6.5 3 3",
     ]
 );
+line_icon!(
+    USER,
+    "hex-nav-profile",
+    [
+        "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2",
+        "M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8z",
+    ]
+);
+line_icon!(
+    BAR_CHART,
+    "hex-nav-statistics",
+    ["M3 3v18h18", "M18 17V9", "M13 17V5", "M8 17v-3"]
+);
+line_icon!(
+    DOWNLOAD,
+    "hex-row-download",
+    [
+        "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        "M7 10l5 5 5-5",
+        "M12 15V3",
+    ]
+);
 #[cfg(hex_capture)]
 line_icon!(
     ARROW_TOOL,

@@ -1,24 +1,62 @@
 #![allow(dead_code)]
-//! The sidebar's update UI (disabled in Awaz 1.0.0).
+//! The sidebar's update UI: surfaces GitHub Release availability banner and
+//! release note summary links into `Pane::Updates`.
 
 use super::sidebar::FOOTER_LINE;
 use super::*;
 
 const SHOWN: usize = 3;
 
-/// In-app updates are disabled in Awaz 1.0.0.
-pub(super) fn control(_ui: &Ui, _p: Paint) -> Option<El> {
-    None
+/// Compact clickable banner in the sidebar footer when a new GitHub Release
+/// (`DesktopUpdateStatus::Available`) is available.
+pub(super) fn control(ui: &Ui, p: Paint) -> Option<El> {
+    let (ver, _url) = super::updates::available_update_info(ui)?;
+    let c = &p.k.c;
+    let label = tr_fill("{} available — See what's new", &ver);
+    Some(
+        row()
+            .key("sidebar-update-control")
+            .h(FOOTER_LINE)
+            .px(6.0)
+            .mt(4.0)
+            .gap(6.0)
+            .center_y()
+            .radius(p.k.radius.sm)
+            .fill(c.layer_01)
+            .border(p.hair, p.accent())
+            .role("button")
+            .label(label.clone())
+            .hover(c.hover)
+            .press(c.pressed)
+            .focusable(true)
+            .focus_ring(2.0, -2.0, c.border_focus)
+            .on_press(|ui: &mut Ui| {
+                ui.labs_open = false;
+                ui.pane = Pane::Updates;
+            })
+            .child(super::controls::status_dot(p.accent()))
+            .child(
+                text(label)
+                    .key("label")
+                    .font(p.k.ty.small)
+                    .color(p.accent())
+                    .truncate(),
+            ),
+    )
 }
 
-/// In-app updates are disabled in Awaz 1.0.0.
+/// Optional status chip for active update checks or errors.
 pub(super) fn blocked(_ui: &Ui, _p: Paint) -> Option<El> {
     None
 }
 
-/// In-app updates are disabled in Awaz 1.0.0.
-pub(super) fn notes(_ui: &Ui, _p: Paint) -> Option<El> {
-    None
+/// Release notes preview when a release offer carries bullet summaries.
+pub(super) fn notes(ui: &Ui, p: Paint) -> Option<El> {
+    let view = ui.view.as_ref()?;
+    if view.update_status != DesktopUpdateStatus::Available {
+        return None;
+    }
+    list(p, view.update_notes.as_ref()?)
 }
 
 /// The first few changes and the release notes for this staged build.

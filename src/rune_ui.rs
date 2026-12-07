@@ -64,6 +64,7 @@ mod picker;
 mod platform;
 mod platform_settings;
 mod practice;
+mod profile;
 mod scenes;
 #[cfg(hex_capture)]
 mod scrawl;
@@ -77,7 +78,9 @@ mod sidebar_update;
 mod sound_sets;
 mod spark;
 mod speech_model;
+mod statistics;
 mod storage;
+mod updates;
 pub(crate) mod vocabulary;
 mod whats_new;
 
@@ -598,9 +601,15 @@ pub(crate) struct Ui {
     /// Settings saves and Quit Hex a fixture recorded.
     saved: usize,
     quit_requested: bool,
-    /// The person asked for an update check (unused when updater is disabled).
-    #[allow(dead_code)]
+    /// The person asked for an update check.
     update_asked: bool,
+    /// Editable local Profile name persisted to `settings.profile_name`.
+    profile_name: TextEdit,
+    /// Category & optional note for the GitHub issue reporter (`Profile` pane).
+    report_category: crate::crash_report::ReportCategory,
+    report_note: TextEdit,
+    /// Latest unacknowledged crash report found on launch.
+    crash_report: Option<crate::crash_report::CrashReport>,
 }
 
 /// Which of the window's text editors hold unsaved typing.
@@ -663,10 +672,12 @@ impl Ui {
         ui.tour = onboarding::Tour::start(&ui.settings, &ui.platform);
         onboarding_kit::live::open(&mut ui);
         ui.platform.set_login_item(host::launch_at_login());
+        ui.crash_report = crate::crash_report::load_unacknowledged();
         ui
     }
 
     fn with(settings: AppSettings, service: Service) -> Self {
+        let profile_name = TextEdit::new(settings.profile_name.clone());
         let modes = modes::ModesPane::new(&settings);
         let vocabulary = vocabulary::VocabularyEditor::new(&settings.vocabulary);
         let server = general::server::ServerPane::new(&settings);
@@ -737,6 +748,10 @@ impl Ui {
             saved: 0,
             quit_requested: false,
             update_asked: false,
+            profile_name,
+            report_category: crate::crash_report::ReportCategory::Crash,
+            report_note: TextEdit::default(),
+            crash_report: None,
             window: None,
             on_screen: true,
             tick_at: 0.0,
@@ -876,6 +891,10 @@ impl Ui {
             && !self.server.matches_saved(&self.settings.server.address)
         {
             candidate.server.address = self.server.project_address();
+        }
+        let name = self.profile_name.text.trim().to_owned();
+        if candidate.profile_name != name {
+            candidate.profile_name = name;
         }
         candidate
     }
@@ -1512,6 +1531,9 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         ),
         Pane::Modes => modes::pane(ui, p, &mut layer),
         Pane::History => history::pane(ui, p, &mut layer),
+        Pane::Statistics => (Vec::new(), statistics::pane(ui, p)),
+        Pane::Profile => (Vec::new(), profile::pane(ui, p, &mut layer)),
+        Pane::Updates => (Vec::new(), updates::pane(ui, p)),
         Pane::Meetings => meetings::pane(ui, p, &mut layer),
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), scrawl::pane(ui, p, &mut layer)),
@@ -1554,6 +1576,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
             actions,
         ))
         .child(pane_header_rule(p))
+        .children(profile::crash_banner(ui, p))
         .child(body);
     // The OS window is the accessibility tree's root; this box adds nothing
     // to it.

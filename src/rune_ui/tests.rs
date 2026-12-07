@@ -252,28 +252,14 @@ fn an_unconfirmed_portal_shortcut_is_not_called_refused() {
 }
 
 #[test]
-fn update_status_row_is_hidden_when_updater_is_disabled() {
-    fn status(rt: &mut Runtime<Ui>, status: DesktopUpdateStatus) {
-        rt.state
-            .view
-            .as_mut()
-            .expect("a service view")
-            .update_status = status;
-        rt.invalidate();
-        rt.frame(0.0);
-    }
+fn updates_pane_shows_status_and_changelog() {
     let mut rt = runtime("portal", true, PANE_SIZE);
-    for state in [
-        DesktopUpdateStatus::Current,
-        DesktopUpdateStatus::Checking,
-        DesktopUpdateStatus::Failed,
-        DesktopUpdateStatus::ReadyToRestart,
-        DesktopUpdateStatus::Available,
-    ] {
-        status(&mut rt, state);
-        assert!(rt.find("update-status").is_none());
-        assert!(!texts(&rt).iter().any(|text| text == "Check for updates"));
-    }
+    rt.state.pane = Pane::Updates;
+    rt.invalidate();
+    rt.frame(0.0);
+    assert!(rt.find("updates-status").is_some());
+    assert!(rt.find("updates-changelog-list").is_some());
+    assert!(rt.find("quit").is_none());
 }
 
 #[test]
@@ -3953,7 +3939,11 @@ fn the_sidebar_moves_with_arrows_and_command_numbers() {
     assert!(!rt.state.labs_open);
     assert!(focused(&rt).ends_with("nav-whats-new"));
     key(&mut rt, Key::Down, Mods::default());
-    assert_eq!(rt.state.pane, Pane::WhatsNew, "Down stops before Quit");
+    assert_eq!(
+        rt.state.pane,
+        Pane::WhatsNew,
+        "Down stops before Updates footer entry"
+    );
     key(&mut rt, Key::Up, Mods::default());
     assert!(rt.state.labs_open, "Up from What's new returns to Labs");
     key(&mut rt, Key::Up, Mods::default());
