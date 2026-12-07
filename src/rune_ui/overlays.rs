@@ -25,6 +25,8 @@ pub(crate) enum Menu {
     InputSourceLanguage(usize),
     /// How long History keeps dictations.
     HistoryRetention,
+    /// History's Export menu: TXT, SRT, or Markdown for the entries.
+    HistoryExport,
     /// The installed models History's Transcribe again offers.
     HistoryAgain,
     /// The language of Transcribe again's chosen model, for that run.

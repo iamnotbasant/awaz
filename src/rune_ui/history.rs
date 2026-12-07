@@ -89,10 +89,10 @@ pub(super) struct HistoryPane {
     pub(super) expiry_snoozed: bool,
     /// Whether the History detail drawer shows full details / metadata.
     pub(super) details_expanded: bool,
-    /// Active Save dialog for Export (TXT).
-    pub(super) export_dialog: Option<(u64, crate::desktop::file_dialog::Pending)>,
-    /// Feedback shown briefly after exporting an entry.
-    pub(super) export_feedback: Option<(u64, String)>,
+    /// Active Save dialog for Export (TXT/SRT/Markdown, one or several entries).
+    pub(super) export_dialog: Option<details::ExportJob>,
+    /// Feedback shown briefly after exporting entries.
+    pub(super) export_feedback: Option<(Vec<u64>, String)>,
 }
 
 /// Transcribe again's chosen model and the language for this one run.
@@ -1092,7 +1092,7 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     });
     if !armed {
         actions.push(details::expand_toggle_button(ui, p));
-        actions.push(details::export_button(ui, p, id));
+        actions.push(details::export_menu(ui, p, layer, vec![id]));
         actions.push(copy_action(ui, p, id, false));
         actions.push(ld::ghost_icon(
             p,

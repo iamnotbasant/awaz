@@ -356,7 +356,7 @@ fn delete(ui: &mut Ui) {
 }
 
 /// The detail area's card while two or more entries are selected: how many,
-/// what Copy does, and Delete with its one confirmation.
+/// what Copy does, what Export writes, and Delete with its one confirmation.
 pub(super) fn card(ui: &Ui, p: Paint) -> El {
     let selection = &ui.history.selection;
     let count = selection.len().to_string();
@@ -396,6 +396,56 @@ pub(super) fn card(ui: &Ui, p: Paint) -> El {
             |ui: &mut Ui, _| ui.history.selection.delete_armed = true,
         ))
     };
+    // Export the whole selection, oldest first, in the chosen format.
+    let busy = ui.history.export_dialog.is_some();
+    let mut export_row = row().key("history-selection-export").gap(8.0);
+    for format in super::details::ExportFormat::ALL {
+        let ids = selection.ids.clone();
+        export_row = export_row.child(button(
+            p,
+            match format {
+                super::details::ExportFormat::Txt => "history-selection-export-txt",
+                super::details::ExportFormat::Srt => "history-selection-export-srt",
+                super::details::ExportFormat::Markdown => "history-selection-export-md",
+            },
+            if busy {
+                tr("Saving…")
+            } else {
+                match format {
+                    super::details::ExportFormat::Txt => tr("Export TXT"),
+                    super::details::ExportFormat::Srt => tr("Export SRT"),
+                    super::details::ExportFormat::Markdown => tr("Export MD"),
+                }
+            },
+            ButtonKind::Secondary,
+            move |ui: &mut Ui, _| super::details::start_export(ui, ids.clone(), format),
+        ));
+    }
+    let mut body = col()
+        .key("selection-body")
+        .gap(20.0)
+        .child(
+            text(tr("Copy puts the selected dictations on the clipboard, oldest first, with a blank line between each"))
+                .key("hint")
+                .font(DESCRIPTION)
+                .color(p.muted())
+                .wrap(),
+        )
+        .child(actions)
+        .child(export_row);
+    if let Some((exported_ids, msg)) = &ui.history.export_feedback
+        && exported_ids
+            .iter()
+            .any(|id| selection.contains(*id))
+    {
+        body = body.child(
+            text(msg.clone())
+                .key("history-selection-export-feedback")
+                .font(DESCRIPTION)
+                .color(p.success())
+                .wrap(),
+        );
+    }
     col()
         .key("history-selection")
         .grow(1.0)
@@ -405,19 +455,5 @@ pub(super) fn card(ui: &Ui, p: Paint) -> El {
             Vec::new(),
             Vec::new(),
         ))
-        .child(ld::card_scroll(
-            p,
-            "selection-scroll",
-            col()
-                .key("selection-body")
-                .gap(20.0)
-                .child(
-                    text(tr("Copy puts the selected dictations on the clipboard, oldest first, with a blank line between each"))
-                        .key("hint")
-                        .font(DESCRIPTION)
-                        .color(p.muted())
-                        .wrap(),
-                )
-                .child(actions),
-        ))
+        .child(ld::card_scroll(p, "selection-scroll", body))
 }

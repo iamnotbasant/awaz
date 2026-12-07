@@ -1,10 +1,10 @@
 //! Storage usage/expiry helpers and History detail rendering (cleanup result,
-//! full metadata, progress bar + timeline, expandable view, Export TXT).
+//! full metadata, progress bar + timeline, expandable view, Export TXT/SRT/Markdown).
 
 use rune::{El, Transition, col, el, row, text};
-use rune_kit::Progress;
+use rune_kit::{Menu as KitMenu, MenuItem, Placement, Progress};
 
-use super::super::Ui;
+use super::super::{Menu, Ui};
 use super::super::ai_cleanup::cleanup_badge;
 use super::super::controls::{
     self, ButtonKind, Paint, button, card, icon_row, nested, note, section, status_dot,
@@ -18,6 +18,58 @@ use crate::desktop::i18n::{tr, tr_fill, tr_named};
 use crate::history::{
     CleanupOutcomeKind, CleanupRecord, HistoryEntry, HistoryRetention, PendingExpiry, StorageUsage,
 };
+
+/// One History export format: TXT (metadata + transcript), SRT (one timed
+/// cue per dictation), or Markdown (one section per dictation).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum ExportFormat {
+    Txt,
+    Srt,
+    Markdown,
+}
+
+impl ExportFormat {
+    pub(super) const ALL: [Self; 3] = [Self::Txt, Self::Srt, Self::Markdown];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Txt => "TXT",
+            Self::Srt => "SRT",
+            Self::Markdown => "Markdown",
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Txt => "txt",
+            Self::Srt => "srt",
+            Self::Markdown => "md",
+        }
+    }
+
+    fn extensions(self) -> &'static [&'static str] {
+        match self {
+            Self::Txt => &["txt"],
+            Self::Srt => &["srt"],
+            Self::Markdown => &["md"],
+        }
+    }
+
+    fn filter_label(self) -> &'static str {
+        match self {
+            Self::Txt => "Text files",
+            Self::Srt => "Subtitle files",
+            Self::Markdown => "Markdown files",
+        }
+    }
+}
+
+/// An export Save dialog in flight: the entries it writes, in which format.
+pub(in crate::rune_ui) struct ExportJob {
+    ids: Vec<u64>,
+    format: ExportFormat,
+    pending: crate::desktop::file_dialog::Pending,
+}
 
 impl HistoryPane {
     pub(in crate::rune_ui) fn storage_usage_snapshot(&self) -> StorageUsage {
@@ -55,32 +107,44 @@ impl HistoryPane {
     }
 
     pub(super) fn poll_export(&mut self) -> bool {
-        let Some((id, pending)) = &self.export_dialog else {
+        let Some(result) = self
+            .export_dialog
+            .as_ref()
+            .and_then(|job| job.pending.poll())
+        else {
             return false;
         };
-        let id = *id;
-        let Some(result) = pending.poll() else {
-            return false;
-        };
-        self.export_dialog = None;
+        let job = self.export_dialog.take().expect("a pending export was polled");
         match result {
             Ok(Some(path)) => {
-                if let Some(entry) = self.entry(id) {
-                    let content = export_text_content(entry);
+                let entries: Vec<&HistoryEntry> = job
+                    .ids
+                    .iter()
+                    .filter_map(|id| self.entry(*id))
+                    .collect();
+                if entries.is_empty() {
+                    self.export_feedback =
+                        Some((job.ids, tr("Nothing to export").to_owned()));
+                } else {
+                    let content = export_content(&entries, job.format);
                     match std::fs::write(&path, content) {
                         Ok(()) => {
-                            self.export_feedback = Some((id, tr("Exported TXT").to_owned()));
+                            self.export_feedback = Some((
+                                job.ids,
+                                tr_fill("Exported {}", job.format.label()),
+                            ));
                         }
                         Err(error) => {
                             self.export_feedback =
-                                Some((id, tr_fill("Export failed: {}", &error.to_string())));
+                                Some((job.ids, tr_fill("Export failed: {}", &error.to_string())));
                         }
                     }
                 }
             }
             Ok(None) => {}
             Err(error) => {
-                self.export_feedback = Some((id, tr_fill("Export failed: {}", &error)));
+                self.export_feedback =
+                    Some((job.ids, tr_fill("Export failed: {}", &error)));
             }
         }
         true
@@ -137,9 +201,11 @@ pub(super) fn word_count(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
-pub(super) fn export_text_content(entry: &HistoryEntry) -> String {
+/// The cleanup outcome as one export line: `Cleaned with Gemini`,
+/// `Cleanup off`, or the fail-open error.
+pub(super) fn cleanup_label(entry: &HistoryEntry) -> String {
     let cleanup = entry_cleanup_record(entry);
-    let cleanup_label = match cleanup.kind {
+    match cleanup.kind {
         CleanupOutcomeKind::Cleaned => match cleanup.provider.as_deref() {
             Some(p) => format!("Cleaned with {p}"),
             None => "Cleaned".to_owned(),
@@ -149,7 +215,10 @@ pub(super) fn export_text_content(entry: &HistoryEntry) -> String {
             Some(err) => format!("Cleanup failed — raw text shown ({err})"),
             None => "Cleanup failed — raw text shown".to_owned(),
         },
-    };
+    }
+}
+
+pub(super) fn export_text_content(entry: &HistoryEntry) -> String {
     let mut out = format!(
         "Awaz Dictation #{}\nDate: {}\nKind: {}\nDuration: {} ms ({} words)\nModel: {}\nCleanup: {}\n\nTranscript:\n{}\n",
         entry.id,
@@ -158,7 +227,7 @@ pub(super) fn export_text_content(entry: &HistoryEntry) -> String {
         entry.audio_ms,
         word_count(&entry.final_text),
         entry.model.as_deref().unwrap_or("Unknown"),
-        cleanup_label,
+        cleanup_label(entry),
         entry.final_text
     );
     if entry.raw_text.trim() != entry.final_text.trim() {
@@ -167,20 +236,90 @@ pub(super) fn export_text_content(entry: &HistoryEntry) -> String {
     out
 }
 
-pub(super) fn start_export(ui: &mut Ui, id: u64) {
-    if ui.history.export_dialog.is_some() {
+/// An SRT timestamp: `HH:MM:SS,mmm`.
+fn format_srt_timestamp(ms: u64) -> String {
+    format!(
+        "{:02}:{:02}:{:02},{:03}",
+        ms / 3_600_000,
+        ms / 60_000 % 60,
+        ms / 1_000 % 60,
+        ms % 1_000
+    )
+}
+
+/// One timed cue per dictation, oldest first, a half-second gap between
+/// cues; a dictation with no measured audio still gets a one-second cue.
+pub(super) fn export_srt_content(entries: &[&HistoryEntry]) -> String {
+    let mut out = String::new();
+    let mut at_ms = 0u64;
+    for (index, entry) in entries.iter().enumerate() {
+        let duration_ms = entry.audio_ms.max(1_000);
+        out.push_str(&format!(
+            "{}\n{} --> {}\n{}\n\n",
+            index + 1,
+            format_srt_timestamp(at_ms),
+            format_srt_timestamp(at_ms + duration_ms),
+            entry.final_text.trim()
+        ));
+        at_ms += duration_ms + 500;
+    }
+    out
+}
+
+pub(super) fn export_markdown_content(entries: &[&HistoryEntry]) -> String {
+    let mut out = String::from("# Awaz dictations\n");
+    for entry in entries {
+        out.push_str(&format!(
+            "\n## Dictation #{} — {}\n\n- **Model:** {}\n- **Duration:** {} ms ({} words)\n- **Cleanup:** {}\n\n{}\n",
+            entry.id,
+            format_local_datetime(entry.timestamp_ms),
+            entry.model.as_deref().unwrap_or("Unknown"),
+            entry.audio_ms,
+            word_count(&entry.final_text),
+            cleanup_label(entry),
+            entry.final_text
+        ));
+        if entry.raw_text.trim() != entry.final_text.trim() {
+            out.push_str(&format!("\n### Raw transcript\n\n{}\n", entry.raw_text));
+        }
+    }
+    out
+}
+
+/// The selected entries' content in `format`, oldest first — the same order
+/// Copy uses — so a multi-entry file reads in the order they happened.
+pub(super) fn export_content(entries: &[&HistoryEntry], format: ExportFormat) -> String {
+    let ordered: Vec<&HistoryEntry> = entries.iter().rev().copied().collect();
+    match format {
+        ExportFormat::Txt => ordered
+            .iter()
+            .map(|entry| export_text_content(entry))
+            .collect::<Vec<_>>()
+            .join("\n---\n\n"),
+        ExportFormat::Srt => export_srt_content(&ordered),
+        ExportFormat::Markdown => export_markdown_content(&ordered),
+    }
+}
+
+pub(super) fn start_export(ui: &mut Ui, ids: Vec<u64>, format: ExportFormat) {
+    if ui.history.export_dialog.is_some() || ids.is_empty() {
         return;
     }
     let waker = ui.modes.waker.clone();
+    let file_name = if ids.len() == 1 {
+        format!("awaz-dictation-{}.{}", ids[0], format.extension())
+    } else {
+        format!("awaz-dictations-{}.{}", ids.len(), format.extension())
+    };
     let pending = crate::desktop::file_dialog::open(
         Dialog {
-            title: tr("Export dictation").to_owned(),
+            title: tr("Export dictations").to_owned(),
             target: Target::Save {
                 filters: vec![Filter {
-                    label: tr("Text files").to_owned(),
-                    extensions: &["txt"],
+                    label: tr(format.filter_label()).to_owned(),
+                    extensions: format.extensions(),
                 }],
-                file_name: format!("awaz-dictation-{id}.txt"),
+                file_name,
             },
             directory: crate::app_paths::downloads_dir(),
         },
@@ -190,29 +329,44 @@ pub(super) fn start_export(ui: &mut Ui, id: u64) {
             }
         },
     );
-    ui.history.export_dialog = Some((id, pending));
+    ui.history.export_dialog = Some(ExportJob {
+        ids,
+        format,
+        pending,
+    });
 }
 
-pub(super) fn export_button(ui: &Ui, p: Paint, id: u64) -> El {
-    let busy = ui
-        .history
-        .export_dialog
-        .as_ref()
-        .is_some_and(|(active, _)| *active == id);
-    let label = if busy {
-        tr("Saving…")
-    } else {
-        tr("Export TXT")
-    };
-    button(
+/// The detail view's Export menu: TXT, SRT, or Markdown for the entry.
+pub(super) fn export_menu(ui: &Ui, p: Paint, layer: &mut Vec<El>, ids: Vec<u64>) -> El {
+    let open = ui.open == Some(Menu::HistoryExport);
+    let busy = ui.history.export_dialog.is_some();
+    let trigger = button(
         p,
         "history-export",
-        label,
+        if busy { tr("Saving…") } else { tr("Export") },
         ButtonKind::Secondary,
-        move |ui, _| {
-            start_export(ui, id);
+        |ui, _| {
+            ui.open = (ui.open != Some(Menu::HistoryExport)).then_some(Menu::HistoryExport);
         },
-    )
+    );
+    let mut menu = KitMenu::new("history-export")
+        .trigger(trigger)
+        .placement(Placement::BottomEnd)
+        .gutter(4.0)
+        .open(open)
+        .on_close(|ui: &mut Ui| ui.open = None);
+    for format in ExportFormat::ALL {
+        let ids = ids.clone();
+        menu = menu.item(
+            MenuItem::new(tr(format.label()))
+                .disabled(busy)
+                .on_select(move |ui: &mut Ui| {
+                    ui.open = None;
+                    start_export(ui, ids.clone(), format);
+                }),
+        );
+    }
+    menu.build(p.k, layer)
 }
 
 pub(super) fn expand_toggle_button(ui: &Ui, p: Paint) -> El {
@@ -460,8 +614,8 @@ pub(super) fn expanded_detail_sections(
         .gap(16.0)
         .transition(controls::folds());
 
-    if let Some((exported_id, msg)) = &ui.history.export_feedback
-        && *exported_id == entry.id
+    if let Some((exported_ids, msg)) = &ui.history.export_feedback
+        && exported_ids.contains(&entry.id)
     {
         inner = inner.child(
             row()
@@ -528,6 +682,40 @@ mod tests {
         assert!(txt.contains("Cleanup: Cleaned with Gemini"));
         assert!(txt.contains("Hello, world."));
         assert!(txt.contains("Raw transcript:\num hello world"));
+    }
+
+    #[test]
+    fn export_srt_content_numbers_cues_oldest_first_and_times_them() {
+        let first = sample_entry();
+        let mut second = sample_entry();
+        second.id = 8;
+        second.audio_ms = 2_000;
+        second.final_text = "Second line.".into();
+        second.raw_text = "Second line.".into();
+        // Newest first in, oldest first out.
+        let srt = export_content(&[&second, &first], ExportFormat::Srt);
+        assert!(srt.starts_with("1\n00:00:00,000 --> 00:00:03,000\nHello, world.\n"));
+        assert!(srt.contains("2\n00:00:03,500 --> 00:00:05,500\nSecond line.\n"));
+    }
+
+    #[test]
+    fn export_markdown_content_lists_each_dictation_with_metadata() {
+        let md = export_content(&[&sample_entry()], ExportFormat::Markdown);
+        assert!(md.starts_with("# Awaz dictations\n"));
+        assert!(md.contains("## Dictation #7 — "));
+        assert!(md.contains("- **Cleanup:** Cleaned with Gemini"));
+        assert!(md.contains("Hello, world."));
+        assert!(md.contains("### Raw transcript\n\num hello world"));
+    }
+
+    #[test]
+    fn export_content_joins_txt_oldest_first() {
+        let first = sample_entry();
+        let mut second = sample_entry();
+        second.id = 8;
+        second.final_text = "Second line.".into();
+        let txt = export_content(&[&second, &first], ExportFormat::Txt);
+        assert!(txt.find("Awaz Dictation #7").unwrap() < txt.find("Awaz Dictation #8").unwrap());
     }
 
     #[test]
