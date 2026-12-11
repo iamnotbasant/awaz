@@ -29,11 +29,18 @@ const LONG_PIECE_PAUSE: Duration = Duration::from_millis(300);
 
 /// Dictation pause-chunking thresholds: short dictations (<12 s) stay on the
 /// single-clip path untouched, while long dictations seal completed chunks at
-/// natural ≥650 ms pauses (or ≥480 ms once a piece reaches 18 s).
+/// natural ≥500 ms pauses (or ≥400 ms once a piece reaches 18 s).
+///
+/// 1.3.7: 650 ms → 500 ms (and 480 ms → 400 ms past 18 s). The seal after
+/// speech ends drops from ~660 ms to ~500 ms of silence, so a long
+/// dictation's first chunk starts decoding sooner. Only long dictations are
+/// affected — chunks are joined back into one transcript, so no words are
+/// lost to an earlier cut — and 500 ms still clears ordinary inter-word
+/// gaps and breath pauses.
 const DICTATION_MINIMUM_PIECE: Duration = Duration::from_secs(12);
-const DICTATION_PAUSE: Duration = Duration::from_millis(650);
+const DICTATION_PAUSE: Duration = Duration::from_millis(500);
 const DICTATION_LONG_PIECE: Duration = Duration::from_secs(18);
-const DICTATION_LONG_PIECE_PAUSE: Duration = Duration::from_millis(480);
+const DICTATION_LONG_PIECE_PAUSE: Duration = Duration::from_millis(400);
 
 /// Meeting chunking thresholds: cuts at natural ≥600 ms pauses after 3 s, and
 /// ≥480 ms pauses once a chunk reaches 8 s so brief mid-clause breaths do not
@@ -371,9 +378,9 @@ pub(crate) mod tests {
             .filter_map(|chunk| segmenter.push(chunk))
             .collect();
         assert_eq!(long_cuts.len(), 2, "{long_cuts:?}");
-        // 650 ms rounds up to 660 ms frames; the cut retains half that pause.
-        assert_eq!(ms(long_cuts[0]), 12_830);
-        assert_eq!(ms(long_cuts[1]), 26_630);
+        // 500 ms is 25 frames; the cut retains half that pause.
+        assert_eq!(ms(long_cuts[0]), 12_750);
+        assert_eq!(ms(long_cuts[1]), 26_550);
     }
 
     #[test]
@@ -405,10 +412,10 @@ pub(crate) mod tests {
     fn dictation_waits_for_clause_pauses_and_relaxes_after_eighteen_seconds() {
         for (parts, expected) in [
             (vec![(10_500, 800), (1_000, 0)], vec![]),
-            (vec![(12_500, 600), (1_000, 0)], vec![]),
-            (vec![(12_500, 660), (1_000, 0)], vec![12_830]),
-            (vec![(18_500, 460), (1_000, 0)], vec![]),
-            (vec![(18_500, 480), (1_000, 0)], vec![18_740]),
+            (vec![(12_500, 600), (1_000, 0)], vec![12_750]),
+            (vec![(12_500, 660), (1_000, 0)], vec![12_750]),
+            (vec![(18_500, 460), (1_000, 0)], vec![18_700]),
+            (vec![(18_500, 480), (1_000, 0)], vec![18_700]),
         ] {
             let mut segmenter = PauseSegmenter::for_dictation();
             let cuts: Vec<_> = utterance(&parts, -70.0)

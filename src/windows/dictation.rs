@@ -393,6 +393,11 @@ pub fn run(
     // Labs › Clean up what I say v2: warm the ONNX model as Hex starts so the
     // first dictation finds it loaded.
     crate::dictation::cleanup::prepare();
+    // Speech detection warms the same way (as on Linux): the voice-activity
+    // detector loads at listener start, so the first dictation does not pay
+    // for it after the hotkey. It never downloads — an absent detector file
+    // still downloads in the background and the level-only fallback applies.
+    crate::transcription::speech_detector::prewarm();
     println!(
         "Awaz is ready on {}. Hold {} to dictate, release to paste; Ctrl-C stops.",
         device_label, hotkey_label
