@@ -740,8 +740,8 @@ fn launch_at_login_rows(ui: &Ui, p: Paint) -> Vec<CardRow> {
         p,
         "launch-at-login",
         &POWER,
-        tr("Launch at login"),
-        None,
+        tr("Start with Windows"),
+        Some(tr("Starts minimized in the tray at sign-in")),
         control,
     );
     if matches!(

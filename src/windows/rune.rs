@@ -205,6 +205,19 @@ pub fn open(event_path: PathBuf, shutdown: &'static AtomicBool, start_hidden: bo
     if let Err(error) = crate::windows::login_item::follow_current_version() {
         tracing::warn!(%error, "could not point Launch at login at this version of Awaz");
     }
+    // First launch: Start with Windows defaults ON (once — the Settings
+    // toggle can turn it off afterwards, and this never re-enables it).
+    // A login launch already arrives minimized in the tray (`app --hidden`).
+    match crate::app_paths::support_dir() {
+        Ok(support) => {
+            if let Err(error) = crate::windows::login_item::ensure_default_enabled(&support) {
+                tracing::warn!(%error, "could not enable Start with Windows by default");
+            }
+        }
+        Err(error) => {
+            tracing::warn!(%error, "could not locate the Awaz support directory");
+        }
+    }
     let Some(instance) = crate::windows::app::AppInstance::claim(start_hidden)? else {
         return Ok(());
     };

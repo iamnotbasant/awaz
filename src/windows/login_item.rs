@@ -8,6 +8,30 @@ use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const VALUE_NAME: &str = "Awaz";
 
+/// Marker file proving the first-launch default was applied once, so a user
+/// who turns Start with Windows off is never switched back on by an upgrade.
+const DEFAULT_MARKER: &str = "login-item-default-applied";
+
+/// Enable Start with Windows once, on first launch, so a fresh install
+/// starts with Windows — minimized in the tray, via the `app --hidden`
+/// startup command. Does nothing once the marker exists (so turning the
+/// Settings toggle off stays off), and never blocks a launch: callers log
+/// the error and carry on.
+pub fn ensure_default_enabled(support: &Path) -> Result<()> {
+    let marker = support.join(DEFAULT_MARKER);
+    if marker.exists() {
+        return Ok(());
+    }
+    if !is_enabled()? {
+        set_enabled(true)?;
+    }
+    std::fs::create_dir_all(support)
+        .and_then(|()| std::fs::write(&marker, b"1"))
+        .wrap_err("could not record the startup default")?;
+    tracing::info!("enabled Start with Windows by default (first launch)");
+    Ok(())
+}
+
 /// Return the Windows-owned startup registration state.
 pub fn is_enabled() -> Result<bool> {
     let current_user = RegKey::predef(HKEY_CURRENT_USER);
