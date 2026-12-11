@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.7
+
+Bite-style versioning: `1.3.1 + 6` changes = `1.3.7` (single digit per field, carry at 10; failed CI retries never consume a version).
+
+- **History declutter (§1):** every History row now shows the first two lines of text, kind · app · model on one meta line, and the cleanup one-liner as a muted note — no badge pile-up, nothing removed; the full text, Before/After diff, and all actions stay in the detail view.
+- **Cleanup time per History entry (§2):** every new entry records the real measured cleanup duration and shows it as "Cleanup: Gemini · 2.3s" (in the row, the detail view, and TXT/Markdown exports); entries stored before 1.3.7 show "—", never a fake number, and cleanup time stays separate from dictation latency.
+- **Cleanup result per History entry (§3):** every new entry records how many words cleanup changed (word-level diff of raw vs cleaned) and shows it in the one-liner ("4 word changes") or plainly says "No changes" when cleanup left the text alone; the detail view keeps the Before (raw) vs After (cleaned) texts side by side.
+- **Cleanup prompt per History entry (§4):** every new entry records which prompt cleanup used — label "Default cleanup prompt" plus the full prompt text in the expanded detail view (and the label in TXT exports); entries stored before 1.3.7 show "—". The prompt never carries a key or secret.
+- **Faster detection (§5):** the voice-activity detector now warms up when the Windows listener starts (as it already did on Linux), so the first dictation no longer pays for loading it after the hotkey; and long dictations seal a finished chunk after 500 ms of silence instead of 650 ms (400 ms past 18 s instead of 480 ms), so the first chunk starts decoding ~160 ms sooner. Measured on synthetic audio: end-of-speech seal 660 ms → 500 ms. Hotkey → Listening was already immediate (the state is emitted before the record loop), so nothing changed there. No accuracy tradeoff is hidden: chunks are joined back into one transcript, so an earlier cut loses no words, and 500 ms still clears ordinary inter-word gaps.
+- **Start with Windows, minimized in the tray (§6):** a fresh install enables Start with Windows once on first launch (Windows Run key, launching `app --hidden`, so the app opens minimized in the tray with no main window); Settings › General has the "Start with Windows" toggle to turn it off (turning it off stays off across upgrades), closing the window still drops to the tray, and Quit stays in the tray menu only.
+
 ## 1.3.1
 
 Bite-style versioning: `1.1.7 + 14` changes = `1.3.1` (single digit per field, carry at 10; failed CI retries never consume a version).
