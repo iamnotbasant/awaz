@@ -593,6 +593,8 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Show the dictation pill at the top or bottom of the screen", "Показывать индикатор диктовки вверху или внизу экрана"),
     ("Checks for new Awaz releases in the background", "Проверяет новые версии Awaz в фоне"),
     ("Launch at login", "Запускать при входе"),
+    ("Start with Windows", "Запускать вместе с Windows"),
+    ("Starts minimized in the tray at sign-in", "Запускается свёрнутым в трей при входе"),
     ("Top", "Вверху"),
     ("Bottom", "Внизу"),
     ("Off", "Выкл."),

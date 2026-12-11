@@ -34,7 +34,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 provider: Some("Gemini".into()),
                 error: None,
                 duration_ms: Some(2_300),
-                word_changes: Some(4),
+                word_changes: Some(6),
                 prompt_label: Some("Default cleanup prompt".into()),
                 prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),

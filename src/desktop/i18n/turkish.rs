@@ -585,6 +585,8 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Show the dictation pill at the top or bottom of the screen", "Dikte göstergesini ekranın üstünde veya altında göster"),
     ("Checks for new Awaz releases in the background", "Arka planda yeni Awaz sürümlerini denetler"),
     ("Launch at login", "Oturum açıldığında başlat"),
+    ("Start with Windows", "Windows ile başlat"),
+    ("Starts minimized in the tray at sign-in", "Oturum açıldığında tepside simge durumunda başlatılır"),
     ("Top", "Üst"),
     ("Bottom", "Alt"),
     ("Off", "Kapalı"),

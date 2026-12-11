@@ -602,6 +602,8 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Show the dictation pill at the top or bottom of the screen", "Mostra a pílula de ditado no topo ou na base da tela"),
     ("Checks for new Awaz releases in the background", "Procura novas versões do Awaz em segundo plano"),
     ("Launch at login", "Abrir ao iniciar sessão"),
+    ("Start with Windows", "Iniciar com o Windows"),
+    ("Starts minimized in the tray at sign-in", "Inicia minimizado na bandeja ao entrar"),
     ("Top", "Topo"),
     ("Bottom", "Base"),
     ("Off", "Desligado"),

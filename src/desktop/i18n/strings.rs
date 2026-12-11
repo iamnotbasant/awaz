@@ -466,6 +466,8 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Show the dictation pill at the top or bottom of the screen", ["Pokazuj pastylkę dyktowania u góry lub u dołu ekranu", "在屏幕顶部或底部显示听写胶囊", "画面の上または下に音声入力ピルを表示", "Diktat-Pille oben oder unten am Bildschirm anzeigen", "Muestra la píldora de dictado arriba o abajo de la pantalla", "Показувати панель диктування у верхній або нижній частині екрана"]),
     ("Checks for new Awaz releases in the background", ["Sprawdza nowe wydania Awaz w tle", "在后台检查 Awaz 的新版本", "バックグラウンドで Awaz の新しいリリースを確認", "Prüft im Hintergrund auf neue Awaz-Versionen", "Busca nuevas versiones de Awaz en segundo plano", "Перевіряти у фоновому режимі, чи доступні нові версії Awaz"]),
     ("Launch at login", ["Uruchamiaj przy logowaniu", "登录时启动", "ログイン時に起動", "Beim Anmelden starten", "Iniciar al iniciar sesión", "Запускати під час входу"]),
+    ("Start with Windows", ["Uruchamiaj wraz z systemem Windows", "随 Windows 启动", "Windows 起動時に開始", "Mit Windows starten", "Iniciar con Windows", "Запускати разом із Windows"]),
+    ("Starts minimized in the tray at sign-in", ["Uruchamia się zminimalizowany w zasobniku przy logowaniu", "登录时最小化到托盘启动", "サインイン時にトレイに最小化された状態で起動", "Startet bei der Anmeldung minimiert in der Taskleiste", "Se inicia minimizado en la bandeja al iniciar sesión", "Запускається згорнутим у трей під час входу"]),
     ("Top", ["Góra", "顶部", "上", "Oben", "Arriba", "Угорі"]),
     ("Bottom", ["Dół", "底部", "下", "Unten", "Abajo", "Унизу"]),
     ("Off", ["Wył.", "关", "オフ", "Aus", "No", "Вимк."]),

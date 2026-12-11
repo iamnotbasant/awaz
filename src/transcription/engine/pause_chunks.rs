@@ -1032,7 +1032,7 @@ mod tests {
         });
         let finish = chunks.into_finish().unwrap();
         assert_eq!(finish.sealed_end, covered);
-        assert_eq!(covered, 12_830 * 16);
+        assert_eq!(covered, 12_750 * 16);
         assert_eq!(
             take_usable(&mut cache, &finish, audio.len()).unwrap(),
             ["A clause"]

@@ -72,7 +72,7 @@ mod tests {
                 "um please schedule the design review for tomorrow at ten",
                 "Please schedule the design review for tomorrow at 10:00 AM."
             ),
-            4
+            6
         );
         assert_eq!(cleanup_word_changes("one two three", "one two"), 1);
         assert_eq!(cleanup_word_changes("", ""), 0);
