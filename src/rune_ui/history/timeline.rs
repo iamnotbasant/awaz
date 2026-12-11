@@ -8,7 +8,7 @@
 //! gets a grey pending node with "—", never a fake value. The line draws
 //! top to bottom, nodes pop in one after another, and entries fade in.
 
-use rune::{Beat, El, Sequence, Transition, col, el, icon, row, text};
+use rune::{El, Transition, col, el, icon, row, text};
 
 use super::super::Ui;
 use super::super::controls::Paint;
@@ -180,7 +180,8 @@ pub(super) fn lifecycle_timeline(ui: &Ui, p: Paint, entry: &HistoryEntry) -> El 
 
 /// One step: a status node on the accent line, the time above a bold
 /// title, and the detail line below it. The line draws top to bottom and
-/// each step pops in after the one above it.
+/// each step fades/slides in (plain transitions, so the first rendered
+/// frame already shows the finished timeline).
 fn step_row(
     p: Paint,
     index: usize,
@@ -189,8 +190,7 @@ fn step_row(
     record: &CleanupRecord,
     expanded: bool,
 ) -> El {
-    const ARRIVE: &[Beat] = &[Beat::new(0.0).opacity(0.0).scale(0.96), Beat::new(0.32)];
-    const STAGGER: f64 = 0.08;
+    const STAGGER: f32 = 0.08;
     const NODE: f32 = 28.0;
 
     let (node_color, node_icon) = match step.status {
@@ -229,7 +229,7 @@ fn step_row(
                 .grow(1.0)
                 .fill(line_color)
                 .transition(Transition::reveal(rune::Edge::Top))
-                .enter_delay(index as f32 * STAGGER as f32),
+                .enter_delay(index as f32 * STAGGER),
         );
     }
 
@@ -274,8 +274,10 @@ fn step_row(
         .gap(12.0)
         .child(rail)
         .child(content)
-        .sequence(Sequence::new(ARRIVE).delay(index as f64 * STAGGER))
-        .transition(Transition::scale(0.96))
+        .transition(Transition::asymmetric(
+            Transition::offset(0.0, 8.0).combined(Transition::opacity()),
+            Transition::opacity(),
+        ))
 }
 
 #[cfg(test)]
