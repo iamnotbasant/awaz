@@ -1,4 +1,4 @@
-//! Headless screenshot fixtures for Awaz 1.3.1 verification (`--snap`).
+//! Headless screenshot fixtures for Awaz 1.3.7 verification (`--snap`).
 
 use super::*;
 use crate::app_settings::{CleanupProvider, DictationProvider, SilenceAutoStop};
@@ -33,6 +33,10 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 kind: CleanupOutcomeKind::Cleaned,
                 provider: Some("Gemini".into()),
                 error: None,
+                duration_ms: Some(2_300),
+                word_changes: Some(4),
+                prompt_label: Some("Default cleanup prompt".into()),
+                prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
         },
         HistoryEntry {
@@ -57,6 +61,10 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 kind: CleanupOutcomeKind::Failed,
                 provider: Some("Groq".into()),
                 error: Some("Rate limit reached — returned raw transcript".into()),
+                duration_ms: Some(1_400),
+                word_changes: None,
+                prompt_label: Some("Default cleanup prompt".into()),
+                prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
         },
         HistoryEntry {
@@ -81,6 +89,10 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 kind: CleanupOutcomeKind::Cleaned,
                 provider: Some("Gemini".into()),
                 error: None,
+                duration_ms: Some(1_900),
+                word_changes: Some(6),
+                prompt_label: Some("Default cleanup prompt".into()),
+                prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
         },
     ]

@@ -738,7 +738,7 @@ pub(crate) fn maybe_polish_detailed(
     creds: &ServerCredentials,
     raw: String,
 ) -> PolishOutcome {
-    use crate::history::{CleanupOutcomeKind, CleanupRecord};
+    use crate::history::{CleanupOutcomeKind, CleanupRecord, DEFAULT_CLEANUP_PROMPT_LABEL};
     if !settings.cleanup_enabled
         || settings.cleanup_provider == CleanupProvider::Off
         || raw.trim().is_empty()
@@ -750,9 +750,16 @@ pub(crate) fn maybe_polish_detailed(
                 kind: CleanupOutcomeKind::Off,
                 provider: None,
                 error: None,
+                duration_ms: None,
+                word_changes: None,
+                prompt_label: None,
+                prompt_text: None,
             },
         };
     }
+    // Real measured cleanup duration: from the provider call's start to its
+    // answer, so History shows what cleanup actually cost — never an estimate.
+    let cleanup_started = std::time::Instant::now();
     let (provider_name, result) = match settings.cleanup_provider {
         CleanupProvider::Off => unreachable!(),
         CleanupProvider::Groq => (
@@ -777,6 +784,10 @@ pub(crate) fn maybe_polish_detailed(
                         kind: CleanupOutcomeKind::Failed,
                         provider: Some("Custom".to_owned()),
                         error: Some("Custom cleanup connector not found".to_owned()),
+                        duration_ms: None,
+                        word_changes: None,
+                        prompt_label: None,
+                        prompt_text: None,
                     },
                 };
             };
@@ -786,16 +797,29 @@ pub(crate) fn maybe_polish_detailed(
             )
         }
     };
+    let duration_ms = Some(cleanup_started.elapsed().as_millis() as u64);
+    // Every provider uses the same built-in prompt (custom connectors send
+    // it too); its label + full text ride with the entry so History can show
+    // which prompt ran. It never carries a key or secret — only the prompt.
+    let prompt_label = Some(DEFAULT_CLEANUP_PROMPT_LABEL.to_owned());
+    let prompt_text = Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned());
     match result {
-        Ok(cleaned) => PolishOutcome {
-            raw,
-            text: cleaned,
-            record: CleanupRecord {
-                kind: CleanupOutcomeKind::Cleaned,
-                provider: Some(provider_name),
-                error: None,
-            },
-        },
+        Ok(cleaned) => {
+            let word_changes = Some(crate::history::cleanup_word_changes(&raw, &cleaned));
+            PolishOutcome {
+                raw,
+                text: cleaned,
+                record: CleanupRecord {
+                    kind: CleanupOutcomeKind::Cleaned,
+                    provider: Some(provider_name),
+                    error: None,
+                    duration_ms,
+                    word_changes,
+                    prompt_label,
+                    prompt_text,
+                },
+            }
+        }
         Err(error) => PolishOutcome {
             text: raw.clone(),
             raw,
@@ -803,6 +827,10 @@ pub(crate) fn maybe_polish_detailed(
                 kind: CleanupOutcomeKind::Failed,
                 provider: Some(provider_name),
                 error: Some(error),
+                duration_ms,
+                word_changes: None,
+                prompt_label,
+                prompt_text,
             },
         },
     }

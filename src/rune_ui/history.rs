@@ -740,10 +740,18 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
             let mut selected_above = false;
             while let Some((index, (entry, selected))) = rows.next() {
                 let id = entry.id;
+                // One scannable row: kind + app + model on the meta line,
+                // the first two lines of text as the title, and the cleanup
+                // one-liner ("Cleanup: Gemini · 2.3s · 4 word changes") as
+                // the note — no badge pile-up, nothing removed.
                 let mut meta = tr(entry.kind.label()).to_string();
                 if let Some(application) = &entry.application {
                     meta.push_str(" · ");
                     meta.push_str(application);
+                }
+                if let Some(model) = &entry.model {
+                    meta.push_str(" · ");
+                    meta.push_str(model);
                 }
                 let primary = pane.selected == Some(id);
                 let selected_below = rows.peek().is_some_and(|(_, (_, selected))| *selected);
@@ -752,15 +760,17 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                         p,
                         Item {
                             key: format!("history-entry{id}"),
-                            title: entry.final_text.replace('\n', " "),
+                            title: details::row_title(&entry.final_text),
                             meta,
                             meta_ink: None,
-                            note: None,
+                            note: Some(crate::history::cleanup_summary(
+                                &details::entry_cleanup_record(entry),
+                            )),
                             time: event_age(entry.timestamp_ms),
                             hover: vec![copy_action(ui, p, id, true)],
                             selected,
                         },
-                        Some(details::list_badge(p, entry)),
+                        None,
                         move |row| {
                             let row = if selected && (selected_above || selected_below) {
                                 let top = if selected_above { 0.0 } else { p.k.radius.md };

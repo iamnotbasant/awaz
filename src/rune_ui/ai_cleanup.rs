@@ -69,6 +69,10 @@ pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
         kind: CleanupOutcomeKind::Off,
         provider: None,
         error: None,
+        duration_ms: None,
+        word_changes: None,
+        prompt_label: None,
+        prompt_text: None,
     });
     let description = match (&record.kind, &record.error) {
         (CleanupOutcomeKind::Failed, Some(err)) => {
@@ -152,6 +156,10 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         kind: CleanupOutcomeKind::Off,
         provider: None,
         error: None,
+        duration_ms: None,
+        word_changes: None,
+        prompt_label: None,
+        prompt_text: None,
     });
     let status_desc = match (&last_record.kind, &last_record.error) {
         (CleanupOutcomeKind::Failed, Some(err)) => {

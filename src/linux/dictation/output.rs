@@ -157,6 +157,10 @@ impl DictationOutput {
                     kind: crate::history::CleanupOutcomeKind::Off,
                     provider: None,
                     error: None,
+                    duration_ms: None,
+                    word_changes: None,
+                    prompt_label: None,
+                    prompt_text: None,
                 },
             }
         };

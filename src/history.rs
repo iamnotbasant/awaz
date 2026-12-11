@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(hex_capture)]
 pub mod annotations;
 pub mod captures;
+pub mod cleanup;
 #[cfg(target_os = "macos")]
 pub(crate) mod paste_source;
 pub mod playback;
@@ -32,6 +33,9 @@ pub(crate) mod timeline;
 pub mod usage;
 pub mod versions;
 
+pub use cleanup::{
+    DEFAULT_CLEANUP_PROMPT_LABEL, cleanup_summary, cleanup_word_changes, format_cleanup_duration,
+};
 pub use recordings::Recording;
 pub use versions::{HistoryVersion, Transcript};
 
@@ -61,6 +65,23 @@ pub struct CleanupRecord {
     pub provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Real measured cleanup duration in milliseconds, when recorded.
+    /// `None` for entries stored before 1.3.7 (shown as "—", never faked).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    /// Word-level changes cleanup made: words removed plus words added.
+    /// `Some(0)` means cleanup ran and changed nothing ("No changes");
+    /// `None` means the count was never recorded (old entries).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub word_changes: Option<u64>,
+    /// Label of the prompt cleanup used, e.g. "Default cleanup prompt".
+    /// `None` for entries stored before 1.3.7.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_label: Option<String>,
+    /// Full text of the prompt cleanup used. `None` for entries stored
+    /// before 1.3.7. Never holds a key or secret — only the prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_text: Option<String>,
 }
 
 /// Current disk usage of retained history and audio recordings.

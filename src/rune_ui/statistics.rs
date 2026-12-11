@@ -333,6 +333,10 @@ mod tests {
                 kind: CleanupOutcomeKind::Cleaned,
                 provider: Some("Gemini".into()),
                 error: None,
+                duration_ms: None,
+                word_changes: None,
+                prompt_label: None,
+                prompt_text: None,
             }),
         }
     }

@@ -167,20 +167,41 @@ pub(super) fn entry_cleanup_record(entry: &HistoryEntry) -> CleanupRecord {
             kind: CleanupOutcomeKind::Cleaned,
             provider: None,
             error: None,
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
         }
     } else {
         CleanupRecord {
             kind: CleanupOutcomeKind::Off,
             provider: None,
             error: None,
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
         }
     }
 }
 
-/// Compact cleanup pill shown on each History list entry.
-pub(super) fn list_badge(p: Paint, entry: &HistoryEntry) -> El {
-    let record = entry_cleanup_record(entry);
-    cleanup_badge(p, &format!("row-cleanup-{}", entry.id), &record)
+/// A History row's title: the first two lines of the text, joined and
+/// capped, so one long dictation never floods the list.
+pub(super) fn row_title(text: &str) -> String {
+    const MAX_CHARS: usize = 160;
+    let mut lines = text.lines();
+    let mut title = lines.next().unwrap_or("").to_owned();
+    if let Some(second) = lines.next()
+        && !second.trim().is_empty()
+    {
+        title.push(' ');
+        title.push_str(second.trim());
+    }
+    if title.chars().count() > MAX_CHARS {
+        title = title.chars().take(MAX_CHARS).collect();
+        title.push('…');
+    }
+    title
 }
 
 /// Exact local date and time string formatted as `YYYY-MM-DD · HH:MM:SS`.
@@ -215,17 +236,31 @@ pub(super) fn cleanup_label(entry: &HistoryEntry) -> String {
 }
 
 pub(super) fn export_text_content(entry: &HistoryEntry) -> String {
+    let mut cleanup_line = cleanup_label(entry);
+    if let Some(duration) = entry.cleanup.as_ref().and_then(|record| record.duration_ms) {
+        cleanup_line.push_str(&format!(
+            " · {}",
+            crate::history::format_cleanup_duration(Some(duration))
+        ));
+    }
     let mut out = format!(
-        "Awaz Dictation #{}\nDate: {}\nKind: {}\nDuration: {} ms ({} words)\nModel: {}\nCleanup: {}\n\nTranscript:\n{}\n",
+        "Awaz Dictation #{}\nDate: {}\nKind: {}\nDuration: {} ms ({} words)\nModel: {}\nCleanup: {}\n",
         entry.id,
         format_local_datetime(entry.timestamp_ms),
         entry.kind.label(),
         entry.audio_ms,
         word_count(&entry.final_text),
         entry.model.as_deref().unwrap_or("Unknown"),
-        cleanup_label(entry),
-        entry.final_text
+        cleanup_line,
     );
+    if let Some(label) = entry
+        .cleanup
+        .as_ref()
+        .and_then(|record| record.prompt_label.as_deref())
+    {
+        out.push_str(&format!("Cleanup prompt: {label}\n"));
+    }
+    out.push_str(&format!("\nTranscript:\n{}\n", entry.final_text));
     if entry.raw_text.trim() != entry.final_text.trim() {
         out.push_str(&format!("\nRaw transcript:\n{}\n", entry.raw_text));
     }
@@ -265,6 +300,13 @@ pub(super) fn export_srt_content(entries: &[&HistoryEntry]) -> String {
 pub(super) fn export_markdown_content(entries: &[&HistoryEntry]) -> String {
     let mut out = String::from("# Awaz dictations\n");
     for entry in entries {
+        let mut cleanup_line = cleanup_label(entry);
+        if let Some(duration) = entry.cleanup.as_ref().and_then(|record| record.duration_ms) {
+            cleanup_line.push_str(&format!(
+                " · {}",
+                crate::history::format_cleanup_duration(Some(duration))
+            ));
+        }
         out.push_str(&format!(
             "\n## Dictation #{} — {}\n\n- **Model:** {}\n- **Duration:** {} ms ({} words)\n- **Cleanup:** {}\n\n{}\n",
             entry.id,
@@ -272,7 +314,7 @@ pub(super) fn export_markdown_content(entries: &[&HistoryEntry]) -> String {
             entry.model.as_deref().unwrap_or("Unknown"),
             entry.audio_ms,
             word_count(&entry.final_text),
-            cleanup_label(entry),
+            cleanup_line,
             entry.final_text
         ));
         if entry.raw_text.trim() != entry.final_text.trim() {
@@ -380,28 +422,15 @@ pub(super) fn expand_toggle_button(ui: &Ui, p: Paint) -> El {
     )
 }
 
-/// Before vs After AI cleanup card + word delta summary + failure fallback message.
+/// Before vs After AI cleanup card: one-line summary (provider, measured
+/// time, what changed), the Before/After texts, and the prompt that ran.
 pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
     let record = entry_cleanup_record(entry);
     let badge = cleanup_badge(p, "detail-cleanup-badge", &record);
-    let raw_words = word_count(&entry.raw_text);
-    let final_words = word_count(&entry.final_text);
-    let delta_summary = if entry.raw_text.trim() != entry.final_text.trim() {
-        tr_named(
-            "Before → After: {raw} words → {cleaned} words",
-            &[
-                ("raw", &raw_words.to_string()),
-                ("cleaned", &final_words.to_string()),
-            ],
-        )
-    } else if record.kind == CleanupOutcomeKind::Cleaned {
-        tr_named(
-            "No text edits needed ({words} words)",
-            &[("words", &final_words.to_string())],
-        )
-    } else {
-        tr_named("{words} words", &[("words", &final_words.to_string())])
-    };
+    // One line, everything that matters: "Cleanup: Gemini · 2.3s · 4 word
+    // changes", "No changes" when cleanup left the text alone, "—" where an
+    // old entry never recorded the time or the count — never a fake number.
+    let summary = crate::history::cleanup_summary(&record);
 
     let mut content = col()
         .key("cleanup-detail-card")
@@ -417,8 +446,8 @@ pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
                 .gap(8.0)
                 .child(badge)
                 .child(
-                    text(delta_summary)
-                        .key("cleanup-word-delta")
+                    text(summary)
+                        .key("cleanup-summary")
                         .font(p.tabular(p.meta()))
                         .color(p.muted())
                         .shrink()
@@ -461,6 +490,39 @@ pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
                     ),
             );
     }
+
+    // Which prompt cleanup used: its label, and the full text below it.
+    // Entries stored before 1.3.7 never recorded a prompt, so they show "—".
+    let mut prompt = col()
+        .key("cleanup-prompt-box")
+        .gap(4.0)
+        .child(section_label(
+            p,
+            "cleanup-prompt-label",
+            tr("Cleanup prompt"),
+        ))
+        .child(
+            text(
+                record
+                    .prompt_label
+                    .clone()
+                    .unwrap_or_else(|| "—".to_owned()),
+            )
+            .key("cleanup-prompt-name")
+            .font(p.k.ty.small)
+            .color(p.text())
+            .wrap(),
+        );
+    if let Some(prompt_text) = &record.prompt_text {
+        prompt = prompt.child(
+            text(prompt_text.clone())
+                .key("cleanup-prompt-text")
+                .font(p.k.ty.small)
+                .color(p.muted())
+                .wrap(),
+        );
+    }
+    content = content.child(prompt);
 
     section(
         p,
@@ -665,6 +727,10 @@ mod tests {
                 kind: CleanupOutcomeKind::Cleaned,
                 provider: Some("Gemini".into()),
                 error: None,
+                duration_ms: None,
+                word_changes: None,
+                prompt_label: None,
+                prompt_text: None,
             }),
         }
     }
@@ -676,6 +742,33 @@ mod tests {
         assert!(txt.contains("Cleanup: Cleaned with Gemini"));
         assert!(txt.contains("Hello, world."));
         assert!(txt.contains("Raw transcript:\num hello world"));
+    }
+
+    #[test]
+    fn export_text_content_includes_measured_cleanup_time_and_prompt() {
+        let mut entry = sample_entry();
+        entry.cleanup = Some(CleanupRecord {
+            kind: CleanupOutcomeKind::Cleaned,
+            provider: Some("Gemini".into()),
+            error: None,
+            duration_ms: Some(2_300),
+            word_changes: Some(1),
+            prompt_label: Some("Default cleanup prompt".into()),
+            prompt_text: Some("Fix punctuation.".into()),
+        });
+        let txt = export_text_content(&entry);
+        assert!(txt.contains("Cleanup: Cleaned with Gemini · 2.3s"));
+        assert!(txt.contains("Cleanup prompt: Default cleanup prompt"));
+    }
+
+    #[test]
+    fn row_title_keeps_the_first_two_lines_and_caps_length() {
+        assert_eq!(row_title("one\ntwo\nthree"), "one two");
+        assert_eq!(row_title("single line"), "single line");
+        let long = "word ".repeat(50);
+        let titled = row_title(&long);
+        assert!(titled.ends_with('…'));
+        assert_eq!(titled.chars().count(), 161);
     }
 
     #[test]
