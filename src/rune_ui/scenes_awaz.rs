@@ -1,4 +1,4 @@
-//! Headless screenshot fixtures for Awaz 1.3.8 verification (`--snap`).
+//! Headless screenshot fixtures for Awaz 1.3.9 verification (`--snap`).
 
 use super::*;
 use crate::app_settings::{CleanupProvider, DictationProvider, SilenceAutoStop};
@@ -143,6 +143,48 @@ pub(super) fn history_export(ui: &mut Ui) {
     base_awaz_ui(ui);
     ui.pane = Pane::History;
     ui.history.selection.select(&[103, 102]);
+}
+
+/// History with a long Server dictation selected (1.3.9): 48 s of audio,
+/// but only 1.9 s of inference after release — the sealed chunks were
+/// already transcribed while speaking, so the timeline shows the streamed
+/// work overlapping the recording instead of waiting for it.
+pub(super) fn history_streaming(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::History;
+    let now = now_ms();
+    let mut entries = vec![HistoryEntry {
+        cancelled: false,
+        id: 104,
+        timestamp_ms: now.saturating_sub(60_000),
+        kind: HistoryKind::Dictation,
+        application: Some("Notes".into()),
+        raw_text: "hello mera naam basant kumar hai main churu rajasthan se hoon aur aaj main awaz ki streaming transcription test kar raha hoon pehle lambi dictation me text key chhodne ke baad aata tha ab bolte hue hi aane lagta hai".into(),
+        final_text: "Hello, mera naam Basant Kumar hai. Main Churu, Rajasthan se hoon, aur aaj main Awaz ki streaming transcription test kar raha hoon. Pehle lambi dictation me text key chhodne ke baad aata tha, ab bolte hue hi aane lagta hai.".into(),
+        processing: None,
+        audio_ms: 48_300,
+        inference_ms: 1_900,
+        total_ms: 50_400,
+        recording_bytes: 0,
+        model: Some(crate::server_transcription::MODEL_LABEL.to_owned()),
+        error: None,
+        language: Some("hi".into()),
+        text_ms: None,
+        versions: Vec::new(),
+        cleanup: Some(CleanupRecord {
+            kind: CleanupOutcomeKind::Off,
+            provider: None,
+            error: None,
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
+        }),
+    }];
+    entries.extend(sample_entries());
+    ui.history.entries = entries;
+    ui.history.selected = Some(104);
+    ui.history.details_expanded = true;
 }
 
 /// General with Advanced open: the Floating mic toggle, the Silence

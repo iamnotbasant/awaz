@@ -5,6 +5,7 @@
 //! live in [`credentials`] (Windows Credential Manager).
 
 mod credentials;
+pub(crate) mod streaming;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{OnceLock, RwLock};
@@ -107,6 +108,14 @@ pub(crate) fn dictation_provider() -> DictationProvider {
 
 pub(crate) fn is_remote_dictation() -> bool {
     dictation_provider().is_remote()
+}
+
+/// True only when dictation goes to the Awaz server (Sarvam) specifically
+/// — the only provider with pause-chunk streaming (1.3.9). Groq, Gemini,
+/// Whisper, and Custom keep their existing whole-clip path: their segment
+/// calls live elsewhere, not in [`transcribe_segment`].
+pub(crate) fn is_server_dictation() -> bool {
+    dictation_provider() == DictationProvider::Server
 }
 
 pub(crate) fn remote_model_label() -> Option<String> {
@@ -933,6 +942,11 @@ pub(crate) fn transcribe_clip_samples_raw(
     let mut parts = Vec::with_capacity(chunks.len());
     for chunk in chunks {
         if chunk.is_empty() {
+            continue;
+        }
+        // Silence-only segments are never sent (streaming rule): the server
+        // would answer them empty anyway.
+        if !streaming::segment_holds_speech(&chunk) {
             continue;
         }
         let prepared = PreparedSegment::from_samples(&chunk);

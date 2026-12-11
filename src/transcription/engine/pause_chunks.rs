@@ -242,6 +242,12 @@ pub(super) struct ChunkCache {
     covered_samples: usize,
     texts: Vec<String>,
     failed: bool,
+    /// Server-streamed chunk jobs for this session, in seal order. Only
+    /// used when remote dictation is on; each slot resolves to its chunk's
+    /// transcript (empty when the chunk held only silence and was never
+    /// sent), so the finish-time coverage check still proves the prefix
+    /// covers the sealed audio contiguously.
+    remote: Vec<crate::server_transcription::streaming::RemoteSlot>,
 }
 
 impl ChunkCache {
@@ -277,6 +283,7 @@ pub(super) fn handle_chunk(
             covered_samples: 0,
             texts: Vec::new(),
             failed: false,
+            remote: Vec::new(),
         }),
     };
     if entry.failed {
@@ -339,6 +346,117 @@ pub(super) fn take_usable(
         return Err("pre-encoded pause chunks did not cover the sealed prefix");
     }
     Ok(entry.texts)
+}
+
+/// Sends one sealed chunk to the Awaz server on its own thread while
+/// capture continues (streaming server transcription, 1.3.9), instead of
+/// decoding it on the held model. The worker thread only spawns the job and
+/// returns, so the next sealed chunk starts while this one is still in
+/// flight — the Koto pattern, bounded by the same two-in-flight cap.
+///
+/// A sealed chunk longer than the server's 28 s cap is re-split at pauses
+/// first (a 40 s piece with no pause would otherwise come back 413); the
+/// in-flight count is raised for the extra pieces so every spawned job
+/// still releases exactly one count when it ends. A cancelled chunk
+/// releases its one count and sends nothing.
+fn submit_remote_chunk(
+    cache: &mut Option<ChunkCache>,
+    chunk: PreEncodeChunk,
+    transcribe: crate::server_transcription::streaming::SegmentTranscribe,
+) {
+    use crate::server_transcription::streaming;
+    use std::sync::atomic::Ordering;
+
+    if chunk.cancel.is_cancelled() {
+        chunk.in_flight.fetch_sub(1, Ordering::AcqRel);
+        return;
+    }
+    let entry = match cache {
+        Some(existing) if existing.session == chunk.session => existing,
+        slot => slot.insert(ChunkCache {
+            session: chunk.session,
+            covered_samples: 0,
+            texts: Vec::new(),
+            failed: false,
+            remote: Vec::new(),
+        }),
+    };
+    if entry.failed {
+        chunk.in_flight.fetch_sub(1, Ordering::AcqRel);
+        return;
+    }
+    // The chunk hears the capture's screen terms as its tail will, so the
+    // joined transcript reads as one whole-clip run would.
+    let keyterms = crate::dictation::vocabulary::for_capture(&chunk.screen_terms, || {
+        crate::server_transcription::bounded_keyterms(crate::dictation::vocabulary::terms())
+    });
+    let language = chunk.selection.language.clone();
+    let script = crate::server_transcription::current_settings().script;
+    let pieces = crate::server_transcription::segment_samples_at_pauses(&chunk.samples);
+    let extra = pieces.len().saturating_sub(1);
+    if extra > 0 {
+        chunk.in_flight.fetch_add(extra, Ordering::AcqRel);
+    }
+    let in_flight = chunk.in_flight.clone();
+    for piece in pieces {
+        let covered = piece.len();
+        entry.covered_samples += covered;
+        let slot = streaming::spawn_segment_job(
+            piece,
+            language.clone(),
+            keyterms.clone(),
+            script,
+            transcribe,
+            in_flight.clone(),
+        );
+        entry.remote.push(slot);
+    }
+    tracing::debug!(
+        session = chunk.session,
+        chunks = entry.remote.len(),
+        sealed_ms = entry.covered_samples / 16,
+        "streamed dictation pause chunk to server"
+    );
+}
+
+/// Claims the streamed server prefix texts when the slots cover
+/// `0..finish.sealed_end` contiguously: each slot is joined in seal
+/// order, so words are never lost, duplicated, or reordered. Any failed
+/// slot refuses, and the finish falls back to transcribing the whole clip.
+fn take_remote_usable(
+    cache: &mut Option<ChunkCache>,
+    finish: &PauseChunkFinish,
+    clip_len: usize,
+) -> Result<Vec<String>, &'static str> {
+    let cached = cache.take();
+    if finish.sealed_end > clip_len {
+        return Err("sealed chunks exceeded the clip's end");
+    }
+    let Some(entry) = cached.filter(|entry| entry.session == finish.session) else {
+        return Err("streamed server chunks were not available");
+    };
+    if entry.failed {
+        return Err("a streamed server chunk failed");
+    }
+    // Coverage is the slots' own audio, so a slot that lost its samples
+    // cannot hide behind the cache's counter.
+    let covered: usize = entry.remote.iter().map(|slot| slot.covered_samples).sum();
+    if covered != finish.sealed_end {
+        return Err("streamed server chunks did not cover the sealed prefix");
+    }
+    let mut texts = Vec::with_capacity(entry.remote.len());
+    for slot in entry.remote {
+        match slot.take() {
+            Ok(text) => {
+                let trimmed = text.trim();
+                if !trimmed.is_empty() {
+                    texts.push(trimmed.to_string());
+                }
+            }
+            Err(_) => return Err("a streamed server chunk failed"),
+        }
+    }
+    Ok(texts)
 }
 
 /// Trims excess leading silence before the first non-quiet frame down to
@@ -418,6 +536,18 @@ fn transcribe_dictation_chunk(model: &mut HeldModel, samples: Vec<f32>) -> Resul
 
 impl Worker {
     pub(super) fn pre_encode_chunk(&mut self, mut chunk: PreEncodeChunk) {
+        // Labs › Server mode: the sealed chunk goes to the Awaz server on
+        // its own thread while capture continues, instead of decoding on
+        // the held model (which server mode never loads). Server only:
+        // Groq, Gemini, Whisper, and Custom keep their whole-clip path.
+        if crate::server_transcription::is_server_dictation() {
+            submit_remote_chunk(
+                &mut self.chunk_cache,
+                chunk,
+                crate::server_transcription::transcribe_segment,
+            );
+            return;
+        }
         let running = &self.running;
         let slot = &mut self.slot;
         let held_state = &self.held;
@@ -458,6 +588,13 @@ impl Worker {
         }
         let started = Instant::now();
         self.start(&job);
+        // Labs › Server mode: the sealed prefix was already transcribed
+        // while speaking; release only transcribes the unsealed tail.
+        // Server only, as in `pre_encode_chunk` above.
+        if crate::server_transcription::is_server_dictation() {
+            self.run_remote_chunked_finish(finish, clip, offline, job, started);
+            return;
+        }
         // Active terms keep their own capital at a chunk start ("Alice",
         // "Monday"); the saved list and the capture's screen terms both apply.
         let mut terms = finish.screen_terms.clone();
@@ -527,6 +664,79 @@ impl Worker {
         });
         self.publish_slot();
         job.finish(result);
+    }
+
+    /// Labs › Server mode finish for a capture whose sealed prefix was
+    /// already transcribed while speaking: joins the streamed prefix with
+    /// a server transcription of only the unsealed tail. The reported
+    /// `finish_ms` covers release onward, so a long dictation's History
+    /// timeline shows how little was left to do — the streamed work
+    /// overlapped the speaking itself. Any unusable prefix, or a tail the
+    /// server refuses, falls back to transcribing the whole clip, so a
+    /// failed stream never loses words.
+    fn run_remote_chunked_finish(
+        &mut self,
+        finish: PauseChunkFinish,
+        clip: Vec<f32>,
+        offline: Offline,
+        job: Job,
+        started: Instant,
+    ) {
+        let mut terms = finish.screen_terms.clone();
+        terms.extend(crate::dictation::vocabulary::terms());
+        let prefix = match take_remote_usable(&mut self.chunk_cache, &finish, clip.len()) {
+            Ok(texts) => texts,
+            Err(reason) => {
+                tracing::info!(
+                    session = finish.session,
+                    %reason,
+                    "streamed server chunks unusable; transcribing the full clip"
+                );
+                self.offline(clip, offline, Source::Offline, started, job);
+                return;
+            }
+        };
+        let tail = clip[finish.sealed_end..].to_vec();
+        let chunks = prefix.len();
+        let tail_ms = tail.len() / 16;
+        let finish_chunked =
+            |prefix: Vec<String>, tail_text: &str, tail_skipped: bool, terms: &[String]| {
+                let mut parts = prefix;
+                parts.push(tail_text.to_string());
+                let text = super::join_chunk_transcripts(&parts, terms);
+                let finish_ms = started.elapsed().as_millis() as u64;
+                tracing::info!(
+                    chunks,
+                    tail_ms,
+                    tail_skipped,
+                    finish_ms,
+                    "finished streamed server dictation"
+                );
+                Transcribed {
+                    model: None,
+                    text,
+                    source: Source::Chunked,
+                    finish_ms,
+                }
+            };
+        if tail.is_empty() || !crate::server_transcription::streaming::segment_holds_speech(&tail) {
+            job.finish(Ok(finish_chunked(prefix, "", true, &terms)));
+            return;
+        }
+        let language = crate::app_settings::transcription_selection().1.language;
+        match crate::server_transcription::transcribe_remote_clip_samples_raw(&tail, &language) {
+            Ok(tail_text) => {
+                job.finish(Ok(finish_chunked(prefix, &tail_text, false, &terms)));
+            }
+            Err(reason) => {
+                tracing::warn!(
+                    session = finish.session,
+                    %reason,
+                    "streamed server tail failed; transcribing the full clip"
+                );
+                self.offline(clip, offline, Source::Offline, started, job);
+            }
+        }
     }
 }
 
@@ -756,6 +966,171 @@ mod tests {
         );
     }
 
+    fn fake_server_transcribe(
+        _: &crate::server_transcription::PreparedSegment,
+        _: &str,
+        _: &[String],
+        _: crate::app_settings::ServerScript,
+    ) -> Result<String, String> {
+        Ok("Chunk.".into())
+    }
+
+    fn remote_chunk(
+        session: u64,
+        samples: Vec<f32>,
+        in_flight: Arc<AtomicUsize>,
+    ) -> PreEncodeChunk {
+        PreEncodeChunk {
+            session,
+            selection: selection(),
+            cancel: CancelToken::new(),
+            in_flight,
+            samples,
+            screen_terms: Vec::new(),
+        }
+    }
+
+    fn remote_finish(session: u64, sealed_end: usize) -> PauseChunkFinish {
+        PauseChunkFinish {
+            session,
+            sealed_end,
+            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            cancel: CancelToken::new(),
+            screen_terms: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn remote_submit_streams_a_sealed_chunk_and_skips_silence() {
+        let audio = utterance(&[(12_500, 800)], -70.0);
+        let in_flight = Arc::new(AtomicUsize::new(1));
+        let mut cache = None;
+        submit_remote_chunk(
+            &mut cache,
+            remote_chunk(7, audio.clone(), in_flight.clone()),
+            fake_server_transcribe,
+        );
+        let entry = cache.as_ref().expect("cache entry");
+        assert_eq!(entry.covered_samples, audio.len());
+        assert_eq!(entry.remote.len(), 1);
+        let finish = remote_finish(7, audio.len());
+        assert_eq!(
+            take_remote_usable(&mut cache, &finish, audio.len()).unwrap(),
+            vec!["Chunk.".to_string()]
+        );
+        assert_eq!(in_flight.load(Ordering::Acquire), 0);
+
+        // Silence is never sent: the slot resolves empty at once.
+        let in_flight = Arc::new(AtomicUsize::new(1));
+        let mut cache = None;
+        submit_remote_chunk(
+            &mut cache,
+            remote_chunk(8, vec![0.0; 16_000], in_flight.clone()),
+            |_, _, _, _| panic!("silence must never reach the server"),
+        );
+        let finish = remote_finish(8, 16_000);
+        assert!(
+            take_remote_usable(&mut cache, &finish, 16_000)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(in_flight.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn remote_submit_drops_a_cancelled_chunk_without_sending() {
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let in_flight = Arc::new(AtomicUsize::new(1));
+        let chunk = PreEncodeChunk {
+            session: 7,
+            selection: selection(),
+            cancel,
+            in_flight: in_flight.clone(),
+            samples: utterance(&[(12_500, 800)], -70.0),
+            screen_terms: Vec::new(),
+        };
+        let mut cache = None;
+        submit_remote_chunk(&mut cache, chunk, fake_server_transcribe);
+        assert!(cache.is_none());
+        assert_eq!(in_flight.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn remote_submit_resplits_an_oversized_chunk_at_the_server_cap() {
+        let audio = utterance(&[(60_000, 0)], f32::INFINITY);
+        let in_flight = Arc::new(AtomicUsize::new(1));
+        let mut cache = None;
+        submit_remote_chunk(
+            &mut cache,
+            remote_chunk(9, audio.clone(), in_flight.clone()),
+            fake_server_transcribe,
+        );
+        let entry = cache.as_ref().expect("cache entry");
+        assert_eq!(entry.remote.len(), 3);
+        assert!(
+            entry
+                .remote
+                .iter()
+                .all(|slot| slot.covered_samples <= 28 * 16_000),
+            "no slot may exceed the server's 28 s cap"
+        );
+        assert_eq!(entry.covered_samples, audio.len());
+        let finish = remote_finish(9, audio.len());
+        assert_eq!(
+            take_remote_usable(&mut cache, &finish, audio.len())
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(in_flight.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn remote_take_joins_in_seal_order_and_refuses_on_failure() {
+        use crate::server_transcription::streaming::RemoteSlot;
+
+        let finish = remote_finish(7, 2_000);
+        let mut cache = Some(ChunkCache {
+            session: 7,
+            covered_samples: 2_000,
+            texts: Vec::new(),
+            failed: false,
+            remote: vec![
+                RemoteSlot::done(1_000, Ok("First.".into())),
+                RemoteSlot::done(1_000, Ok("Second.".into())),
+            ],
+        });
+        assert_eq!(
+            take_remote_usable(&mut cache, &finish, 3_000).unwrap(),
+            vec!["First.".to_string(), "Second.".to_string()]
+        );
+
+        // One failed slot refuses the prefix, so the finish falls back to
+        // the whole clip.
+        let mut cache = Some(ChunkCache {
+            session: 7,
+            covered_samples: 2_000,
+            texts: Vec::new(),
+            failed: false,
+            remote: vec![
+                RemoteSlot::done(1_000, Ok("First.".into())),
+                RemoteSlot::done(1_000, Err("boom".into())),
+            ],
+        });
+        assert!(take_remote_usable(&mut cache, &finish, 3_000).is_err());
+
+        // A short prefix refuses too.
+        let mut cache = Some(ChunkCache {
+            session: 7,
+            covered_samples: 1_000,
+            texts: Vec::new(),
+            failed: false,
+            remote: vec![RemoteSlot::done(1_000, Ok("First.".into()))],
+        });
+        assert!(take_remote_usable(&mut cache, &finish, 3_000).is_err());
+    }
+
     #[test]
     fn in_flight_cap_keeps_queue_bounded_and_preserves_audio() {
         let (tx, rx) = mpsc::channel();
@@ -849,6 +1224,7 @@ mod tests {
             covered_samples: finish.sealed_end,
             texts: vec!["Hello.".into()],
             failed: false,
+            remote: Vec::new(),
         });
         assert!(take_usable(&mut cache, &finish, finish.sealed_end - 1).is_err());
     }
@@ -991,6 +1367,7 @@ mod tests {
             covered_samples: second_finish.sealed_end,
             texts: vec!["Second.".into()],
             failed: false,
+            remote: Vec::new(),
         });
         assert_eq!(
             take_usable(&mut cache, &second_finish, audio.len()).unwrap(),

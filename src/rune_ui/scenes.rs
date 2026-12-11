@@ -1260,6 +1260,7 @@ pub(super) const SCENES: &[Scene] = &[
     ("awaz-cleanup", scenes_awaz::cleanup),
     ("awaz-history", scenes_awaz::history),
     ("awaz-history-export", scenes_awaz::history_export),
+    ("awaz-history-streaming", scenes_awaz::history_streaming),
     ("awaz-floating-mic", scenes_awaz::floating_mic),
     ("awaz-storage", scenes_awaz::storage),
     ("awaz-updates", scenes_awaz::updates),

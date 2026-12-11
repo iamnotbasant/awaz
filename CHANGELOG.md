@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.9
+
+Bite-style versioning: `1.3.8 + 1` change = `1.3.9` (single digit per field, carry at 10; failed CI retries never consume a version).
+
+- **Streaming server transcription (§1):** Server-mode dictations no longer wait for key release to start transcribing — while speaking, each pause-sealed chunk (max 28 s, the Worker limit) goes to the Awaz server at once on its own thread (parallel jobs, same 0.8 s / 2.5 s retries and Worker timeout), and release only transcribes the unsealed tail before joining everything in seal order into one transcript. Silence-only pieces are never sent (Koto's `holdsSpeech` rule, ported). History's "Transcription done" time now covers release onward only, so a long dictation's timeline shows how little was left to do. No accuracy tradeoff is hidden: chunks are cut at the same pauses and joined with the same joiner as the existing server path, so no words are lost, duplicated, or reordered — and any failed streamed chunk falls back to transcribing the whole clip. Known limit: speech with no pause for 28 s+ still streams nothing mid-capture (it is re-split at the cap after release, as before); the same holds for the short single-sentence dictation, whose only segment exists at release — its wait is the one server call, unchanged from Koto's behaviour for short clips.
+
 ## 1.3.8
 
 Bite-style versioning: `1.3.1 + 7` changes = `1.3.8` (single digit per field, carry at 10; failed CI retries never consume a version). (1.3.7 was never released: a 7th change joined the batch before it shipped, so the version moved straight to 1.3.8.)
