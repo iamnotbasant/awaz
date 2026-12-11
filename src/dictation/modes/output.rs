@@ -423,6 +423,13 @@ pub(crate) fn record_history(
     input: &mut DeliveryInput,
 ) -> Option<u64> {
     let kind = target.history_kind(sent)?;
+    let model = crate::history::dictation_model();
+    // Server dictations only: the drained breakdown belongs to the
+    // transcription that just ran, and other providers never call the
+    // server. Draining here (and on the failed path) also keeps a dead
+    // dictation's calls out of the next entry.
+    let transcription_breakdown = crate::server_transcription::take_transcription_breakdown()
+        .filter(|_| model.as_deref() == Some(crate::server_transcription::MODEL_LABEL));
     let draft = HistoryDraft {
         kind,
         raw_text: input.raw_text.clone(),
@@ -433,9 +440,10 @@ pub(crate) fn record_history(
         inference_ms: input.inference_ms,
         total_ms: input.total_started.elapsed().as_millis() as u64,
         recording: input.recording.take(),
-        model: crate::history::dictation_model(),
+        model,
         error: None,
         cleanup: input.cleanup.clone(),
+        transcription_breakdown,
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -461,6 +469,9 @@ pub(crate) fn record_failed_history(
     total_started: Instant,
     recording: Option<Recording>,
 ) -> Option<u64> {
+    // A failed dictation keeps no breakdown, but drain anyway so its calls
+    // never leak into the next entry.
+    crate::server_transcription::take_transcription_breakdown();
     let draft = HistoryDraft {
         kind: HistoryKind::Failed,
         raw_text: String::new(),
@@ -474,6 +485,7 @@ pub(crate) fn record_failed_history(
         model: crate::history::dictation_model(),
         error: Some(error.to_owned()),
         cleanup: None,
+        transcription_breakdown: None,
     };
     match history.record(draft) {
         Ok(id) => id,

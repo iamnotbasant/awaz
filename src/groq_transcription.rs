@@ -379,9 +379,19 @@ struct GroqChatReplyMessage {
     content: Option<String>,
 }
 
+/// The Groq cleanup system prompt, kept when the user has not edited the
+/// cleanup prompt: it names the Hinglish code-switching Groq must preserve.
+const GROQ_CLEANUP_SYSTEM_PROMPT: &str = "Clean up the following dictated transcript. Fix punctuation, capitalization, and obvious speech-to-text errors while preserving the speaker's exact wording, language (including Hindi/Hinglish/English code-switching), and meaning. Return only the cleaned transcript with no explanation or quotes.";
+
 /// Polish `raw` transcript using Groq's `openai/gpt-oss-120b`.
+/// `custom_prompt` is the user's edited cleanup prompt when one is saved;
+/// `None` uses the built-in Groq prompt above.
 /// Returns `Ok(cleaned)` on success or `Err(reason)` on failure.
-pub(crate) fn polish_with_groq_detailed(api_key: &str, raw: &str) -> Result<String, String> {
+pub(crate) fn polish_with_groq_detailed(
+    api_key: &str,
+    raw: &str,
+    custom_prompt: Option<&str>,
+) -> Result<String, String> {
     let key = api_key.trim();
     if key.is_empty() {
         return Err("Missing Groq API key".to_owned());
@@ -395,7 +405,7 @@ pub(crate) fn polish_with_groq_detailed(api_key: &str, raw: &str) -> Result<Stri
         messages: [
             GroqChatMessage {
                 role: "system",
-                content: "Clean up the following dictated transcript. Fix punctuation, capitalization, and obvious speech-to-text errors while preserving the speaker's exact wording, language (including Hindi/Hinglish/English code-switching), and meaning. Return only the cleaned transcript with no explanation or quotes.",
+                content: custom_prompt.unwrap_or(GROQ_CLEANUP_SYSTEM_PROMPT),
             },
             GroqChatMessage {
                 role: "user",
@@ -437,7 +447,7 @@ pub(crate) fn polish_with_groq(api_key: &str, raw: String) -> String {
     if raw.trim().is_empty() {
         return raw;
     }
-    polish_with_groq_detailed(api_key, &raw).unwrap_or(raw)
+    polish_with_groq_detailed(api_key, &raw, None).unwrap_or(raw)
 }
 
 #[cfg(test)]

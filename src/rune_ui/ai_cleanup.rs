@@ -5,10 +5,11 @@
 use std::time::Instant;
 
 use rune::El;
+use rune_kit::TextArea;
 
 use super::controls::{
-    ButtonKind, CardRow, Paint, button, icon_row, icon_toggle_row, nested, note, section,
-    setting_row,
+    ButtonKind, CardRow, Paint, button, button_enabled, icon_row, icon_toggle_row, nested, note,
+    section, setting_row,
 };
 use super::general::quiet_select;
 use super::icons::{GLOBE, SPARKLES, TERMINAL};
@@ -344,6 +345,67 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         "ai-cleanup-section",
         tr("AI Cleanup"),
         rows,
+    ));
+
+    // The cleanup prompt, editable: the field shows the prompt cleanups
+    // use (the built-in default while nothing is edited). Typing saves
+    // after a pause, like the other text fields; Reset restores the
+    // default at once. The label names the prompt in use, matching the
+    // label History records for each entry.
+    let prompt_edited = ui.server.project_cleanup_prompt().is_some();
+    let prompt_label = if prompt_edited {
+        crate::history::CUSTOM_CLEANUP_PROMPT_LABEL
+    } else {
+        crate::history::DEFAULT_CLEANUP_PROMPT_LABEL
+    };
+    let prompt_rows: Vec<CardRow> = vec![
+        nested(
+            TextArea::new(&ui.server.cleanup_prompt)
+                .label(tr("Cleanup prompt"))
+                .rows(4)
+                .width(None)
+                .on_edit(|ui: &mut Ui| {
+                    ui.server.cleanup_prompt_dirty = true;
+                    &mut ui.server.cleanup_prompt
+                })
+                .build(p.k)
+                .key("cleanup-prompt-field"),
+        )
+        .into(),
+        nested(note(
+            "cleanup-prompt-note",
+            tr("Your edited prompt is used for future cleanups."),
+            p.muted(),
+        ))
+        .into(),
+        setting_row(
+            p,
+            "cleanup-prompt-reset",
+            prompt_label,
+            None,
+            button_enabled(
+                p,
+                "cleanup-prompt-reset-button",
+                tr("Reset to default"),
+                ButtonKind::Secondary,
+                prompt_edited,
+                |ui: &mut Ui, _| {
+                    ui.server.cleanup_prompt = rune::TextEdit::new(
+                        crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned(),
+                    );
+                    ui.update(|settings| {
+                        settings.server.cleanup_prompt = None;
+                    });
+                },
+            ),
+        )
+        .into(),
+    ];
+    content = content.child(section(
+        p,
+        "ai-cleanup-prompt-section",
+        tr("Cleanup prompt"),
+        prompt_rows,
     ));
 
     if !custom_connectors.is_empty() {

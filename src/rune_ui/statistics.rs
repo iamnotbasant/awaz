@@ -338,6 +338,7 @@ mod tests {
                 prompt_label: None,
                 prompt_text: None,
             }),
+            transcription_breakdown: None,
         }
     }
 

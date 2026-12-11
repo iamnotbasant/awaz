@@ -343,6 +343,7 @@ impl HistoryPane {
                     text_ms: None,
                     versions: Vec::new(),
                     cleanup: None,
+                    transcription_breakdown: None,
                 }
             };
         let mut rewritten = entry(
@@ -1517,6 +1518,7 @@ mod tests {
                     recording: None,
                     model: None,
                     cleanup: None,
+                    transcription_breakdown: None,
                 })
                 .unwrap();
         }
@@ -1551,6 +1553,7 @@ mod tests {
                 recording: None,
                 model: None,
                 cleanup: None,
+                transcription_breakdown: None,
             })
             .unwrap();
         assert!(pane.poll(true, false, true, 40));

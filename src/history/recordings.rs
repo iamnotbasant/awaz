@@ -278,6 +278,7 @@ mod tests {
                 recording: Some(Recording::from_samples(vec![0.1; 160])),
                 model: None,
                 cleanup: None,
+                transcription_breakdown: None,
             })
             .unwrap();
         assert!(

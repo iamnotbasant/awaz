@@ -139,6 +139,7 @@ mod tests {
             recording: None,
             model: Some("Parakeet v3".into()),
             cleanup: None,
+            transcription_breakdown: None,
         }
     }
 

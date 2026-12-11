@@ -4,7 +4,6 @@
 use rune::{El, Transition, col, el, row, text};
 use rune_kit::{Menu as KitMenu, MenuItem, Placement, Progress};
 
-use super::super::ai_cleanup::cleanup_badge;
 use super::super::controls::{self, ButtonKind, Paint, button, nested, note, section};
 use super::super::icons::FOLDER;
 use super::super::list_detail as ld;
@@ -420,32 +419,6 @@ pub(super) fn expand_toggle_button(ui: &Ui, p: Paint) -> El {
     )
 }
 
-/// The cleanup step's head: its badge plus the one-line summary
-/// (provider, measured time, what changed). Shown as the AI cleanup step
-/// of the lifecycle timeline.
-pub(super) fn cleanup_summary_head(p: Paint, record: &CleanupRecord) -> El {
-    let badge = cleanup_badge(p, "detail-cleanup-badge", record);
-    // One line, everything that matters: "Cleanup: Gemini · 2.3s · 4 word
-    // changes", "No changes" when cleanup left the text alone, "—" where an
-    // old entry never recorded the time or the count — never a fake number.
-    let summary = crate::history::cleanup_summary(record);
-    row()
-        .key("cleanup-detail-head")
-        .flex_wrap()
-        .justify_between()
-        .center_y()
-        .gap(8.0)
-        .child(badge)
-        .child(
-            text(summary)
-                .key("cleanup-summary")
-                .font(p.tabular(p.meta()))
-                .color(p.muted())
-                .shrink()
-                .wrap(),
-        )
-}
-
 /// The cleanup step's expanded body: the failure note when cleanup
 /// failed, the Before (raw) vs After (cleaned) texts, and the prompt
 /// that ran. Shown inside the timeline's AI cleanup step when details
@@ -652,6 +625,7 @@ mod tests {
                 prompt_label: None,
                 prompt_text: None,
             }),
+            transcription_breakdown: None,
         }
     }
 

@@ -902,6 +902,11 @@ impl Ui {
         {
             candidate.server.address = self.server.project_address();
         }
+        self.server.project_cleanup_prompt_if_dirty(
+            check_all,
+            &self.settings.server.cleanup_prompt,
+            &mut candidate.server,
+        );
         let name = self.profile_name.text.trim().to_owned();
         if candidate.profile_name != name {
             candidate.profile_name = name;
@@ -1113,6 +1118,9 @@ impl Ui {
             {
                 self.server.rebase_address(&service.server.address);
             }
+            // The cleanup prompt follows its saved text the same way.
+            self.server
+                .follow_saved_cleanup_prompt(&service.server, &self.settings.server);
             // A lab field follows its lab and its saved text: only a saved
             // text that actually changed may reset the field, so any other
             // external save leaves its focus and caret alone. A lab toggled

@@ -7,6 +7,9 @@ use super::{CleanupOutcomeKind, CleanupRecord};
 /// The label shown for the built-in cleanup prompt in every provider.
 pub const DEFAULT_CLEANUP_PROMPT_LABEL: &str = "Default cleanup prompt";
 
+/// The label shown when cleanup ran with the user's edited prompt.
+pub const CUSTOM_CLEANUP_PROMPT_LABEL: &str = "Custom cleanup prompt";
+
 /// Word-level changes between `raw` and `cleaned`: words removed plus words
 /// added, from a longest-common-subsequence word diff. Long texts fall back
 /// to a positional count so the cost stays bounded.

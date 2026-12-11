@@ -42,6 +42,8 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("AI Cleanup result", ["Wynik czyszczenia AI", "AI 整理结果", "AI クリーンアップ結果", "KI-Bereinigungsergebnis", "Resultado de limpieza IA", "Результат очищення ШІ"]),
 
     ("Cleanup prompt", ["Monit czyszczenia", "整理提示词", "クリーンアッププロンプト", "Bereinigungsprompt", "Prompt de limpieza", "Промпт очищення"]),
+    ("Reset to default", ["Przywróć domyślny", "恢复默认", "デフォルトに戻す", "Auf Standard zurücksetzen", "Restablecer predeterminado", "Скинути до стандартного"]),
+    ("Your edited prompt is used for future cleanups.", ["Twój zmieniony monit będzie używany przy kolejnych czyszczeniach.", "你修改后的提示词将用于以后的整理。", "編集したプロンプトは今後のクリーンアップに使われます。", "Dein bearbeiteter Prompt wird für künftige Bereinigungen verwendet.", "Tu prompt editado se usará en las próximas limpiezas.", "Ваш змінений промпт використовуватиметься для наступних очищень."]),
     ("Before (raw)", ["Przed (surowy)", "整理前（原文）", "整理前（原文）", "Vorher (Rohtext)", "Antes (sin procesar)", "До (оригінал)"]),
     ("After (cleaned)", ["Po (oczyszczony)", "整理后（已清理）", "整理後（整理済み）", "Nachher (bereinigt)", "Después (limpio)", "Після (очищено)"]),
     ("Before → After: {raw} words → {cleaned} words", ["Przed → Po: {raw} słów → {cleaned} słów", "整理前 → 后：{raw} 词 → {cleaned} 词", "整理前 → 後: {raw}語 → {cleaned}語", "Vorher → Nachher: {raw} Wörter → {cleaned} Wörter", "Antes → Después: {raw} palabras → {cleaned} palabras", "До → Після: {raw} слів → {cleaned} слів"]),
@@ -218,6 +220,11 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("3. Saved", "3. Salvo"),
     ("AI Cleanup result", "Resultado da limpeza IA"),
     ("Cleanup prompt", "Prompt de limpeza"),
+    ("Reset to default", "Restaurar padrão"),
+    (
+        "Your edited prompt is used for future cleanups.",
+        "Seu prompt editado será usado nas próximas limpezas.",
+    ),
     ("Before (raw)", "Antes (bruto)"),
     ("After (cleaned)", "Depois (limpo)"),
     (
@@ -472,6 +479,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("3. Saved", "3. Enregistré"),
     ("AI Cleanup result", "Résultat du nettoyage IA"),
     ("Cleanup prompt", "Prompt de nettoyage"),
+    ("Reset to default", "Réinitialiser par défaut"),
+    (
+        "Your edited prompt is used for future cleanups.",
+        "Votre prompt modifié sera utilisé pour les prochains nettoyages.",
+    ),
     ("Before (raw)", "Avant (brut)"),
     ("After (cleaned)", "Après (nettoyé)"),
     (
@@ -726,6 +738,11 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("3. Saved", "3. Сохранено"),
     ("AI Cleanup result", "Результат очистки ИИ"),
     ("Cleanup prompt", "Промпт очистки"),
+    ("Reset to default", "Сбросить к стандартному"),
+    (
+        "Your edited prompt is used for future cleanups.",
+        "Ваш изменённый промпт будет использоваться для следующих очисток.",
+    ),
     ("Before (raw)", "До (исходный)"),
     ("After (cleaned)", "После (очищенный)"),
     (
@@ -977,6 +994,11 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("3. Saved", "3. Mentve"),
     ("AI Cleanup result", "AI tisztítás eredménye"),
     ("Cleanup prompt", "Tisztítási prompt"),
+    ("Reset to default", "Visszaállítás alapértelmezettre"),
+    (
+        "Your edited prompt is used for future cleanups.",
+        "A szerkesztett prompt a következő tisztításokhoz lesz használva.",
+    ),
     ("Before (raw)", "Előtte (nyers)"),
     ("After (cleaned)", "Utána (tisztított)"),
     (
@@ -1225,6 +1247,11 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("3. Saved", "3. Kaydedildi"),
     ("AI Cleanup result", "AI Düzenleme sonucu"),
     ("Cleanup prompt", "Temizlik istemi"),
+    ("Reset to default", "Varsayılana sıfırla"),
+    (
+        "Your edited prompt is used for future cleanups.",
+        "Düzenlediğin istem, sonraki temizlemelerde kullanılacak.",
+    ),
     ("Before (raw)", "Önce (ham)"),
     ("After (cleaned)", "Sonra (düzenlenmiş)"),
     (

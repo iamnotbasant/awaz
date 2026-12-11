@@ -50,6 +50,118 @@ static USAGE_STATE: OnceLock<RwLock<ProviderUsage>> = OnceLock::new();
 static LAST_CLEANUP: OnceLock<RwLock<Option<crate::history::CleanupRecord>>> = OnceLock::new();
 static SARVAM_CREDITS_EXHAUSTED: AtomicBool = AtomicBool::new(false);
 
+/// One Sarvam call the Awaz server made for a segment: which mode ran and
+/// how long Sarvam took, in milliseconds. The Worker reports these (1.4.3);
+/// an older server reports nothing and the app records its own round trip
+/// instead (see [`TranscriptionBreakdown::detailed`]).
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct TranscriptionCall {
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub ms: u64,
+}
+
+/// The Sarvam calls behind one dictation's transcription, for History's
+/// "Transcription done" step: how many calls, each one's mode and ms.
+/// `detailed` is false when the server predates per-call reporting and the
+/// single call below is only the app's measured Worker round trip.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct TranscriptionBreakdown {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<TranscriptionCall>,
+    #[serde(default)]
+    pub detailed: bool,
+}
+
+impl TranscriptionBreakdown {
+    /// One line for the timeline: "2 Sarvam calls · transcribe 3,612 ms +
+    /// translit 3,840 ms", a single detailed call, or the measured Worker
+    /// round trip when the server never reported per-call timings.
+    pub(crate) fn summary(&self) -> String {
+        if self.calls.is_empty() {
+            return "—".to_owned();
+        }
+        if !self.detailed {
+            let ms = self.calls.iter().map(|call| call.ms).sum::<u64>();
+            return format!("Worker round-trip {ms} ms");
+        }
+        let parts: Vec<String> = self
+            .calls
+            .iter()
+            .map(|call| format!("{} {} ms", call.mode, call.ms))
+            .collect();
+        let noun = if self.calls.len() == 1 {
+            "Sarvam call"
+        } else {
+            "Sarvam calls"
+        };
+        format!("{} {noun} · {}", self.calls.len(), parts.join(" + "))
+    }
+}
+
+/// The Sarvam calls of the dictation now transcribing, collected from every
+/// segment job (streamed prefix + tail) and drained once when its History
+/// entry is recorded. A generation tag drops stragglers: a cancelled
+/// dictation's in-flight segment threads may finish after the next
+/// dictation began, and their calls belong to the old generation.
+static BREAKDOWN_STATE: OnceLock<RwLock<(u64, Vec<TranscriptionCall>, bool)>> = OnceLock::new();
+
+fn breakdown_lock() -> &'static RwLock<(u64, Vec<TranscriptionCall>, bool)> {
+    BREAKDOWN_STATE.get_or_init(|| RwLock::new((0, Vec::new(), true)))
+}
+
+/// Starts a fresh breakdown for a new dictation (or a whole-clip retry):
+/// the next generation, no calls yet. The tail of a streamed dictation must
+/// NOT call this — its prefix calls already belong to this dictation.
+pub(crate) fn begin_transcription_breakdown() {
+    let mut guard = breakdown_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner());
+    guard.0 = guard.0.wrapping_add(1);
+    guard.1.clear();
+    guard.2 = true;
+}
+
+/// The generation a segment job started under, so its calls land in the
+/// right dictation even if it finishes late.
+fn transcription_breakdown_generation() -> u64 {
+    breakdown_lock()
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .0
+}
+
+/// Records one segment's Sarvam calls under `generation` (dropped when the
+/// dictation has moved on). A round-trip measurement poisons the whole
+/// breakdown's detail flag: the server never reported per-call timings.
+fn record_segment_calls(generation: u64, calls: Vec<TranscriptionCall>, detailed: bool) {
+    let mut guard = breakdown_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner());
+    if guard.0 != generation || calls.is_empty() {
+        return;
+    }
+    guard.1.extend(calls);
+    guard.2 = guard.2 && detailed;
+}
+
+/// Drains the current dictation's breakdown for its History entry, or
+/// `None` when no segment reported calls. Also called on the failed path so
+/// a dead dictation's calls never leak into the next one.
+pub(crate) fn take_transcription_breakdown() -> Option<TranscriptionBreakdown> {
+    let mut guard = breakdown_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner());
+    if guard.1.is_empty() {
+        return None;
+    }
+    let calls = std::mem::take(&mut guard.1);
+    let detailed = guard.2;
+    guard.2 = true;
+    Some(TranscriptionBreakdown { calls, detailed })
+}
+
 fn runtime_lock() -> &'static RwLock<ServerSettings> {
     RUNTIME_SETTINGS.get_or_init(|| RwLock::new(ServerSettings::default()))
 }
@@ -561,6 +673,10 @@ struct TranscribeResponse {
     language_code: Option<String>,
     #[serde(default)]
     usage: Option<SarvamUsage>,
+    /// Per-Sarvam-call timings the Worker reports (1.4.3); absent from an
+    /// older server, which the app then measures as one round trip.
+    #[serde(default)]
+    calls: Option<Vec<TranscriptionCall>>,
 }
 
 /// An encoded WAV segment ready to POST to `/v1/transcriptions`.
@@ -628,11 +744,30 @@ fn transcribe_segment_with(
     };
 
     for attempt in 0..MAX_TRANSCRIBE_ATTEMPTS {
+        let generation = transcription_breakdown_generation();
+        let attempt_started = std::time::Instant::now();
         let attempt_result = send_transcribe_once(&url, &auth, sarvam_key, &payload);
+        let attempt_ms = attempt_started.elapsed().as_millis() as u64;
         match attempt_result {
-            Ok((transcript, reported_ms)) => {
-                record_sarvam_audio_ms(reported_ms.unwrap_or(segment.duration_ms));
-                return Ok(transcript);
+            Ok(response) => {
+                record_sarvam_audio_ms(response.reported_ms.unwrap_or(segment.duration_ms));
+                match response.calls {
+                    Some(calls) if !calls.is_empty() => {
+                        record_segment_calls(generation, calls, true);
+                    }
+                    // An older server reports no per-call split: the one
+                    // number the app honestly has is this request's measured
+                    // round trip, labelled as such by `detailed: false`.
+                    _ => record_segment_calls(
+                        generation,
+                        vec![TranscriptionCall {
+                            mode: script.api_value().to_owned(),
+                            ms: attempt_ms,
+                        }],
+                        false,
+                    ),
+                }
+                return Ok(response.transcript);
             }
             Err(RequestFailure::Fatal(error)) => return Err(error),
             Err(RequestFailure::Retryable(error)) => {
@@ -653,12 +788,21 @@ fn transcribe_segment_with(
     Err(TRANSCRIPTION_FAILED_ERROR.to_owned())
 }
 
+/// One successful `/v1/transcriptions` answer: the transcript, Sarvam's
+/// reported audio seconds (when present), and the Worker's per-call
+/// breakdown (when the server reports one).
+struct SegmentResponse {
+    transcript: String,
+    reported_ms: Option<u64>,
+    calls: Option<Vec<TranscriptionCall>>,
+}
+
 fn send_transcribe_once(
     url: &str,
     auth: &str,
     sarvam_key: &str,
     payload: &TranscribeRequest<'_>,
-) -> Result<(String, Option<u64>), RequestFailure> {
+) -> Result<SegmentResponse, RequestFailure> {
     let mut response = status_agent(url, Duration::from_secs(45))
         .post(url)
         .header("Authorization", auth)
@@ -677,13 +821,22 @@ fn send_transcribe_once(
         .and_then(|u| u.duration_seconds)
         .filter(|secs| secs.is_finite() && *secs > 0.0)
         .map(|secs| (secs * 1_000.0).round() as u64);
-    Ok((parsed.transcript, reported_ms))
+    Ok(SegmentResponse {
+        transcript: parsed.transcript,
+        reported_ms,
+        calls: parsed.calls,
+    })
 }
 
 #[derive(Serialize)]
 struct PolishRequest<'a> {
     text: &'a str,
     style: &'a str,
+    /// The user's edited cleanup prompt, when one is saved; absent means
+    /// the Worker uses its built-in instructions. An older server ignores
+    /// the field and keeps its built-in instructions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prompt: Option<&'a str>,
 }
 
 #[derive(Deserialize)]
@@ -742,12 +895,31 @@ fn maybe_polish_with(settings: &ServerSettings, creds: &ServerCredentials, raw: 
     maybe_polish_detailed(settings, creds, raw).text
 }
 
+/// The cleanup prompt a dictation uses: the user's edited prompt when one
+/// is saved, else the built-in default. Returns (label, text); the text
+/// never carries a key or secret — only the prompt.
+pub(crate) fn effective_cleanup_prompt(settings: &ServerSettings) -> (String, String) {
+    use crate::history::{CUSTOM_CLEANUP_PROMPT_LABEL, DEFAULT_CLEANUP_PROMPT_LABEL};
+    match settings
+        .cleanup_prompt
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    {
+        Some(edited) => (CUSTOM_CLEANUP_PROMPT_LABEL.to_owned(), edited.to_owned()),
+        None => (
+            DEFAULT_CLEANUP_PROMPT_LABEL.to_owned(),
+            crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned(),
+        ),
+    }
+}
+
 pub(crate) fn maybe_polish_detailed(
     settings: &ServerSettings,
     creds: &ServerCredentials,
     raw: String,
 ) -> PolishOutcome {
-    use crate::history::{CleanupOutcomeKind, CleanupRecord, DEFAULT_CLEANUP_PROMPT_LABEL};
+    use crate::history::{CleanupOutcomeKind, CleanupRecord};
     if !settings.cleanup_enabled
         || settings.cleanup_provider == CleanupProvider::Off
         || raw.trim().is_empty()
@@ -769,15 +941,29 @@ pub(crate) fn maybe_polish_detailed(
     // Real measured cleanup duration: from the provider call's start to its
     // answer, so History shows what cleanup actually cost — never an estimate.
     let cleanup_started = std::time::Instant::now();
+    // The edited prompt, when the user saved one: Groq and custom
+    // connectors send it as their system prompt, Gemini sends it to the
+    // Worker (which honours it once redeployed). Every provider's default
+    // stays exactly as before when nothing is edited.
+    let edited_prompt = settings
+        .cleanup_prompt
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned);
     let (provider_name, result) = match settings.cleanup_provider {
         CleanupProvider::Off => unreachable!(),
         CleanupProvider::Groq => (
             "Groq".to_owned(),
-            crate::groq_transcription::polish_with_groq_detailed(&creds.groq_api_key, &raw),
+            crate::groq_transcription::polish_with_groq_detailed(
+                &creds.groq_api_key,
+                &raw,
+                edited_prompt.as_deref(),
+            ),
         ),
         CleanupProvider::Gemini => (
             "Gemini".to_owned(),
-            polish_with_gemini_detailed(settings, creds, &raw),
+            polish_with_gemini_detailed(settings, creds, &raw, edited_prompt.as_deref()),
         ),
         CleanupProvider::Custom => {
             let Some(connector) = settings.cleanup_custom_id.as_deref().and_then(|id| {
@@ -802,16 +988,21 @@ pub(crate) fn maybe_polish_detailed(
             };
             (
                 connector.name.clone(),
-                crate::custom_transcription::polish_with_custom_detailed(connector, &raw),
+                crate::custom_transcription::polish_with_custom_detailed(
+                    connector,
+                    &raw,
+                    edited_prompt.as_deref(),
+                ),
             )
         }
     };
     let duration_ms = Some(cleanup_started.elapsed().as_millis() as u64);
-    // Every provider uses the same built-in prompt (custom connectors send
-    // it too); its label + full text ride with the entry so History can show
-    // which prompt ran. It never carries a key or secret — only the prompt.
-    let prompt_label = Some(DEFAULT_CLEANUP_PROMPT_LABEL.to_owned());
-    let prompt_text = Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned());
+    // Which prompt cleanup used: its label + full text ride with the entry
+    // so History can show it. It never carries a key or secret — only the
+    // prompt.
+    let (prompt_label, prompt_text) = effective_cleanup_prompt(settings);
+    let prompt_label = Some(prompt_label);
+    let prompt_text = Some(prompt_text);
     match result {
         Ok(cleaned) => {
             let word_changes = Some(crate::history::cleanup_word_changes(&raw, &cleaned));
@@ -849,6 +1040,7 @@ fn polish_with_gemini_detailed(
     settings: &ServerSettings,
     creds: &ServerCredentials,
     raw: &str,
+    custom_prompt: Option<&str>,
 ) -> Result<String, String> {
     let gemini_key = creds.gemini_api_key.trim();
     let access_key = creds.access_key.trim();
@@ -864,6 +1056,7 @@ fn polish_with_gemini_detailed(
     let payload = PolishRequest {
         text: raw,
         style: "neutral",
+        prompt: custom_prompt,
     };
     let mut response = status_agent(&url, Duration::from_secs(20))
         .post(&url)
@@ -925,11 +1118,27 @@ pub(crate) fn warm_polish_if_enabled() {
 
 /// Transcribe an entire clip sequentially in `<= 28 s` pause-cut chunks when
 /// invoked synchronously (non-streaming `transcribe_clip` or History retry),
-/// returning the raw joined transcript before AI Cleanup.
+/// returning the raw joined transcript before AI Cleanup. Opens a fresh
+/// call breakdown for this dictation.
 pub(crate) fn transcribe_clip_samples_raw(
     samples: &[f32],
     language: &str,
 ) -> Result<String, String> {
+    begin_transcription_breakdown();
+    transcribe_samples_raw(samples, language)
+}
+
+/// The unsealed tail of a streamed dictation: the same segment calls, but
+/// the streamed prefix already opened this dictation's breakdown — no reset,
+/// so the tail's calls join the prefix's instead of wiping them.
+pub(crate) fn transcribe_tail_samples_raw(
+    samples: &[f32],
+    language: &str,
+) -> Result<String, String> {
+    transcribe_samples_raw(samples, language)
+}
+
+fn transcribe_samples_raw(samples: &[f32], language: &str) -> Result<String, String> {
     if !is_configured() {
         return Err(NOT_CONFIGURED_ERROR.to_owned());
     }

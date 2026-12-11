@@ -38,6 +38,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 prompt_label: Some("Default cleanup prompt".into()),
                 prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
+            transcription_breakdown: None,
         },
         HistoryEntry {
             cancelled: false,
@@ -66,6 +67,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 prompt_label: Some("Default cleanup prompt".into()),
                 prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
+            transcription_breakdown: None,
         },
         HistoryEntry {
             cancelled: false,
@@ -94,6 +96,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 prompt_label: Some("Default cleanup prompt".into()),
                 prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
+            transcription_breakdown: None,
         },
     ]
 }
@@ -130,6 +133,14 @@ pub(super) fn cleanup(ui: &mut Ui) {
     ui.settings.server.cleanup_enabled = true;
     ui.settings.server.cleanup_provider = CleanupProvider::Gemini;
     ui.server.gemini_api_key = rune::TextEdit::new("AIza_masked_fixture");
+    // An edited prompt, so the prompt editor shows the custom text and
+    // the Reset to default button is live.
+    ui.settings.server.cleanup_prompt = Some(
+        "Fix punctuation and capitalization only. Keep every word, including filler words.".into(),
+    );
+    ui.server.cleanup_prompt = rune::TextEdit::new(
+        "Fix punctuation and capitalization only. Keep every word, including filler words.",
+    );
 }
 
 pub(super) fn history(ui: &mut Ui) {
@@ -180,6 +191,24 @@ pub(super) fn history_streaming(ui: &mut Ui) {
             prompt_label: None,
             prompt_text: None,
         }),
+        // Two sealed chunks, each one direct 'translit' Sarvam call while
+        // speaking; the 1,900 ms inference above is the release-onward tail
+        // only, so the calls sum past it.
+        transcription_breakdown: Some(
+            crate::server_transcription::TranscriptionBreakdown {
+                calls: vec![
+                    crate::server_transcription::TranscriptionCall {
+                        mode: "translit".into(),
+                        ms: 3_200,
+                    },
+                    crate::server_transcription::TranscriptionCall {
+                        mode: "translit".into(),
+                        ms: 2_900,
+                    },
+                ],
+                detailed: true,
+            },
+        ),
     }];
     entries.extend(sample_entries());
     ui.history.entries = entries;

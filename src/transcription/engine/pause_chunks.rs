@@ -373,13 +373,18 @@ fn submit_remote_chunk(
     }
     let entry = match cache {
         Some(existing) if existing.session == chunk.session => existing,
-        slot => slot.insert(ChunkCache {
-            session: chunk.session,
-            covered_samples: 0,
-            texts: Vec::new(),
-            failed: false,
-            remote: Vec::new(),
-        }),
+        slot => {
+            // A new capture opens a fresh call breakdown, so this
+            // dictation's Sarvam calls never mix with the last one's.
+            crate::server_transcription::begin_transcription_breakdown();
+            slot.insert(ChunkCache {
+                session: chunk.session,
+                covered_samples: 0,
+                texts: Vec::new(),
+                failed: false,
+                remote: Vec::new(),
+            })
+        }
     };
     if entry.failed {
         chunk.in_flight.fetch_sub(1, Ordering::AcqRel);
@@ -724,7 +729,9 @@ impl Worker {
             return;
         }
         let language = crate::app_settings::transcription_selection().1.language;
-        match crate::server_transcription::transcribe_remote_clip_samples_raw(&tail, &language) {
+        // The tail joins the streamed prefix's breakdown; only a whole-clip
+        // (re)transcription opens a fresh one.
+        match crate::server_transcription::transcribe_tail_samples_raw(&tail, &language) {
             Ok(tail_text) => {
                 job.finish(Ok(finish_chunked(prefix, &tail_text, false, &terms)));
             }

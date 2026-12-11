@@ -469,10 +469,13 @@ fn send_transcribe_once(
 }
 
 /// Polish `raw` transcript with a custom connector's chat model.
-/// Returns `Ok(cleaned)` on success or `Err(reason)` on failure.
+/// `custom_prompt` is the user's edited cleanup prompt when one is saved;
+/// `None` uses the built-in default. Returns `Ok(cleaned)` on success or
+/// `Err(reason)` on failure.
 pub(crate) fn polish_with_custom_detailed(
     connector: &CustomConnector,
     raw: &str,
+    custom_prompt: Option<&str>,
 ) -> Result<String, String> {
     if raw.trim().is_empty() {
         return Ok(raw.to_owned());
@@ -488,7 +491,7 @@ pub(crate) fn polish_with_custom_detailed(
         messages: vec![
             ChatMessage {
                 role: "system",
-                content: CLEANUP_SYSTEM_PROMPT,
+                content: custom_prompt.unwrap_or(CLEANUP_SYSTEM_PROMPT),
             },
             ChatMessage {
                 role: "user",

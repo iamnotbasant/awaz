@@ -34,7 +34,8 @@ pub mod usage;
 pub mod versions;
 
 pub use cleanup::{
-    DEFAULT_CLEANUP_PROMPT_LABEL, cleanup_summary, cleanup_word_changes, format_cleanup_duration,
+    CUSTOM_CLEANUP_PROMPT_LABEL, DEFAULT_CLEANUP_PROMPT_LABEL, cleanup_summary,
+    cleanup_word_changes, format_cleanup_duration,
 };
 pub use recordings::Recording;
 pub use versions::{HistoryVersion, Transcript};
@@ -267,6 +268,12 @@ pub struct HistoryEntry {
     /// Post-dictation AI cleanup outcome, if recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cleanup: Option<CleanupRecord>,
+    /// The Sarvam calls behind this entry's transcription (1.4.3): how
+    /// many, each one's mode and ms. `None` for entries stored before
+    /// 1.4.3 and for providers that never call the server — shown as "—",
+    /// never faked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcription_breakdown: Option<crate::server_transcription::TranscriptionBreakdown>,
 }
 
 fn is_zero(value: &u64) -> bool {
@@ -341,6 +348,9 @@ pub struct HistoryDraft {
     pub error: Option<String>,
     /// Post-dictation AI cleanup status for this entry.
     pub cleanup: Option<CleanupRecord>,
+    /// The Sarvam calls behind this dictation's transcription, drained
+    /// from the server client when the entry is recorded.
+    pub transcription_breakdown: Option<crate::server_transcription::TranscriptionBreakdown>,
 }
 
 /// The name of the speech model dictation runs: the one the engine holds,
@@ -641,6 +651,7 @@ impl HistoryStore {
             text_ms: None,
             versions: Vec::new(),
             cleanup: draft.cleanup,
+            transcription_breakdown: draft.transcription_breakdown,
         });
         self.prune(now_ms);
         self.save_record()?;
@@ -1515,6 +1526,7 @@ mod tests {
             recording: None,
             model: None,
             cleanup: None,
+            transcription_breakdown: None,
         }
     }
 

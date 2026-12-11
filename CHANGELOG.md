@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.3
+
+Bite-style versioning: `1.3.9 + 4` changes = `1.4.3` (9+4=13 → carry: minor 3+1=4, patch 3; failed CI retries never consume a version).
+
+- **Faster transcription (§1):** the Awaz server now sends Sarvam's requested script mode on the first call instead of transcribing first and re-asking when Devanagari shows up, so a Latin/Mixed dictation costs one Sarvam call instead of two sequential ones — the 11 Dec test dictation ("Game ko kaise install karoon?", 4.4 s audio) paid 7,452 ms for that double call. The Worker also reports its per-call breakdown (how many Sarvam calls, each one's mode and ms), the app measures the Worker's round trip when the server predates that report, and History's "Transcription done" step shows the breakdown — so the next slow dictation never needs guessing. No accuracy tradeoff is hidden: 'transcribe' mode punctuated English best, so Latin dictations may see slightly different punctuation from 'translit' mode. Worker change needs a redeploy (`cd worker && npx wrangler deploy` in `iamnotbasant/koto`) before the per-call breakdown and the single call go live; until then the app shows the measured Worker round-trip. On-device re-measurement of the same test dictation is still pending.
+- **Timeline shows the texts (§2):** the Transcription step now shows the raw transcript (first line at a glance, full text when details are expanded) and the Cleanup step shows the cleaned transcript the same way, next to what changed ("6 word changes" / "No changes"). Entries stored before this version show "—" for anything never recorded, never a fake text.
+- **Editable cleanup prompt (§3):** Settings › AI Cleanup now has a Cleanup prompt editor (default prompt shown, edit it, Reset to default) — the edited prompt is used by later cleanups and History records which prompt ran (label + full text). Groq and custom connectors use it at once; Gemini uses it once the Worker is redeployed with prompt support (the older server ignores the field and keeps its built-in instructions). The prompt never holds a key or secret.
+- **Black-and-white futuristic timeline (§4):** the lifecycle timeline is now monochrome — filled node = done, hollow node = pending, hollow node with × = failed; the blue line and green checks are gone, replaced by a grey line and black/white/grey nodes that read in both light and dark themes. The line still draws top to bottom and steps still stagger in one after another, with plain transitions only (no Sequence beats, so `--snap` renders the finished timeline).
+
 ## 1.3.9
 
 Bite-style versioning: `1.3.8 + 1` change = `1.3.9` (single digit per field, carry at 10; failed CI retries never consume a version).

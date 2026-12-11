@@ -241,6 +241,10 @@ pub struct ServerSettings {
     pub whisper_added: bool,
     pub cleanup_provider: CleanupProvider,
     pub cleanup_enabled: bool,
+    /// The user's edited cleanup prompt, when one is saved; `None` means the
+    /// built-in default. Only the prompt text — never a key or secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cleanup_prompt: Option<String>,
     /// Set once the one-time Gemini auto-select has run (or was skipped
     /// because no Gemini key was saved): the user can turn cleanup Off
     /// afterwards without it switching back on.

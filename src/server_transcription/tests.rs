@@ -6,6 +6,7 @@
 use zeroize::Zeroizing;
 
 use super::*;
+use crate::custom_transcription::CLEANUP_SYSTEM_PROMPT;
 use crate::transcription::pause_segmenter::tests::utterance;
 
 #[test]
@@ -229,6 +230,106 @@ fn migrate_server_settings_carries_tidy_with_gemini_and_server_mode_once() {
     assert_eq!(settings.server.cleanup_provider, CleanupProvider::Gemini);
     assert!(settings.server.cleanup_enabled);
     assert!(!settings.server.tidy_with_gemini);
+}
+
+#[test]
+fn breakdown_summary_names_each_sarvam_call() {
+    let one = TranscriptionBreakdown {
+        calls: vec![TranscriptionCall {
+            mode: "translit".into(),
+            ms: 3_701,
+        }],
+        detailed: true,
+    };
+    assert_eq!(one.summary(), "1 Sarvam call · translit 3701 ms");
+    let two = TranscriptionBreakdown {
+        calls: vec![
+            TranscriptionCall {
+                mode: "transcribe".into(),
+                ms: 3_612,
+            },
+            TranscriptionCall {
+                mode: "translit".into(),
+                ms: 3_840,
+            },
+        ],
+        detailed: true,
+    };
+    assert_eq!(
+        two.summary(),
+        "2 Sarvam calls · transcribe 3612 ms + translit 3840 ms"
+    );
+    // An older server's round trip is labelled as one, never split into
+    // calls it never reported.
+    let round_trip = TranscriptionBreakdown {
+        calls: vec![TranscriptionCall {
+            mode: "latin".into(),
+            ms: 7_452,
+        }],
+        detailed: false,
+    };
+    assert_eq!(round_trip.summary(), "Worker round-trip 7452 ms");
+    assert_eq!(TranscriptionBreakdown::default().summary(), "—");
+}
+
+#[test]
+fn breakdown_accumulator_drains_once_and_drops_stale_generations() {
+    begin_transcription_breakdown();
+    let generation = transcription_breakdown_generation();
+    record_segment_calls(
+        generation,
+        vec![TranscriptionCall {
+            mode: "translit".into(),
+            ms: 3_701,
+        }],
+        true,
+    );
+    // A straggler from the previous dictation records under the old
+    // generation and never lands in this one.
+    record_segment_calls(
+        generation.wrapping_sub(1),
+        vec![TranscriptionCall {
+            mode: "transcribe".into(),
+            ms: 9_999,
+        }],
+        true,
+    );
+    let drained = take_transcription_breakdown().expect("calls were recorded");
+    assert_eq!(drained.calls.len(), 1);
+    assert_eq!(drained.calls[0].mode, "translit");
+    assert!(drained.detailed);
+    assert!(take_transcription_breakdown().is_none());
+}
+
+#[test]
+fn worker_response_parses_per_call_breakdown_and_tolerates_its_absence() {
+    let with_calls: TranscribeResponse = serde_json::from_str(
+        r#"{"transcript":"Game ko kaise install karoon?","calls":[{"mode":"translit","ms":3701}]}"#,
+    )
+    .unwrap();
+    assert_eq!(with_calls.transcript, "Game ko kaise install karoon?");
+    let calls = with_calls.calls.expect("calls present");
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].mode, "translit");
+    assert_eq!(calls[0].ms, 3_701);
+    let without_calls: TranscribeResponse =
+        serde_json::from_str(r#"{"transcript":"hello"}"#).unwrap();
+    assert!(without_calls.calls.is_none());
+}
+
+#[test]
+fn effective_cleanup_prompt_prefers_the_edited_prompt() {
+    let mut settings = ServerSettings::default();
+    let (label, text) = effective_cleanup_prompt(&settings);
+    assert_eq!(label, "Default cleanup prompt");
+    assert_eq!(text, CLEANUP_SYSTEM_PROMPT);
+    settings.cleanup_prompt = Some("  Keep every word.  ".into());
+    let (label, text) = effective_cleanup_prompt(&settings);
+    assert_eq!(label, "Custom cleanup prompt");
+    assert_eq!(text, "Keep every word.");
+    settings.cleanup_prompt = Some("   ".into());
+    let (label, _) = effective_cleanup_prompt(&settings);
+    assert_eq!(label, "Default cleanup prompt");
 }
 
 #[test]

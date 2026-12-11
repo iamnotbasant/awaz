@@ -84,6 +84,12 @@ pub(in crate::rune_ui) struct ServerPane {
     pub(in crate::rune_ui) copied: Option<(&'static str, Instant)>,
     /// Whether the address field holds typing the saved settings don't have.
     pub(in crate::rune_ui) address_dirty: bool,
+    /// The AI Cleanup prompt editor's text: the saved edited prompt, or the
+    /// built-in default while none is saved.
+    pub(in crate::rune_ui) cleanup_prompt: TextEdit,
+    /// Whether the cleanup prompt field holds typing the saved settings
+    /// don't have.
+    pub(in crate::rune_ui) cleanup_prompt_dirty: bool,
 }
 
 #[derive(Default)]
@@ -136,6 +142,12 @@ impl ServerPane {
             custom_delete_armed: None,
             copied: None,
             address_dirty: false,
+            cleanup_prompt: TextEdit::new(
+                settings.server.cleanup_prompt.clone().unwrap_or_else(|| {
+                    crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()
+                }),
+            ),
+            cleanup_prompt_dirty: false,
         }
     }
 
@@ -153,6 +165,62 @@ impl ServerPane {
 
     pub(in crate::rune_ui) fn committed(&mut self) {
         self.address_dirty = false;
+        self.cleanup_prompt_dirty = false;
+    }
+
+    /// The edited cleanup prompt this field holds: `None` while it shows
+    /// the built-in default (or nothing), so saving it restores the
+    /// default instead of storing a copy of it.
+    pub(in crate::rune_ui) fn project_cleanup_prompt(&self) -> Option<String> {
+        let text = self.cleanup_prompt.text.trim().to_owned();
+        if text.is_empty() || text == crate::custom_transcription::CLEANUP_SYSTEM_PROMPT {
+            None
+        } else {
+            Some(text)
+        }
+    }
+
+    pub(in crate::rune_ui) fn matches_saved_cleanup_prompt(&self, saved: &Option<String>) -> bool {
+        &self.project_cleanup_prompt() == saved
+    }
+
+    pub(in crate::rune_ui) fn cleanup_prompt_dirty(&self) -> bool {
+        self.cleanup_prompt_dirty
+    }
+
+    pub(in crate::rune_ui) fn rebase_cleanup_prompt(&mut self, effective: &str) {
+        self.cleanup_prompt = TextEdit::new(effective.to_owned());
+        self.cleanup_prompt_dirty = false;
+    }
+
+    /// Projects the prompt field into a candidate settings when it holds
+    /// typing the saved settings don't have.
+    pub(in crate::rune_ui) fn project_cleanup_prompt_if_dirty(
+        &self,
+        check_all: bool,
+        saved: &Option<String>,
+        candidate: &mut crate::app_settings::ServerSettings,
+    ) {
+        if (check_all || self.cleanup_prompt_dirty()) && !self.matches_saved_cleanup_prompt(saved) {
+            candidate.cleanup_prompt = self.project_cleanup_prompt();
+        }
+    }
+
+    /// Follows the saved prompt text after an external save, like the
+    /// address does: only a saved text that actually changed resets the
+    /// field, so an external save leaves its focus and caret alone.
+    pub(in crate::rune_ui) fn follow_saved_cleanup_prompt(
+        &mut self,
+        service: &crate::app_settings::ServerSettings,
+        saved: &crate::app_settings::ServerSettings,
+    ) {
+        if !self.cleanup_prompt_dirty() && service.cleanup_prompt != saved.cleanup_prompt {
+            let effective = service
+                .cleanup_prompt
+                .clone()
+                .unwrap_or_else(|| crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned());
+            self.rebase_cleanup_prompt(&effective);
+        }
     }
 
     pub(in crate::rune_ui) fn rebase_address(&mut self, saved: &str) {
