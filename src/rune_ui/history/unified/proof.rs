@@ -97,6 +97,7 @@ fn walkthrough(recover: bool) {
                     recording: None,
                     model: None,
                     cleanup: None,
+                    transcription_breakdown: None,
                 },
                 now - 4000 - (10 - i) * 65_000,
             )

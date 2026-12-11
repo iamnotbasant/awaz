@@ -165,6 +165,7 @@ impl super::History {
                 recording: None,
                 model: None,
                 cleanup: None,
+                transcription_breakdown: None,
             },
             super::now_ms(),
             true,

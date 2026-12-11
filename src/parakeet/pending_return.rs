@@ -339,6 +339,7 @@ mod tests {
             recording: None,
             model: None,
             cleanup: None,
+            transcription_breakdown: None,
         };
         let sent = history.record(draft()).unwrap();
         let unsent = history.record(draft()).unwrap();

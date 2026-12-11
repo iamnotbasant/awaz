@@ -155,6 +155,7 @@ fn a_held_shortcut_browses_real_rows_and_clicks_choose_the_original_item() {
                 recording: None,
                 model: None,
                 cleanup: None,
+                transcription_breakdown: None,
             },
             120_000,
         )

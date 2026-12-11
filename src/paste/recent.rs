@@ -231,6 +231,7 @@ mod tests {
                     recording: None,
                     model: None,
                     cleanup: None,
+                    transcription_breakdown: None,
                 },
                 11,
             )
@@ -297,6 +298,7 @@ mod tests {
                         recording: None,
                         model: None,
                         cleanup: None,
+                        transcription_breakdown: None,
                     },
                     1_000 + i,
                 )
@@ -348,6 +350,7 @@ mod tests {
                     recording: None,
                     model: None,
                     cleanup: None,
+                    transcription_breakdown: None,
                 },
                 20,
             )
