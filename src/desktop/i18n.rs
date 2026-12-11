@@ -817,6 +817,7 @@ mod tests {
         include_str!("../rune_ui/ai_cleanup.rs"),
         include_str!("../rune_ui/storage.rs"),
         include_str!("../rune_ui/history/details.rs"),
+        include_str!("../rune_ui/history/timeline.rs"),
         include_str!("../rune_ui/updates.rs"),
         include_str!("../rune_ui/statistics.rs"),
         include_str!("../rune_ui/profile.rs"),

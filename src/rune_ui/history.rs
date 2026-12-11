@@ -30,6 +30,7 @@ mod details;
 mod heatmap;
 mod selection;
 mod stats;
+mod timeline;
 #[cfg(all(target_os = "macos", hex_capture))]
 pub(super) mod unified;
 
@@ -1065,6 +1066,7 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 .color(p.text())
                 .wrap(),
         )
+        .child(timeline::lifecycle_timeline(ui, p, entry))
         .child(details::expanded_detail_sections(ui, p, entry, facts));
     // A failed Server entry keeps its recording for Transcribe again even
     // while Keep recordings is off, so its retry stays available.

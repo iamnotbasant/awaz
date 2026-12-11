@@ -1,4 +1,4 @@
-//! Awaz 1.3.7 UI strings (Models selected state, AI Cleanup indicator, History
+//! Awaz 1.3.8 UI strings (Models selected state, AI Cleanup indicator, History
 //! diff/details/timeline/export, Storage retention, Updates, Crash reporting,
 //! Profile, and Statistics) across all interface languages.
 
@@ -40,6 +40,8 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("2. AI Cleanup", ["2. Czyszczenie AI", "2. AI 整理", "2. AI クリーンアップ", "2. KI-Bereinigung", "2. Limpieza IA", "2. Очищення ШІ"]),
     ("3. Saved", ["3. Zapisano", "3. 已保存", "3. 保存済み", "3. Gespeichert", "3. Guardado", "3. Збережено"]),
     ("AI Cleanup result", ["Wynik czyszczenia AI", "AI 整理结果", "AI クリーンアップ結果", "KI-Bereinigungsergebnis", "Resultado de limpieza IA", "Результат очищення ШІ"]),
+
+    ("Cleanup prompt", ["Monit czyszczenia", "整理提示词", "クリーンアッププロンプト", "Bereinigungsprompt", "Prompt de limpieza", "Промпт очищення"]),
     ("Before (raw)", ["Przed (surowy)", "整理前（原文）", "整理前（原文）", "Vorher (Rohtext)", "Antes (sin procesar)", "До (оригінал)"]),
     ("After (cleaned)", ["Po (oczyszczony)", "整理后（已清理）", "整理後（整理済み）", "Nachher (bereinigt)", "Después (limpio)", "Після (очищено)"]),
     ("Before → After: {raw} words → {cleaned} words", ["Przed → Po: {raw} słów → {cleaned} słów", "整理前 → 后：{raw} 词 → {cleaned} 词", "整理前 → 後: {raw}語 → {cleaned}語", "Vorher → Nachher: {raw} Wörter → {cleaned} Wörter", "Antes → Después: {raw} palabras → {cleaned} palabras", "До → Після: {raw} слів → {cleaned} слів"]),
@@ -47,6 +49,11 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("{words} words", ["{words} słów", "{words} 词", "{words}語", "{words} Wörter", "{words} palabras", "{words} слів"]),
     ("Dictation length & pace", ["Długość i tempo dyktowania", "听写时长与语速", "音声入力の長さとペース", "Diktatlänge & Tempo", "Duración y ritmo del dictado", "Тривалість і темп диктування"]),
     ("Processing pipeline", ["Przebieg przetwarzania", "处理流程", "処理パイプライン", "Verarbeitungsablauf", "Flujo de procesamiento", "Етапи обробки"]),
+    ("Transcription timeline", ["Oś czasu transkrypcji", "转录时间线", "文字起こしタイムライン", "Transkriptions-Zeitachse", "Cronología de transcripción", "Хронологія транскрипції"]),
+    ("Recording started", ["Rozpoczęto nagrywanie", "开始录音", "録音を開始", "Aufnahme gestartet", "Grabación iniciada", "Запис розпочато"]),
+    ("Speech captured", ["Mowa przechwycona", "已捕获语音", "音声をキャプチャ", "Sprache erfasst", "Voz capturada", "Мовлення захоплено"]),
+    ("Transcription done", ["Transkrypcja gotowa", "转录完成", "文字起こし完了", "Transkription fertig", "Transcripción lista", "Транскрипцію завершено"]),
+    ("AI cleanup done", ["Czyszczenie AI gotowe", "AI 整理完成", "AI クリーンアップ完了", "KI-Bereinigung fertig", "Limpieza IA lista", "Очищення ШІ завершено"]),
     ("{model} · {ms} ms inference", ["{model} · {ms} ms wnioskowania", "{model} · 推理 {ms} 毫秒", "{model} · 推論 {ms} ms", "{model} · {ms} ms Inferenz", "{model} · {ms} ms de inferencia", "{model} · {ms} мс інференсу"]),
     ("{} ms inference", ["{} ms wnioskowania", "推理 {} 毫秒", "推論 {} ms", "{} ms Inferenz", "{} ms de inferencia", "{} мс інференсу"]),
     ("{secs}s audio · {words} words · {wpm} WPM", ["{secs}s audio · {words} słów · {wpm} WPM", "{secs}秒 音频 · {words} 词 · {wpm} 词/分", "{secs}秒 音声 · {words}語 · {wpm} WPM", "{secs}s Audio · {words} Wörter · {wpm} WPM", "{secs}s de audio · {words} palabras · {wpm} WPM", "{secs}с аудіо · {words} слів · {wpm} сл./хв"]),
@@ -210,6 +217,7 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("2. AI Cleanup", "2. Limpeza IA"),
     ("3. Saved", "3. Salvo"),
     ("AI Cleanup result", "Resultado da limpeza IA"),
+    ("Cleanup prompt", "Prompt de limpeza"),
     ("Before (raw)", "Antes (bruto)"),
     ("After (cleaned)", "Depois (limpo)"),
     (
@@ -223,6 +231,11 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("{words} words", "{words} palavras"),
     ("Dictation length & pace", "Duração e ritmo do ditado"),
     ("Processing pipeline", "Fluxo de processamento"),
+    ("Transcription timeline", "Cronologia da transcrição"),
+    ("Recording started", "Gravação iniciada"),
+    ("Speech captured", "Fala capturada"),
+    ("Transcription done", "Transcrição concluída"),
+    ("AI cleanup done", "Limpeza IA concluída"),
     (
         "{model} · {ms} ms inference",
         "{model} · {ms} ms inferência",
@@ -458,6 +471,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("2. AI Cleanup", "2. Nettoyage IA"),
     ("3. Saved", "3. Enregistré"),
     ("AI Cleanup result", "Résultat du nettoyage IA"),
+    ("Cleanup prompt", "Prompt de nettoyage"),
     ("Before (raw)", "Avant (brut)"),
     ("After (cleaned)", "Après (nettoyé)"),
     (
@@ -471,6 +485,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("{words} words", "{words} mots"),
     ("Dictation length & pace", "Durée et rythme de dictée"),
     ("Processing pipeline", "Chaîne de traitement"),
+    ("Transcription timeline", "Chronologie de transcription"),
+    ("Recording started", "Enregistrement commencé"),
+    ("Speech captured", "Parole capturée"),
+    ("Transcription done", "Transcription terminée"),
+    ("AI cleanup done", "Nettoyage IA terminé"),
     (
         "{model} · {ms} ms inference",
         "{model} · {ms} ms d'inférence",
@@ -706,6 +725,7 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("2. AI Cleanup", "2. Очистка ИИ"),
     ("3. Saved", "3. Сохранено"),
     ("AI Cleanup result", "Результат очистки ИИ"),
+    ("Cleanup prompt", "Промпт очистки"),
     ("Before (raw)", "До (исходный)"),
     ("After (cleaned)", "После (очищенный)"),
     (
@@ -719,6 +739,11 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("{words} words", "{words} слов"),
     ("Dictation length & pace", "Длительность и темп диктовки"),
     ("Processing pipeline", "Этапы обработки"),
+    ("Transcription timeline", "Хронология транскрипции"),
+    ("Recording started", "Запись начата"),
+    ("Speech captured", "Речь записана"),
+    ("Transcription done", "Транскрипция готова"),
+    ("AI cleanup done", "Очистка ИИ завершена"),
     ("{model} · {ms} ms inference", "{model} · {ms} мс инференса"),
     ("{} ms inference", "{} мс инференса"),
     (
@@ -951,6 +976,7 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("2. AI Cleanup", "2. AI tisztítás"),
     ("3. Saved", "3. Mentve"),
     ("AI Cleanup result", "AI tisztítás eredménye"),
+    ("Cleanup prompt", "Tisztítási prompt"),
     ("Before (raw)", "Előtte (nyers)"),
     ("After (cleaned)", "Utána (tisztított)"),
     (
@@ -964,6 +990,11 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("{words} words", "{words} szó"),
     ("Dictation length & pace", "Diktálás hossza és tempója"),
     ("Processing pipeline", "Feldolgozási folyamat"),
+    ("Transcription timeline", "Átírási idővonal"),
+    ("Recording started", "Felvétel elindítva"),
+    ("Speech captured", "Beszéd rögzítve"),
+    ("Transcription done", "Átírás kész"),
+    ("AI cleanup done", "AI tisztítás kész"),
     (
         "{model} · {ms} ms inference",
         "{model} · {ms} ms feldolgozás",
@@ -1193,6 +1224,7 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("2. AI Cleanup", "2. AI Düzenleme"),
     ("3. Saved", "3. Kaydedildi"),
     ("AI Cleanup result", "AI Düzenleme sonucu"),
+    ("Cleanup prompt", "Temizlik istemi"),
     ("Before (raw)", "Önce (ham)"),
     ("After (cleaned)", "Sonra (düzenlenmiş)"),
     (
@@ -1206,6 +1238,11 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("{words} words", "{words} kelime"),
     ("Dictation length & pace", "Dikte süresi ve hızı"),
     ("Processing pipeline", "İşleme adımları"),
+    ("Transcription timeline", "Transkripsiyon zaman çizelgesi"),
+    ("Recording started", "Kayıt başladı"),
+    ("Speech captured", "Konuşma yakalandı"),
+    ("Transcription done", "Transkripsiyon tamamlandı"),
+    ("AI cleanup done", "AI temizliği tamamlandı"),
     ("{model} · {ms} ms inference", "{model} · {ms} ms çıkarım"),
     ("{} ms inference", "{} ms çıkarım"),
     (

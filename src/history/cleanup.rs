@@ -48,7 +48,7 @@ pub fn cleanup_summary(record: &CleanupRecord) -> String {
         CleanupOutcomeKind::Off => "Cleanup off".to_owned(),
         CleanupOutcomeKind::Failed => "Cleanup failed — raw text shown".to_owned(),
         CleanupOutcomeKind::Cleaned => {
-            let provider = record.provider.as_deref().unwrap_or("Cleanup");
+            let provider = record.provider.as_deref().unwrap_or("Cleaned");
             let time = format_cleanup_duration(record.duration_ms);
             let result = match record.word_changes {
                 Some(0) => "No changes".to_owned(),

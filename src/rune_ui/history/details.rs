@@ -5,10 +5,8 @@ use rune::{El, Transition, col, el, row, text};
 use rune_kit::{Menu as KitMenu, MenuItem, Placement, Progress};
 
 use super::super::ai_cleanup::cleanup_badge;
-use super::super::controls::{
-    self, ButtonKind, Paint, button, card, icon_row, nested, note, section, status_dot,
-};
-use super::super::icons::{BOOK, FOLDER, SPARKLES, TIMER};
+use super::super::controls::{self, ButtonKind, Paint, button, nested, note, section};
+use super::super::icons::FOLDER;
 use super::super::list_detail as ld;
 use super::super::lists::section_label;
 use super::super::{Menu, Ui};
@@ -422,38 +420,38 @@ pub(super) fn expand_toggle_button(ui: &Ui, p: Paint) -> El {
     )
 }
 
-/// Before vs After AI cleanup card: one-line summary (provider, measured
-/// time, what changed), the Before/After texts, and the prompt that ran.
-pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
-    let record = entry_cleanup_record(entry);
-    let badge = cleanup_badge(p, "detail-cleanup-badge", &record);
+/// The cleanup step's head: its badge plus the one-line summary
+/// (provider, measured time, what changed). Shown as the AI cleanup step
+/// of the lifecycle timeline.
+pub(super) fn cleanup_summary_head(p: Paint, record: &CleanupRecord) -> El {
+    let badge = cleanup_badge(p, "detail-cleanup-badge", record);
     // One line, everything that matters: "Cleanup: Gemini · 2.3s · 4 word
     // changes", "No changes" when cleanup left the text alone, "—" where an
     // old entry never recorded the time or the count — never a fake number.
-    let summary = crate::history::cleanup_summary(&record);
-
-    let mut content = col()
-        .key("cleanup-detail-card")
-        .px(14.0)
-        .py(10.0)
-        .gap(10.0)
+    let summary = crate::history::cleanup_summary(record);
+    row()
+        .key("cleanup-detail-head")
+        .flex_wrap()
+        .justify_between()
+        .center_y()
+        .gap(8.0)
+        .child(badge)
         .child(
-            row()
-                .key("cleanup-detail-head")
-                .flex_wrap()
-                .justify_between()
-                .center_y()
-                .gap(8.0)
-                .child(badge)
-                .child(
-                    text(summary)
-                        .key("cleanup-summary")
-                        .font(p.tabular(p.meta()))
-                        .color(p.muted())
-                        .shrink()
-                        .wrap(),
-                ),
-        );
+            text(summary)
+                .key("cleanup-summary")
+                .font(p.tabular(p.meta()))
+                .color(p.muted())
+                .shrink()
+                .wrap(),
+        )
+}
+
+/// The cleanup step's expanded body: the failure note when cleanup
+/// failed, the Before (raw) vs After (cleaned) texts, and the prompt
+/// that ran. Shown inside the timeline's AI cleanup step when details
+/// are expanded.
+pub(super) fn cleanup_detail_body(p: Paint, entry: &HistoryEntry, record: &CleanupRecord) -> El {
+    let mut content = col().key("cleanup-detail-card").gap(10.0);
 
     if record.kind == CleanupOutcomeKind::Failed
         && let Some(err) = &record.error
@@ -492,7 +490,7 @@ pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
     }
 
     // Which prompt cleanup used: its label, and the full text below it.
-    // Entries stored before 1.3.7 never recorded a prompt, so they show "—".
+    // Entries stored before 1.3.8 never recorded a prompt, so they show "—".
     let mut prompt = col()
         .key("cleanup-prompt-box")
         .gap(4.0)
@@ -522,18 +520,13 @@ pub(super) fn cleanup_section(p: Paint, entry: &HistoryEntry) -> El {
                 .wrap(),
         );
     }
-    content = content.child(prompt);
-
-    section(
-        p,
-        "history-cleanup-result",
-        tr("AI Cleanup result"),
-        vec![nested(content)],
-    )
+    content.child(prompt)
 }
 
-/// Visual audio/word progress bar + 3-step pipeline timeline (`Dictated → Cleanup → Saved`).
-pub(super) fn progress_and_timeline(p: Paint, entry: &HistoryEntry) -> El {
+/// Visual audio/word progress bar ("Dictation length & pace"). The old
+/// 3-step pipeline card is gone: the lifecycle timeline (§7) shows the
+/// pipeline now.
+pub(super) fn progress_section(p: Paint, entry: &HistoryEntry) -> El {
     let words = word_count(&entry.final_text);
     let audio_secs = entry.audio_ms as f64 / 1000.0;
     let wpm = if entry.audio_ms > 0 {
@@ -552,65 +545,6 @@ pub(super) fn progress_and_timeline(p: Paint, entry: &HistoryEntry) -> El {
             ("secs", &format!("{audio_secs:.1}")),
             ("words", &words.to_string()),
             ("wpm", &wpm.to_string()),
-        ],
-    );
-
-    let record = entry_cleanup_record(entry);
-    let step2_color = match record.kind {
-        CleanupOutcomeKind::Cleaned => p.success(),
-        CleanupOutcomeKind::Failed => p.warning(),
-        CleanupOutcomeKind::Off => p.muted(),
-    };
-    let step2_desc = match record.kind {
-        CleanupOutcomeKind::Cleaned => record
-            .provider
-            .as_deref()
-            .map(|name| tr_fill("Cleaned with {}", name))
-            .unwrap_or_else(|| tr("Cleaned").to_owned()),
-        CleanupOutcomeKind::Failed => tr("Cleanup failed — raw text shown").to_owned(),
-        CleanupOutcomeKind::Off => tr("Cleanup off").to_owned(),
-    };
-    let step1_desc = match entry.model.as_deref() {
-        Some(m) => tr_named(
-            "{model} · {ms} ms inference",
-            &[("model", m), ("ms", &entry.inference_ms.to_string())],
-        ),
-        None => tr_fill("{} ms inference", &entry.inference_ms.to_string()),
-    };
-    let step3_desc = format!(
-        "{} · {} ms total",
-        format_local_datetime(entry.timestamp_ms),
-        entry.total_ms
-    );
-
-    let timeline = card(
-        p,
-        "history-timeline",
-        vec![
-            icon_row(
-                p,
-                "timeline-dictated",
-                &TIMER,
-                tr("1. Dictated"),
-                Some(step1_desc.as_str()),
-                status_dot(p.success()),
-            ),
-            icon_row(
-                p,
-                "timeline-cleanup",
-                &SPARKLES,
-                tr("2. AI Cleanup"),
-                Some(step2_desc.as_str()),
-                status_dot(step2_color),
-            ),
-            icon_row(
-                p,
-                "timeline-saved",
-                &BOOK,
-                tr("3. Saved"),
-                Some(step3_desc.as_str()),
-                status_dot(p.accent()),
-            ),
         ],
     );
 
@@ -635,30 +569,17 @@ pub(super) fn progress_and_timeline(p: Paint, entry: &HistoryEntry) -> El {
                 .color(p.muted()),
         );
 
-    col()
-        .key("history-progress-and-timeline")
-        .gap(12.0)
-        .child(section(
-            p,
-            "history-audio-progress-card",
-            tr("Dictation length & pace"),
-            vec![nested(progress_row)],
-        ))
-        .child(
-            col()
-                .key("history-timeline-wrap")
-                .gap(6.0)
-                .child(section_label(
-                    p,
-                    "timeline-label",
-                    tr("Processing pipeline"),
-                ))
-                .child(timeline),
-        )
+    section(
+        p,
+        "history-audio-progress-card",
+        tr("Dictation length & pace"),
+        vec![nested(progress_row)],
+    )
 }
 
-/// Animated expandable details container (Before/After cleanup, progress +
-/// timeline, full metadata facts).
+/// Animated expandable details container (progress bar + full metadata
+/// facts). The cleanup Before/After diff and prompt now live inside the
+/// lifecycle timeline's AI cleanup step, not here.
 pub(super) fn expanded_detail_sections(
     ui: &Ui,
     p: Paint,
@@ -690,8 +611,7 @@ pub(super) fn expanded_detail_sections(
 
     if ui.history.details_expanded {
         inner = inner
-            .child(cleanup_section(p, entry))
-            .child(progress_and_timeline(p, entry))
+            .child(progress_section(p, entry))
             .child(ld::facts(p, facts));
         inner
     } else {
