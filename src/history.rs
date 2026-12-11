@@ -66,7 +66,7 @@ pub struct CleanupRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Real measured cleanup duration in milliseconds, when recorded.
-    /// `None` for entries stored before 1.3.7 (shown as "—", never faked).
+    /// `None` for entries stored before 1.3.8 (shown as "—", never faked).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
     /// Word-level changes cleanup made: words removed plus words added.
@@ -75,11 +75,11 @@ pub struct CleanupRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub word_changes: Option<u64>,
     /// Label of the prompt cleanup used, e.g. "Default cleanup prompt".
-    /// `None` for entries stored before 1.3.7.
+    /// `None` for entries stored before 1.3.8.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_label: Option<String>,
     /// Full text of the prompt cleanup used. `None` for entries stored
-    /// before 1.3.7. Never holds a key or secret — only the prompt.
+    /// before 1.3.8. Never holds a key or secret — only the prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_text: Option<String>,
 }

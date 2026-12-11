@@ -31,7 +31,7 @@ const LONG_PIECE_PAUSE: Duration = Duration::from_millis(300);
 /// single-clip path untouched, while long dictations seal completed chunks at
 /// natural ≥500 ms pauses (or ≥400 ms once a piece reaches 18 s).
 ///
-/// 1.3.7: 650 ms → 500 ms (and 480 ms → 400 ms past 18 s). The seal after
+/// 1.3.8: 650 ms → 500 ms (and 480 ms → 400 ms past 18 s). The seal after
 /// speech ends drops from ~660 ms to ~500 ms of silence, so a long
 /// dictation's first chunk starts decoding sooner. Only long dictations are
 /// affected — chunks are joined back into one transcript, so no words are

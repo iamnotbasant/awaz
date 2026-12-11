@@ -1,4 +1,4 @@
-//! Headless screenshot fixtures for Awaz 1.3.7 verification (`--snap`).
+//! Headless screenshot fixtures for Awaz 1.3.8 verification (`--snap`).
 
 use super::*;
 use crate::app_settings::{CleanupProvider, DictationProvider, SilenceAutoStop};
