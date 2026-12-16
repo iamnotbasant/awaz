@@ -270,6 +270,8 @@ pub struct Transcribed {
     pub finish_ms: u64,
     /// Actual vocabulary terms count sent by remote providers that use
     /// vocabulary (`Server`, `Gemini`, `GeminiLive`), or `None`.
+    // Read only by the Windows dictation output path so far.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub vocabulary_terms: Option<usize>,
 }
 

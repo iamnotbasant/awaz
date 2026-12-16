@@ -267,6 +267,9 @@ pub(crate) fn remote_model_label() -> Option<String> {
 /// Combines the vocabulary term count sent to transcription (if any) with the
 /// count sent to AI cleanup (if any). Returns `None` only when neither route
 /// records vocabulary usage.
+// Only the Windows/Linux dictation output paths read this count; macOS does
+// not record it yet.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn combined_vocabulary_terms(
     transcription: Option<usize>,
     cleanup: Option<usize>,

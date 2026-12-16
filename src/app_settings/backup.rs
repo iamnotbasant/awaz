@@ -52,17 +52,19 @@ mod tests {
 
     #[test]
     fn vocabulary_round_trips_in_backup_and_no_key_appears() {
-        let mut settings = AppSettings::default();
-        settings.vocabulary = vec![
-            crate::dictation::vocabulary::VocabularyEntry {
-                term: "Basant Kumar".into(),
-                sounds_like: vec!["basav kumar".into()],
-            },
-            crate::dictation::vocabulary::VocabularyEntry {
-                term: "Dhadhariya".into(),
-                sounds_like: Vec::new(),
-            },
-        ];
+        let settings = AppSettings {
+            vocabulary: vec![
+                crate::dictation::vocabulary::VocabularyEntry {
+                    term: "Basant Kumar".into(),
+                    sounds_like: vec!["basav kumar".into()],
+                },
+                crate::dictation::vocabulary::VocabularyEntry {
+                    term: "Dhadhariya".into(),
+                    sounds_like: Vec::new(),
+                },
+            ],
+            ..Default::default()
+        };
         let json = export_json(&settings).expect("settings with vocabulary export");
         assert!(json.contains("Basant Kumar"));
         assert!(json.contains("basav kumar"));
