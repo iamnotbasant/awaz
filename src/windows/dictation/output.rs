@@ -122,6 +122,7 @@ pub(super) fn process_dictation_job(
     let target = OutputTarget::from_flavour(job.flavour, job.print.is_some());
     let inference_started = Instant::now();
     let mut transcription_model = None;
+    let mut transcription_vocab = None;
     let transcription = job.transcript.wait().map(|transcribed| {
         tracing::info!(
             source = transcribed.source.label(),
@@ -130,6 +131,7 @@ pub(super) fn process_dictation_job(
             "transcribed Windows dictation"
         );
         transcription_model = transcribed.model;
+        transcription_vocab = transcribed.vocabulary_terms;
         transcribed.text
     });
     let inference_ms = inference_started.elapsed().as_millis() as u64;
@@ -185,6 +187,7 @@ pub(super) fn process_dictation_job(
                     prompt_label: None,
                     prompt_text: None,
                 },
+                vocabulary_terms: None,
             }
         };
         let processed = if target.processes() {
@@ -203,6 +206,10 @@ pub(super) fn process_dictation_job(
             crate::dictation::processor::Processed::unchanged(&polish.text)
         };
         let cleanup_record = polish.record.clone();
+        let vocabulary_terms = crate::server_transcription::combined_vocabulary_terms(
+            transcription_vocab,
+            polish.vocabulary_terms,
+        );
         let input = DeliveryInput {
             target,
             raw_text: polish.raw,
@@ -217,6 +224,7 @@ pub(super) fn process_dictation_job(
             recording: job.recording.take(),
             allow_yolo: job.by_shortcut,
             cleanup: Some(polish.record),
+            vocabulary_terms,
         };
         let mut adapter = WindowsOutputAdapter {
             paster,

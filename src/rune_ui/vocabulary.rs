@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 
 use rune::tok::motion::{SETTLE, SETTLE_EXIT};
 use rune::{El, SpringPair, TextEdit, Transition, Tx, col, edit_access, el, row, text};
-use rune_kit::{ControlSize, TextInput};
+use rune_kit::{ControlSize, TextArea, TextInput};
 
 use super::controls::{
-    ButtonKind, METRICS, MODAL, ModalWidth, Paint, button, modal_panel, modal_sheet, note,
+    ButtonKind, METRICS, MODAL, ModalWidth, Paint, button, button_enabled, modal_panel,
+    modal_sheet, note,
 };
 use super::lists::remove_button;
 use super::{Modal, Ui};
@@ -72,6 +73,10 @@ pub(super) struct VocabularyEditor {
     /// Labs › Vocabulary files' last outcome, kept while the sheet stays
     /// open.
     status: Option<Status>,
+    /// Comma/newline-separated bulk-add input field.
+    pub(super) bulk_input: TextEdit,
+    /// Feedback from the last bulk add, kept while the sheet stays open.
+    bulk_status: Option<String>,
     /// The file dialogs Import… and Export… asked for.
     import_chooser: Option<Pending>,
     export_chooser: Option<Pending>,
@@ -255,26 +260,69 @@ pub(super) fn summary(ui: &Ui) -> String {
     }
 }
 
-/// Why the list doesn't reach transcription, when the selected model takes
-/// none (Parakeet biases toward it; Whisper and Qwen3-ASR read it as a
-/// prompt).
+/// Why the list doesn't reach transcription, when no active route uses it
+/// (Server/Sarvam, Gemini, Gemini Live, Parakeet, Whisper, Qwen3-ASR, and AI
+/// Cleanup all read the vocabulary).
 pub(super) fn unused_note(ui: &Ui) -> Option<String> {
-    let model = crate::transcription::models::definition(ui.settings.transcription.model);
-    (!model.uses_vocabulary()).then(|| {
-        tr_fill(
+    if ui.settings.server.cleanup_enabled
+        && ui.settings.server.cleanup_provider != crate::app_settings::CleanupProvider::Off
+    {
+        return None;
+    }
+    match ui.settings.effective_dictation_provider() {
+        crate::app_settings::DictationProvider::Server
+        | crate::app_settings::DictationProvider::Gemini
+        | crate::app_settings::DictationProvider::GeminiLive => None,
+        crate::app_settings::DictationProvider::Local => {
+            let model = crate::transcription::models::definition(ui.settings.transcription.model);
+            (!model.uses_vocabulary()).then(|| {
+                tr_fill(
+                    "{} doesn't use these terms; rewriting and search still do",
+                    &model.name,
+                )
+            })
+        }
+        crate::app_settings::DictationProvider::Groq
+        | crate::app_settings::DictationProvider::Whisper => Some(tr_fill(
             "{} doesn't use these terms; rewriting and search still do",
-            &model.name,
-        )
-    })
+            "Groq Whisper",
+        )),
+        crate::app_settings::DictationProvider::Custom => {
+            let name = ui
+                .settings
+                .server
+                .custom_provider_id
+                .as_deref()
+                .and_then(|id| ui.settings.custom_connector(id))
+                .map(|connector| connector.name.as_str())
+                .unwrap_or("Custom provider");
+            Some(tr_fill(
+                "{} doesn't use these terms; rewriting and search still do",
+                name,
+            ))
+        }
+    }
 }
 
 /// How many terms the selected model reads, when that is fewer than the
-/// list holds: Parakeet's bias cap, or Whisper's and Qwen3-ASR's prompt
-/// budget, as transcription applies them.
+/// list holds: Parakeet's bias cap, Whisper's and Qwen3-ASR's prompt budget,
+/// or Sarvam's 50-keyterm limit.
 fn budget_note(ui: &Ui) -> Option<String> {
     ui.vocabulary.with_projection(|entries, _| {
-        let read = crate::transcription::models::definition(ui.settings.transcription.model)
-            .vocabulary_terms_read(entries);
+        let read = match ui.settings.effective_dictation_provider() {
+            crate::app_settings::DictationProvider::Local => {
+                crate::transcription::models::definition(ui.settings.transcription.model)
+                    .vocabulary_terms_read(entries)
+            }
+            crate::app_settings::DictationProvider::Server => {
+                entries.len().min(crate::server_transcription::MAX_KEYTERMS)
+            }
+            crate::app_settings::DictationProvider::Gemini
+            | crate::app_settings::DictationProvider::GeminiLive => entries.len(),
+            crate::app_settings::DictationProvider::Groq
+            | crate::app_settings::DictationProvider::Whisper
+            | crate::app_settings::DictationProvider::Custom => return None,
+        };
         (read < entries.len()).then(|| {
             tr_named(
                 "This model reads the first {read} of {total} terms",
@@ -292,6 +340,7 @@ fn budget_note(ui: &Ui) -> Option<String> {
 pub(crate) fn open(ui: &mut Ui) {
     ui.open_modal(Modal::Vocabulary);
     ui.vocabulary.status = None;
+    ui.vocabulary.bulk_status = None;
     // The field typed in last time keeps its focus flag after the sheet
     // closes, so without this it reopens showing a caret nobody put there.
     blur(ui);
@@ -308,13 +357,15 @@ pub(super) fn close(ui: &mut Ui) {
 pub(super) fn on_close(ui: &mut Ui) {
     ui.vocabulary.added = None;
     ui.vocabulary.status = None;
+    ui.vocabulary.bulk_status = None;
+    ui.vocabulary.bulk_input = TextEdit::default();
     ui.flush_drafts();
     ui.vocabulary
         .rows
         .retain(|row| !row.term.text.trim().is_empty() || !row.sounds_like.text.trim().is_empty());
 }
 
-fn blur(ui: &mut Ui) {
+pub(super) fn blur(ui: &mut Ui) {
     for row in &mut ui.vocabulary.rows {
         row.term.focused = false;
         row.sounds_like.focused = false;
@@ -326,6 +377,91 @@ fn add_row(ui: &mut Ui) -> u64 {
     let mut term = TextEdit::default();
     term.focused = true;
     ui.vocabulary.push(term, TextEdit::default())
+}
+
+/// Parses comma- or newline-separated vocabulary terms, trimming whitespace and
+/// skipping empty entries.
+pub(super) fn parse_bulk_terms(raw: &str) -> Vec<String> {
+    raw.split([',', '\n', '\r'])
+        .map(vocabulary::clean)
+        .filter(|term| !term.is_empty())
+        .collect()
+}
+
+/// Adds terms from `bulk_input`, deduping case-insensitively against existing
+/// rows and within the batch, clamping each term to `MAX_TERM_CHARS`, and
+/// saving via `flush_drafts`.
+pub(super) fn apply_bulk_add(ui: &mut Ui, tx: &mut Tx) {
+    let raw = std::mem::take(&mut ui.vocabulary.bulk_input.text);
+    ui.vocabulary.bulk_input = TextEdit::default();
+    let parsed = parse_bulk_terms(&raw);
+    if parsed.is_empty() {
+        ui.vocabulary.bulk_status = None;
+        return;
+    }
+    let mut seen: std::collections::HashSet<String> = ui
+        .vocabulary
+        .project()
+        .into_iter()
+        .map(|entry| entry.term.to_lowercase())
+        .collect();
+    let mut added = 0usize;
+    let mut skipped = 0usize;
+    let mut limit_hit = false;
+    for mut term in parsed {
+        if term.chars().count() > vocabulary::MAX_TERM_CHARS {
+            term = vocabulary::clean(
+                &term
+                    .chars()
+                    .take(vocabulary::MAX_TERM_CHARS)
+                    .collect::<String>(),
+            );
+        }
+        if term.is_empty() {
+            continue;
+        }
+        let lower = term.to_lowercase();
+        if seen.contains(&lower) {
+            skipped += 1;
+            continue;
+        }
+        if seen.len() >= vocabulary::MAX_ENTRIES {
+            limit_hit = true;
+            continue;
+        }
+        if added == 0 {
+            ui.vocabulary.rows.retain(|row| {
+                !row.term.text.trim().is_empty() || !row.sounds_like.text.trim().is_empty()
+            });
+        }
+        seen.insert(lower);
+        ui.vocabulary.push(TextEdit::new(term), TextEdit::default());
+        added += 1;
+    }
+    if added > 0 {
+        ui.vocabulary.drafts_dirty = true;
+        ui.flush_drafts();
+        tx.scroll_to_bottom("term-scroll");
+    }
+    ui.vocabulary.bulk_status = if added == 0 && limit_hit {
+        Some(tr_fill(
+            "Vocabulary holds at most {} terms",
+            &vocabulary::MAX_ENTRIES.to_string(),
+        ))
+    } else if added == 0 && skipped > 0 {
+        Some(tr("All listed terms are already in your vocabulary").to_owned())
+    } else if added == 0 {
+        None
+    } else if limit_hit {
+        Some(tr_named(
+            "Added {added} terms (500-term limit reached)",
+            &[("added", &added.to_string())],
+        ))
+    } else if added == 1 {
+        Some(tr("Added 1 term").to_owned())
+    } else {
+        Some(tr_fill("Added {} terms", &added.to_string()))
+    };
 }
 
 /// Add term: a new focused row at the end, which the list glides down to
@@ -782,6 +918,17 @@ pub(super) fn modal(ui: &Ui, p: Paint) -> [El; 2] {
             .color(p.muted())
             .wrap(),
         );
+    if ui.vocabulary.project().is_empty() {
+        heading = heading.child(
+            text(tr(
+                "No words yet. Add names of people, places, or apps — for example: Basant Kumar, Dhadhariya, Awaz, Morphe.",
+            ))
+            .key("empty-hint")
+            .font(p.description())
+            .color(p.muted())
+            .wrap(),
+        );
+    }
     let unused = unused_note(ui).or_else(|| budget_note(ui));
     if let Some(unused) = unused {
         heading = heading.child(
@@ -792,7 +939,46 @@ pub(super) fn modal(ui: &Ui, p: Paint) -> [El; 2] {
                 .wrap(),
         );
     }
-    let mut body = vec![heading, terms];
+    let bulk_section = col()
+        .key("bulk-add")
+        .px(METRICS.row_px)
+        .gap(6.0)
+        .child(
+            text(tr("Quick add (comma or new line separated)"))
+                .key("bulk-label")
+                .font(p.label())
+                .color(p.muted()),
+        )
+        .child(
+            row()
+                .key("bulk-row")
+                .gap(8.0)
+                .center_y()
+                .child(
+                    TextArea::new(&ui.vocabulary.bulk_input)
+                        .label(tr("Bulk add vocabulary"))
+                        .placeholder(tr("e.g. Basant Kumar, Dhadhariya, Awaz, Morphe"))
+                        .rows(2)
+                        .width(None)
+                        .on_edit(|ui: &mut Ui| &mut ui.vocabulary.bulk_input)
+                        .build(p.k)
+                        .key("bulk-input")
+                        .grow(1.0)
+                        .shrink(),
+                )
+                .child(button_enabled(
+                    p,
+                    "bulk-add-button",
+                    tr("Add all"),
+                    ButtonKind::Secondary,
+                    !ui.vocabulary.bulk_input.text.trim().is_empty(),
+                    apply_bulk_add,
+                )),
+        );
+    let mut body = vec![heading, bulk_section, terms];
+    if let Some(bulk_status) = &ui.vocabulary.bulk_status {
+        body.push(note("bulk-status", bulk_status, p.muted()));
+    }
     if ui.vocabulary.clamped() {
         body.push(note(
             "limits",
@@ -1319,5 +1505,64 @@ mod tests {
             ui.vocabulary.cache.borrow().is_none(),
             "idle save_drafts skips vocabulary projection entirely when !drafts_dirty"
         );
+    }
+
+    #[test]
+    fn bulk_add_trims_skips_empties_dedupes_case_insensitively_and_saves() {
+        let mut ui = ui();
+        open(&mut ui);
+        ui.vocabulary.bulk_input =
+            TextEdit::new("  Basant Kumar , \n Dhadhariya,\n\n basant kumar \n Awaz , Morphe ");
+        apply_bulk_add(&mut ui, &mut Tx::default());
+        assert_eq!(
+            ui.settings
+                .vocabulary
+                .iter()
+                .map(|entry| entry.term.as_str())
+                .collect::<Vec<_>>(),
+            ["Basant Kumar", "Dhadhariya", "Awaz", "Morphe"]
+        );
+        assert_eq!(ui.vocabulary.bulk_status.as_deref(), Some("Added 4 terms"));
+        assert!(ui.vocabulary.bulk_input.text.is_empty());
+
+        // Adding duplicates only reports already present without changing settings.
+        ui.vocabulary.bulk_input = TextEdit::new("AWAZ, morphe");
+        apply_bulk_add(&mut ui, &mut Tx::default());
+        assert_eq!(ui.settings.vocabulary.len(), 4);
+        assert_eq!(
+            ui.vocabulary.bulk_status.as_deref(),
+            Some("All listed terms are already in your vocabulary")
+        );
+    }
+
+    #[test]
+    fn unused_note_respects_remote_providers_and_ai_cleanup() {
+        use crate::app_settings::{CleanupProvider, DictationProvider};
+        use crate::transcription::models::TranscriptionModelId;
+
+        let mut ui = ui();
+        ui.settings.transcription.model = TranscriptionModelId::CohereTranscribe;
+        ui.settings.server.cleanup_enabled = false;
+        ui.settings.server.cleanup_provider = CleanupProvider::Off;
+
+        // Local Cohere with cleanup off truly does not use vocabulary.
+        ui.settings.set_dictation_provider(DictationProvider::Local);
+        assert!(unused_note(&ui).is_some());
+
+        // Remote routes that consume vocabulary never show the unused note.
+        for provider in [
+            DictationProvider::Server,
+            DictationProvider::Gemini,
+            DictationProvider::GeminiLive,
+        ] {
+            ui.settings.set_dictation_provider(provider);
+            assert_eq!(unused_note(&ui), None, "{provider:?} uses vocabulary");
+        }
+
+        // Enabling AI cleanup uses vocabulary even when transcription is Local Cohere.
+        ui.settings.set_dictation_provider(DictationProvider::Local);
+        ui.settings.server.cleanup_enabled = true;
+        ui.settings.server.cleanup_provider = CleanupProvider::Gemini;
+        assert_eq!(unused_note(&ui), None);
     }
 }

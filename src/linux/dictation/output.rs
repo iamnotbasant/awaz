@@ -146,6 +146,7 @@ impl DictationOutput {
         typing: Option<crate::linux::live_typing::Session>,
         context: crate::dictation::context::ContextSnapshot,
         by_shortcut: bool,
+        transcription_vocabulary_terms: Option<usize>,
     ) -> Result<String> {
         let polish = if target.processes() {
             crate::server_transcription::maybe_polish_with_status(raw_text)
@@ -162,6 +163,7 @@ impl DictationOutput {
                     prompt_label: None,
                     prompt_text: None,
                 },
+                vocabulary_terms: None,
             }
         };
         let processed = if target.processes() {
@@ -181,6 +183,10 @@ impl DictationOutput {
             crate::dictation::processor::Processed::unchanged(polish.text.trim())
         };
         let cleanup_record = polish.record.clone();
+        let vocabulary_terms = crate::server_transcription::combined_vocabulary_terms(
+            transcription_vocabulary_terms,
+            polish.vocabulary_terms,
+        );
         let input = DeliveryInput {
             target,
             raw_text: polish.raw,
@@ -195,6 +201,7 @@ impl DictationOutput {
             recording,
             allow_yolo: by_shortcut,
             cleanup: Some(polish.record),
+            vocabulary_terms,
         };
         let mut adapter = LinuxOutputAdapter {
             typing,

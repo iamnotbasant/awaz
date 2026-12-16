@@ -333,6 +333,7 @@ pub(crate) fn run(
                     job.typing.take(),
                     context,
                     job.by_shortcut,
+                    transcribed.vocabulary_terms,
                 )
             })()
             .map_err(|error| format!("{error:#}"));
@@ -2003,6 +2004,7 @@ mod tests {
             None,
             Default::default(),
             true,
+            None,
         );
 
         assert!(result.is_err(), "the failed paste is still reported");

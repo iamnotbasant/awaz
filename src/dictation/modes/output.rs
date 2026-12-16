@@ -295,6 +295,8 @@ pub(crate) struct DeliveryInput {
     pub(crate) allow_yolo: bool,
     /// Post-dictation AI cleanup outcome, if run.
     pub(crate) cleanup: Option<CleanupRecord>,
+    /// Actual vocabulary terms count sent to transcription or AI cleanup.
+    pub(crate) vocabulary_terms: Option<usize>,
 }
 
 /// Outcome of running the shared delivery policy.
@@ -444,6 +446,7 @@ pub(crate) fn record_history(
         error: None,
         cleanup: input.cleanup.clone(),
         transcription_breakdown,
+        vocabulary_terms: input.vocabulary_terms,
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -486,6 +489,7 @@ pub(crate) fn record_failed_history(
         error: Some(error.to_owned()),
         cleanup: None,
         transcription_breakdown: None,
+        vocabulary_terms: None,
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -564,6 +568,7 @@ mod tests {
             recording: None,
             allow_yolo: true,
             cleanup: None,
+            vocabulary_terms: None,
         }
     }
 

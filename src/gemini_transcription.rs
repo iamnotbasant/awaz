@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use ureq::http::StatusCode;
 
 use crate::server_transcription::{
-    bounded_keyterms, build_pcm_wav, encode_base64, load_credentials, record_gemini_tokens,
-    segment_samples_at_pauses,
+    bounded_keyterms_with_cap, build_pcm_wav, encode_base64, load_credentials,
+    record_gemini_tokens, segment_samples_at_pauses,
 };
 
 /// The Gemini model that transcribes speech: Google's dedicated
@@ -29,6 +29,10 @@ const GEMINI_GENERATE_URL: &str =
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-transcribe-1:generateContent";
 const GEMINI_MODEL_URL: &str =
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-transcribe-1";
+
+/// Gemini `audioTranscriptionConfig.customVocabulary` accepts up to 1,000 terms.
+pub(crate) const MAX_CUSTOM_VOCABULARY_TERMS: usize = 1_000;
+const MAX_CUSTOM_VOCABULARY_CHARS: usize = 64;
 
 /// Gemini inline audio parts cap at 20 MB per request; a 28 s 16 kHz mono
 /// WAV is under 1 MB, so pause-cut chunks never approach it.
@@ -218,19 +222,25 @@ fn language_codes(hex_language: &str) -> &'static [&'static str] {
 }
 
 /// Transcribe an entire clip sequentially in pause-cut chunks using the
-/// Gemini API, returning the raw joined transcript (before AI Cleanup).
-pub(crate) fn transcribe_clip_samples_raw(
+/// Gemini API, returning `(raw_joined_transcript, custom_vocabulary_count)`
+/// (before AI Cleanup).
+pub(crate) fn transcribe_clip_samples_raw_with_vocab(
     samples: &[f32],
     language: &str,
-) -> Result<String, String> {
+) -> Result<(String, usize), String> {
     let creds = load_credentials();
     if !creds.has_gemini() {
         return Err(NOT_CONFIGURED_ERROR.to_owned());
     }
+    let keyterms = bounded_keyterms_with_cap(
+        crate::dictation::vocabulary::terms(),
+        MAX_CUSTOM_VOCABULARY_TERMS,
+        MAX_CUSTOM_VOCABULARY_CHARS,
+    );
+    let vocab_count = keyterms.len();
     if samples.is_empty() {
-        return Ok(String::new());
+        return Ok((String::new(), vocab_count));
     }
-    let keyterms = bounded_keyterms(crate::dictation::vocabulary::terms());
     let chunks = segment_samples_at_pauses(samples);
     let codes = language_codes(language);
     let mut parts = Vec::with_capacity(chunks.len());
@@ -253,8 +263,9 @@ pub(crate) fn transcribe_clip_samples_raw(
             parts.push(part);
         }
     }
-    Ok(crate::transcription::engine::join_chunk_transcripts(
-        &parts, &keyterms,
+    Ok((
+        crate::transcription::engine::join_chunk_transcripts(&parts, &keyterms),
+        vocab_count,
     ))
 }
 
@@ -399,5 +410,48 @@ mod tests {
             r#"{"error":{"message":"API key not valid. Please pass a valid API key."}}"#,
         );
         assert!(detail.contains("API key not valid"), "{detail}");
+    }
+
+    #[test]
+    fn custom_vocabulary_allows_up_to_1000_terms_while_sarvam_caps_at_50() {
+        let terms: Vec<String> = (0..1_200).map(|i| format!("Term{i}")).collect();
+        let gemini_vocab = bounded_keyterms_with_cap(
+            terms.clone(),
+            MAX_CUSTOM_VOCABULARY_TERMS,
+            MAX_CUSTOM_VOCABULARY_CHARS,
+        );
+        assert_eq!(gemini_vocab.len(), 1_000);
+        let sarvam_vocab = crate::server_transcription::bounded_keyterms(terms);
+        assert_eq!(sarvam_vocab.len(), 50);
+
+        let payload = GenerateRequest {
+            contents: [GenerateContent {
+                parts: [GeneratePart {
+                    text: None,
+                    inline_data: Some(InlineData {
+                        mime_type: "audio/wav",
+                        data: "AAAA".into(),
+                    }),
+                }],
+            }],
+            generation_config: GenerationConfig {
+                audio_transcription_config: AudioTranscriptionConfig {
+                    language_codes: &["hi-IN", "en-IN"],
+                    custom_vocabulary: &gemini_vocab,
+                },
+            },
+        };
+        let json = serde_json::to_value(&payload).unwrap();
+        assert_eq!(
+            json["generationConfig"]["audioTranscriptionConfig"]["languageCodes"],
+            serde_json::json!(["hi-IN", "en-IN"])
+        );
+        assert_eq!(
+            json["generationConfig"]["audioTranscriptionConfig"]["customVocabulary"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1_000
+        );
     }
 }

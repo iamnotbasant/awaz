@@ -215,6 +215,29 @@ pub(super) fn word_count(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
+/// Human-readable vocabulary usage note for History rows and timeline:
+/// `"Vocabulary: N words"` when `N > 0`, `"Vocabulary: not used"` when
+/// recorded as `0`, and `None` for legacy/unrecorded entries.
+pub(super) fn vocabulary_note(vocabulary_terms: Option<usize>) -> Option<String> {
+    match vocabulary_terms {
+        None => None,
+        Some(0) => Some(tr("Vocabulary: not used").to_owned()),
+        Some(1) => Some(tr("Vocabulary: 1 word").to_owned()),
+        Some(n) => Some(tr_fill("Vocabulary: {} words", &n.to_string())),
+    }
+}
+
+/// Value for the expanded History facts list (`"4 words"`, `"1 word"`, or
+/// `"Not used"`), or `None` for legacy/unrecorded entries.
+pub(super) fn vocabulary_fact(vocabulary_terms: Option<usize>) -> Option<String> {
+    match vocabulary_terms {
+        None => None,
+        Some(0) => Some(tr("Not used").to_owned()),
+        Some(1) => Some(tr("1 word").to_owned()),
+        Some(n) => Some(tr_fill("{} words", &n.to_string())),
+    }
+}
+
 /// The cleanup outcome as one export line: `Cleaned with Gemini`,
 /// `Cleanup off`, or the fail-open error.
 pub(super) fn cleanup_label(entry: &HistoryEntry) -> String {
@@ -626,6 +649,7 @@ mod tests {
                 prompt_text: None,
             }),
             transcription_breakdown: None,
+            vocabulary_terms: None,
         }
     }
 
@@ -709,5 +733,28 @@ mod tests {
             dt.contains(" · "),
             "expected formatted date · time, got {dt}"
         );
+    }
+
+    #[test]
+    fn vocabulary_note_and_fact_show_count_not_used_or_none_for_legacy() {
+        crate::desktop::i18n::apply(Some("en"));
+        assert_eq!(vocabulary_note(None), None);
+        assert_eq!(
+            vocabulary_note(Some(0)).as_deref(),
+            Some("Vocabulary: not used")
+        );
+        assert_eq!(
+            vocabulary_note(Some(1)).as_deref(),
+            Some("Vocabulary: 1 word")
+        );
+        assert_eq!(
+            vocabulary_note(Some(4)).as_deref(),
+            Some("Vocabulary: 4 words")
+        );
+
+        assert_eq!(vocabulary_fact(None), None);
+        assert_eq!(vocabulary_fact(Some(0)).as_deref(), Some("Not used"));
+        assert_eq!(vocabulary_fact(Some(1)).as_deref(), Some("1 word"));
+        assert_eq!(vocabulary_fact(Some(4)).as_deref(), Some("4 words"));
     }
 }

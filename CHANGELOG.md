@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+Bite-style versioning: `1.4.8 + 2` changes = `1.5.0` (single digit per field, carry at 10; failed CI retries never consume a version).
+
+- **Vocabulary across every provider & bulk add (§1):** General › Vocabulary now explains what to add and shows the saved count, and `unused_note` no longer claims terms are ignored when Server (Sarvam), Gemini (`gemini-transcribe-1`), Gemini 4 Live, or AI Cleanup is active. The Vocabulary sheet adds a comma/newline-separated **Quick add** box (`Add all` trims, skips empties, and dedupes case-insensitively) alongside an example hint when empty (no seeded terms). Vocabulary now reaches Gemini Transcribe (up to 1,000 `customVocabulary` terms), Gemini 4 Live (exact-spelling system instruction), Sarvam (existing 50-term keyterms cap), and every AI Cleanup provider (Gemini Worker, Groq, Custom) as an appended exact-spelling addendum while keeping the user's edited base prompt intact; History records and displays per-dictation `Vocabulary: N words` / `Vocabulary: not used` (nothing on legacy entries), and settings backups round-trip vocabulary without keys. *(Caveat: Sarvam keyterms are live only after redeploying the already-committed `iamnotbasant/koto` Worker change.)*
+- **Gemini Hinglish (Roman script) output (§2):** strengthened Gemini 4 Live's system instruction with an explicit Roman Hinglish example (`"mera naam Basant Kumar hai"`), added Hinglish transliteration rules to every AI Cleanup prompt addendum, and added a code-level `contains_devanagari` (`U+0900..=U+097F`) guard that retries the same cleanup provider once with a transliterate-only prompt if Devanagari survives, failing open to the first cleaned text so words are never lost. *(Caveats: live `gemini-transcribe-1` and `gemini-4-live` behaviour needs an on-device check because no Gemini API key is present on the build VM; when AI Cleanup is Off, Awaz respects Off and applies no cleanup transliteration guard, though Gemini 4 Live's system instruction still applies.)*
+
 ## 1.4.8
 
 Bite-style versioning: `1.4.3 + 5` changes = `1.4.8` (single digit per field, carry at 10; failed CI retries never consume a version).

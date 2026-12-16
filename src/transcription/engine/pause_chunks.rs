@@ -548,6 +548,25 @@ fn transcribe_dictation_chunk(model: &mut HeldModel, samples: Vec<f32>) -> Resul
         .map_err(|error| format!("{error:#}"))
 }
 
+/// Runs a whole-clip remote dictation (`Server`, `Groq`, `Gemini`, `GeminiLive`,
+/// `Whisper`, or `Custom`) without falling back to local models.
+pub(super) fn offline_remote(
+    clip: &[f32],
+    source: Source,
+    started: Instant,
+) -> Result<Transcribed, String> {
+    let language = crate::app_settings::transcription_selection().1.language;
+    crate::server_transcription::transcribe_remote_clip_samples_raw_with_vocab(clip, &language).map(
+        |(text, vocabulary_terms)| Transcribed {
+            model: None,
+            text: text.trim().to_string(),
+            source,
+            finish_ms: started.elapsed().as_millis() as u64,
+            vocabulary_terms,
+        },
+    )
+}
+
 impl Worker {
     pub(super) fn pre_encode_chunk(&mut self, mut chunk: PreEncodeChunk) {
         // Labs › Server mode: the sealed chunk goes to the Awaz server on
@@ -643,6 +662,7 @@ impl Worker {
                 text,
                 source: Source::Chunked,
                 finish_ms,
+                vocabulary_terms: None,
             }));
             return;
         }
@@ -674,6 +694,7 @@ impl Worker {
                 text,
                 source: Source::Chunked,
                 finish_ms,
+                vocabulary_terms: None,
             }
         });
         self.publish_slot();
@@ -713,6 +734,9 @@ impl Worker {
         let tail = clip[finish.sealed_end..].to_vec();
         let chunks = prefix.len();
         let tail_ms = tail.len() / 16;
+        let server_vocab_count =
+            crate::server_transcription::bounded_keyterms(crate::dictation::vocabulary::terms())
+                .len();
         let finish_chunked =
             |prefix: Vec<String>, tail_text: &str, tail_skipped: bool, terms: &[String]| {
                 let mut parts = prefix;
@@ -731,6 +755,7 @@ impl Worker {
                     text,
                     source: Source::Chunked,
                     finish_ms,
+                    vocabulary_terms: Some(server_vocab_count),
                 }
             };
         if tail.is_empty() || !crate::server_transcription::streaming::segment_holds_speech(&tail) {

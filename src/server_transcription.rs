@@ -30,8 +30,9 @@ pub(crate) const MODEL_LABEL: &str = "server (saaras:v4)";
 /// Worker's 30 s hard limit, cut at pauses where possible).
 pub(crate) const MAX_SEGMENT_SAMPLES: usize = 28 * 16_000;
 const SAMPLE_RATE_HZ: u32 = 16_000;
-const MAX_KEYTERMS: usize = 50;
+pub(crate) const MAX_KEYTERMS: usize = 50;
 const MAX_KEYTERM_CHARS: usize = 64;
+const MAX_CLEANUP_VOCABULARY_TERMS: usize = crate::dictation::vocabulary::MAX_ENTRIES;
 const MAX_TRANSCRIBE_ATTEMPTS: usize = 3;
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(800), Duration::from_millis(2_500)];
 
@@ -263,12 +264,30 @@ pub(crate) fn remote_model_label() -> Option<String> {
     }
 }
 
+/// Combines the vocabulary term count sent to transcription (if any) with the
+/// count sent to AI cleanup (if any). Returns `None` only when neither route
+/// records vocabulary usage.
+pub(crate) fn combined_vocabulary_terms(
+    transcription: Option<usize>,
+    cleanup: Option<usize>,
+) -> Option<usize> {
+    match (transcription, cleanup) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    }
+}
+
 /// Outcome of running post-dictation AI Cleanup (always fails open to raw).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct PolishOutcome {
     pub raw: String,
     pub text: String,
     pub record: crate::history::CleanupRecord,
+    /// Actual vocabulary terms count passed in the cleanup prompt (`None` when
+    /// cleanup did not run or failed before calling a provider).
+    pub vocabulary_terms: Option<usize>,
 }
 
 pub(crate) fn last_cleanup() -> Option<crate::history::CleanupRecord> {
@@ -290,20 +309,37 @@ pub(crate) fn transcribe_remote_clip_samples_raw(
     samples: &[f32],
     language: &str,
 ) -> Result<String, String> {
+    transcribe_remote_clip_samples_raw_with_vocab(samples, language).map(|(text, _)| text)
+}
+
+/// Like [`transcribe_remote_clip_samples_raw`], also returning the actual count
+/// of vocabulary terms sent to providers that accept vocabulary (`Server`,
+/// `Gemini`, `GeminiLive`), or `None` for providers that do not.
+pub(crate) fn transcribe_remote_clip_samples_raw_with_vocab(
+    samples: &[f32],
+    language: &str,
+) -> Result<(String, Option<usize>), String> {
     match dictation_provider() {
-        DictationProvider::Server => transcribe_clip_samples_raw(samples, language),
+        DictationProvider::Server => transcribe_clip_samples_raw_with_vocab(samples, language)
+            .map(|(text, count)| (text, Some(count))),
         DictationProvider::Groq => {
             crate::groq_transcription::transcribe_clip_samples_raw(samples, language)
+                .map(|text| (text, None))
         }
         DictationProvider::Gemini => {
-            crate::gemini_transcription::transcribe_clip_samples_raw(samples, language)
+            crate::gemini_transcription::transcribe_clip_samples_raw_with_vocab(samples, language)
+                .map(|(text, count)| (text, Some(count)))
         }
         DictationProvider::GeminiLive => {
-            crate::gemini_live_transcription::transcribe_clip_samples_raw(samples, language)
+            crate::gemini_live_transcription::transcribe_clip_samples_raw_with_vocab(
+                samples, language,
+            )
+            .map(|(text, count)| (text, Some(count)))
         }
         // Whisper runs on the Groq Whisper API (same key and model as Groq).
         DictationProvider::Whisper => {
             crate::groq_transcription::transcribe_clip_samples_raw(samples, language)
+                .map(|text| (text, None))
         }
         DictationProvider::Custom => {
             let id = current_settings()
@@ -311,6 +347,7 @@ pub(crate) fn transcribe_remote_clip_samples_raw(
                 .clone()
                 .unwrap_or_default();
             crate::custom_transcription::transcribe_clip_samples_raw(&id, samples, language)
+                .map(|text| (text, None))
         }
         DictationProvider::Local => Err(NOT_CONFIGURED_ERROR.to_owned()),
     }
@@ -468,23 +505,34 @@ pub(crate) fn sarvam_language_code(hex_language: &str) -> &'static str {
     }
 }
 
-/// Truncate Vocabulary terms to at most 50 entries of at most 64 characters.
-pub(crate) fn bounded_keyterms(terms: impl IntoIterator<Item = String>) -> Vec<String> {
+/// Truncate Vocabulary terms to at most `max_terms` entries of at most
+/// `max_chars` characters.
+pub(crate) fn bounded_keyterms_with_cap(
+    terms: impl IntoIterator<Item = String>,
+    max_terms: usize,
+    max_chars: usize,
+) -> Vec<String> {
     let mut out = Vec::new();
     for term in terms {
         let trimmed = term.trim();
         if trimmed.is_empty() {
             continue;
         }
-        let capped: String = trimmed.chars().take(MAX_KEYTERM_CHARS).collect();
+        let capped: String = trimmed.chars().take(max_chars).collect();
         if !capped.is_empty() {
             out.push(capped);
-            if out.len() >= MAX_KEYTERMS {
+            if out.len() >= max_terms {
                 break;
             }
         }
     }
     out
+}
+
+/// Truncate Vocabulary terms to at most 50 entries of at most 64 characters
+/// (Sarvam `saaras:v4` keyterms cap).
+pub(crate) fn bounded_keyterms(terms: impl IntoIterator<Item = String>) -> Vec<String> {
+    bounded_keyterms_with_cap(terms, MAX_KEYTERMS, MAX_KEYTERM_CHARS)
 }
 
 /// Encode mono 16 kHz `f32` audio into a standard 44-byte header 16-bit PCM WAV.
@@ -920,10 +968,126 @@ pub(crate) fn effective_cleanup_prompt(settings: &ServerSettings) -> (String, St
     }
 }
 
+const HINGLISH_CLEANUP_RULE: &str = "Script rule: Write Hindi ONLY in Roman Hinglish letters, never Devanagari script. If the transcript contains any Devanagari words, transliterate those Hindi words into Roman Hinglish letters; do not translate to English, do not change meaning or words, and keep English words as they are. Example: \"मेरा नाम बसंत कुमार है\" -> \"mera naam Basant Kumar hai\".";
+
+const TRANSLITERATE_ONLY_PROMPT: &str = "Transliterate every Devanagari Hindi word in the text into Roman Hinglish letters. Do not translate to English, do not change meaning or words, keep English and Roman words as they are, and never output Devanagari script. Example: \"मेरा नाम बसंत कुमार है\" -> \"mera naam Basant Kumar hai\". Return only the transliterated text.";
+
+/// True when `text` contains any code point in the Devanagari Unicode block
+/// (`U+0900..=U+097F`).
+pub(crate) fn contains_devanagari(text: &str) -> bool {
+    text.chars().any(|ch| matches!(ch, '\u{0900}'..='\u{097F}'))
+}
+
+fn vocabulary_addendum(vocabulary_terms: &[String]) -> Option<String> {
+    if vocabulary_terms.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Vocabulary (use these exact spellings when spoken or misheard, fixing similar-sounding mistakes to match): {}",
+        vocabulary_terms.join(", ")
+    ))
+}
+
+/// Builds the full cleanup prompt sent to every cleanup provider by preserving
+/// `base_prompt` verbatim at the start and appending the Hinglish Roman-script
+/// rule plus the saved exact-spelling vocabulary (when non-empty).
+pub(crate) fn build_cleanup_prompt(base_prompt: &str, vocabulary_terms: &[String]) -> String {
+    let mut prompt = base_prompt.to_owned();
+    if !prompt.is_empty() {
+        prompt.push_str("\n\n");
+    }
+    prompt.push_str(HINGLISH_CLEANUP_RULE);
+    if let Some(vocab) = vocabulary_addendum(vocabulary_terms) {
+        prompt.push_str("\n\n");
+        prompt.push_str(&vocab);
+    }
+    prompt
+}
+
+/// Builds the single transliterate-only retry prompt used when the first
+/// cleanup pass still contains Devanagari characters.
+pub(crate) fn build_transliterate_only_prompt(vocabulary_terms: &[String]) -> String {
+    match vocabulary_addendum(vocabulary_terms) {
+        Some(vocab) => format!("{TRANSLITERATE_ONLY_PROMPT}\n\n{vocab}"),
+        None => TRANSLITERATE_ONLY_PROMPT.to_owned(),
+    }
+}
+
+/// Runs the initial cleanup pass and, if the output still contains Devanagari,
+/// retries the same cleanup provider ONCE with `transliterate_prompt`. Uses the
+/// retry output only if it is non-empty and contains no Devanagari; otherwise
+/// fails open to the first cleaned output so text is never lost.
+pub(crate) fn polish_with_devanagari_guard(
+    raw: &str,
+    initial_prompt: &str,
+    transliterate_prompt: &str,
+    mut run_provider: impl FnMut(&str, &str) -> Result<String, String>,
+) -> Result<String, String> {
+    let first = run_provider(raw, initial_prompt)?;
+    if !contains_devanagari(&first) {
+        return Ok(first);
+    }
+    tracing::info!(
+        "AI cleanup result still contained Devanagari; retrying once with transliterate-only prompt"
+    );
+    match run_provider(&first, transliterate_prompt) {
+        Ok(retried) if !retried.trim().is_empty() && !contains_devanagari(&retried) => Ok(retried),
+        Ok(_) | Err(_) => Ok(first),
+    }
+}
+
 pub(crate) fn maybe_polish_detailed(
     settings: &ServerSettings,
     creds: &ServerCredentials,
     raw: String,
+) -> PolishOutcome {
+    let vocabulary_terms = bounded_keyterms_with_cap(
+        crate::dictation::vocabulary::terms(),
+        MAX_CLEANUP_VOCABULARY_TERMS,
+        MAX_KEYTERM_CHARS,
+    );
+    maybe_polish_detailed_with(
+        settings,
+        creds,
+        raw,
+        &vocabulary_terms,
+        |provider, text, prompt| match provider {
+            CleanupProvider::Off => unreachable!(),
+            CleanupProvider::Groq => crate::groq_transcription::polish_with_groq_detailed(
+                &creds.groq_api_key,
+                text,
+                Some(prompt),
+            ),
+            CleanupProvider::Gemini => {
+                polish_with_gemini_detailed(settings, creds, text, Some(prompt))
+            }
+            CleanupProvider::Custom => {
+                let connector = settings
+                    .cleanup_custom_id
+                    .as_deref()
+                    .and_then(|id| {
+                        settings
+                            .custom_connectors
+                            .iter()
+                            .find(|connector| connector.id == id)
+                    })
+                    .ok_or_else(|| "Custom cleanup connector not found".to_owned())?;
+                crate::custom_transcription::polish_with_custom_detailed(
+                    connector,
+                    text,
+                    Some(prompt),
+                )
+            }
+        },
+    )
+}
+
+pub(crate) fn maybe_polish_detailed_with(
+    settings: &ServerSettings,
+    _creds: &ServerCredentials,
+    raw: String,
+    vocabulary_terms: &[String],
+    mut run_provider: impl FnMut(CleanupProvider, &str, &str) -> Result<String, String>,
 ) -> PolishOutcome {
     use crate::history::{CleanupOutcomeKind, CleanupRecord};
     if !settings.cleanup_enabled
@@ -942,34 +1106,13 @@ pub(crate) fn maybe_polish_detailed(
                 prompt_label: None,
                 prompt_text: None,
             },
+            vocabulary_terms: None,
         };
     }
-    // Real measured cleanup duration: from the provider call's start to its
-    // answer, so History shows what cleanup actually cost — never an estimate.
-    let cleanup_started = std::time::Instant::now();
-    // The edited prompt when the user saved one, or the smart default
-    // prompt across all providers when unedited (older Workers without
-    // prompt support safely ignore the field).
-    let edited_prompt = settings
-        .cleanup_prompt
-        .as_deref()
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned);
-    let (provider_name, result) = match settings.cleanup_provider {
+    let provider_name = match settings.cleanup_provider {
         CleanupProvider::Off => unreachable!(),
-        CleanupProvider::Groq => (
-            "Groq".to_owned(),
-            crate::groq_transcription::polish_with_groq_detailed(
-                &creds.groq_api_key,
-                &raw,
-                edited_prompt.as_deref(),
-            ),
-        ),
-        CleanupProvider::Gemini => (
-            "Gemini".to_owned(),
-            polish_with_gemini_detailed(settings, creds, &raw, edited_prompt.as_deref()),
-        ),
+        CleanupProvider::Groq => "Groq".to_owned(),
+        CleanupProvider::Gemini => "Gemini".to_owned(),
         CleanupProvider::Custom => {
             let Some(connector) = settings.cleanup_custom_id.as_deref().and_then(|id| {
                 settings
@@ -989,25 +1132,28 @@ pub(crate) fn maybe_polish_detailed(
                         prompt_label: None,
                         prompt_text: None,
                     },
+                    vocabulary_terms: None,
                 };
             };
-            (
-                connector.name.clone(),
-                crate::custom_transcription::polish_with_custom_detailed(
-                    connector,
-                    &raw,
-                    edited_prompt.as_deref(),
-                ),
-            )
+            connector.name.clone()
         }
     };
+    // Real measured cleanup duration: from the provider call's start to its
+    // answer, so History shows what cleanup actually cost — never an estimate.
+    let cleanup_started = std::time::Instant::now();
+    // Preserve the user's base prompt verbatim at the start (or the built-in
+    // default when unedited) and append the Hinglish script rule + vocabulary.
+    let (prompt_label, base_prompt) = effective_cleanup_prompt(settings);
+    let full_prompt = build_cleanup_prompt(&base_prompt, vocabulary_terms);
+    let transliterate_prompt = build_transliterate_only_prompt(vocabulary_terms);
+    let provider = settings.cleanup_provider;
+    let result = polish_with_devanagari_guard(&raw, &full_prompt, &transliterate_prompt, |t, p| {
+        run_provider(provider, t, p)
+    });
     let duration_ms = Some(cleanup_started.elapsed().as_millis() as u64);
-    // Which prompt cleanup used: its label + full text ride with the entry
-    // so History can show it. It never carries a key or secret — only the
-    // prompt.
-    let (prompt_label, prompt_text) = effective_cleanup_prompt(settings);
     let prompt_label = Some(prompt_label);
-    let prompt_text = Some(prompt_text);
+    let prompt_text = Some(full_prompt);
+    let vocabulary_terms = Some(vocabulary_terms.len());
     match result {
         Ok(cleaned) => {
             let word_changes = Some(crate::history::cleanup_word_changes(&raw, &cleaned));
@@ -1023,6 +1169,7 @@ pub(crate) fn maybe_polish_detailed(
                     prompt_label,
                     prompt_text,
                 },
+                vocabulary_terms,
             }
         }
         Err(error) => PolishOutcome {
@@ -1037,6 +1184,7 @@ pub(crate) fn maybe_polish_detailed(
                 prompt_label,
                 prompt_text,
             },
+            vocabulary_terms,
         },
     }
 }
@@ -1176,14 +1324,14 @@ pub(crate) fn warm_polish_if_enabled() {
 
 /// Transcribe an entire clip sequentially in `<= 28 s` pause-cut chunks when
 /// invoked synchronously (non-streaming `transcribe_clip` or History retry),
-/// returning the raw joined transcript before AI Cleanup. Opens a fresh
-/// call breakdown for this dictation.
-pub(crate) fn transcribe_clip_samples_raw(
+/// returning `(raw_joined_transcript, keyterms_sent)` before AI Cleanup.
+/// Opens a fresh call breakdown for this dictation.
+pub(crate) fn transcribe_clip_samples_raw_with_vocab(
     samples: &[f32],
     language: &str,
-) -> Result<String, String> {
+) -> Result<(String, usize), String> {
     begin_transcription_breakdown();
-    transcribe_samples_raw(samples, language)
+    transcribe_samples_raw_with_vocab(samples, language)
 }
 
 /// The unsealed tail of a streamed dictation: the same segment calls, but
@@ -1193,18 +1341,22 @@ pub(crate) fn transcribe_tail_samples_raw(
     samples: &[f32],
     language: &str,
 ) -> Result<String, String> {
-    transcribe_samples_raw(samples, language)
+    transcribe_samples_raw_with_vocab(samples, language).map(|(text, _)| text)
 }
 
-fn transcribe_samples_raw(samples: &[f32], language: &str) -> Result<String, String> {
+fn transcribe_samples_raw_with_vocab(
+    samples: &[f32],
+    language: &str,
+) -> Result<(String, usize), String> {
     if !is_configured() {
         return Err(NOT_CONFIGURED_ERROR.to_owned());
     }
-    if samples.is_empty() {
-        return Ok(String::new());
-    }
     let settings = current_settings();
     let keyterms = bounded_keyterms(crate::dictation::vocabulary::terms());
+    let vocab_count = keyterms.len();
+    if samples.is_empty() {
+        return Ok((String::new(), vocab_count));
+    }
     let chunks = segment_samples_at_pauses(samples);
     let mut parts = Vec::with_capacity(chunks.len());
     for chunk in chunks {
@@ -1222,8 +1374,9 @@ fn transcribe_samples_raw(samples: &[f32], language: &str) -> Result<String, Str
             parts.push(part);
         }
     }
-    Ok(crate::transcription::engine::join_chunk_transcripts(
-        &parts, &keyterms,
+    Ok((
+        crate::transcription::engine::join_chunk_transcripts(&parts, &keyterms),
+        vocab_count,
     ))
 }
 

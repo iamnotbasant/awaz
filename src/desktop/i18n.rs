@@ -15,6 +15,7 @@ mod agents;
 mod airpods_direct;
 mod airpods_stereo;
 mod awaz;
+mod awaz_15;
 mod bluetooth_warm;
 mod calls;
 mod chinese_output;
@@ -448,6 +449,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(clipboard_phrase::TRANSLATIONS)
         .chain(agents::TRANSLATIONS)
         .chain(awaz::TRANSLATIONS)
+        .chain(awaz_15::TRANSLATIONS)
         .chain(server::TRANSLATIONS)
         .chain(failures::TRANSLATIONS)
         .chain(onboarding::TRANSLATIONS)

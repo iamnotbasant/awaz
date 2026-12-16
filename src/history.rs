@@ -274,6 +274,11 @@ pub struct HistoryEntry {
     /// never faked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcription_breakdown: Option<crate::server_transcription::TranscriptionBreakdown>,
+    /// Number of vocabulary terms sent to transcription or AI cleanup (1.5.0).
+    /// `None` for entries stored before 1.5.0 and routes that do not send
+    /// vocabulary — shown as nothing, never faked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocabulary_terms: Option<usize>,
 }
 
 fn is_zero(value: &u64) -> bool {
@@ -351,6 +356,8 @@ pub struct HistoryDraft {
     /// The Sarvam calls behind this dictation's transcription, drained
     /// from the server client when the entry is recorded.
     pub transcription_breakdown: Option<crate::server_transcription::TranscriptionBreakdown>,
+    /// Actual number of vocabulary terms sent to transcription or AI cleanup.
+    pub vocabulary_terms: Option<usize>,
 }
 
 /// The name of the speech model dictation runs: the one the engine holds,
@@ -652,6 +659,7 @@ impl HistoryStore {
             versions: Vec::new(),
             cleanup: draft.cleanup,
             transcription_breakdown: draft.transcription_breakdown,
+            vocabulary_terms: draft.vocabulary_terms,
         });
         self.prune(now_ms);
         self.save_record()?;
@@ -1527,6 +1535,7 @@ mod tests {
             model: None,
             cleanup: None,
             transcription_breakdown: None,
+            vocabulary_terms: None,
         }
     }
 
@@ -2584,5 +2593,22 @@ mod tests {
         let truncated = truncated(&text, MAX_TEXT_BYTES);
         assert!(truncated.len() <= MAX_TEXT_BYTES);
         assert!(text.starts_with(&truncated));
+    }
+
+    #[test]
+    fn legacy_entry_without_vocabulary_terms_loads_as_none_and_new_entry_round_trips() {
+        let legacy_json =
+            r#"{"id":1,"timestamp_ms":1000,"kind":"dictation","raw_text":"hi","final_text":"Hi."}"#;
+        let legacy: HistoryEntry = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(legacy.vocabulary_terms, None);
+        let serialized_legacy = serde_json::to_string(&legacy).unwrap();
+        assert!(!serialized_legacy.contains("vocabulary_terms"));
+
+        let mut recorded = legacy;
+        recorded.vocabulary_terms = Some(4);
+        let json = serde_json::to_string(&recorded).unwrap();
+        assert!(json.contains("\"vocabulary_terms\":4"));
+        let round_trip: HistoryEntry = serde_json::from_str(&json).unwrap();
+        assert_eq!(round_trip.vocabulary_terms, Some(4));
     }
 }

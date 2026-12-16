@@ -344,6 +344,7 @@ impl HistoryPane {
                     versions: Vec::new(),
                     cleanup: None,
                     transcription_breakdown: None,
+                    vocabulary_terms: None,
                 }
             };
         let mut rewritten = entry(
@@ -755,6 +756,12 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                     meta.push_str(" · ");
                     meta.push_str(model);
                 }
+                let mut row_note =
+                    crate::history::cleanup_summary(&details::entry_cleanup_record(entry));
+                if let Some(vocab_note) = details::vocabulary_note(entry.vocabulary_terms) {
+                    row_note.push_str(" · ");
+                    row_note.push_str(&vocab_note);
+                }
                 let primary = pane.selected == Some(id);
                 let selected_below = rows.peek().is_some_and(|(_, (_, selected))| *selected);
                 list = list.child(
@@ -765,9 +772,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                             title: details::row_title(&entry.final_text),
                             meta,
                             meta_ink: None,
-                            note: Some(crate::history::cleanup_summary(
-                                &details::entry_cleanup_record(entry),
-                            )),
+                            note: Some(row_note),
                             time: event_age(entry.timestamp_ms),
                             hover: vec![copy_action(ui, p, id, true)],
                             selected,
@@ -1045,6 +1050,9 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     }
     if let Some(model) = model_label(entry.model.as_deref(), entry.language.as_deref()) {
         facts.push((tr("Speech model"), model));
+    }
+    if let Some(vocab) = details::vocabulary_fact(entry.vocabulary_terms) {
+        facts.push((tr("Vocabulary"), vocab));
     }
     facts.push((
         tr("Date & time"),
@@ -1519,6 +1527,7 @@ mod tests {
                     model: None,
                     cleanup: None,
                     transcription_breakdown: None,
+                    vocabulary_terms: None,
                 })
                 .unwrap();
         }
@@ -1554,6 +1563,7 @@ mod tests {
                 model: None,
                 cleanup: None,
                 transcription_breakdown: None,
+                vocabulary_terms: None,
             })
             .unwrap();
         assert!(pane.poll(true, false, true, 40));

@@ -98,6 +98,7 @@ fn walkthrough(recover: bool) {
                     model: None,
                     cleanup: None,
                     transcription_breakdown: None,
+                    vocabulary_terms: None,
                 },
                 now - 4000 - (10 - i) * 65_000,
             )

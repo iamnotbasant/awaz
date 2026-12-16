@@ -340,6 +340,7 @@ mod tests {
             model: None,
             cleanup: None,
             transcription_breakdown: None,
+            vocabulary_terms: None,
         };
         let sent = history.record(draft()).unwrap();
         let unsent = history.record(draft()).unwrap();

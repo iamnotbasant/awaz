@@ -1266,6 +1266,9 @@ pub(super) const SCENES: &[Scene] = &[
     ("awaz-updates", scenes_awaz::updates),
     ("awaz-statistics", scenes_awaz::statistics),
     ("awaz-profile", scenes_awaz::profile),
+    ("awaz-vocabulary", scenes_awaz::vocabulary),
+    ("awaz-vocabulary-empty", scenes_awaz::vocabulary_empty),
+    ("awaz-history-vocabulary", scenes_awaz::history_vocabulary),
 ];
 
 /// The Annotate pane with captures `enabled`, a 3-day video retention, and

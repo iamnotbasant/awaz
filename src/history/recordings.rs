@@ -279,6 +279,7 @@ mod tests {
                 model: None,
                 cleanup: None,
                 transcription_breakdown: None,
+                vocabulary_terms: None,
             })
             .unwrap();
         assert!(

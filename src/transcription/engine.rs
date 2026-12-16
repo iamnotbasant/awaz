@@ -268,6 +268,9 @@ pub struct Transcribed {
     pub source: Source,
     /// Time from the finish request to the final text.
     pub finish_ms: u64,
+    /// Actual vocabulary terms count sent by remote providers that use
+    /// vocabulary (`Server`, `Gemini`, `GeminiLive`), or `None`.
+    pub vocabulary_terms: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1458,6 +1461,7 @@ impl Worker {
                         text,
                         source: Source::Stream,
                         finish_ms: started.elapsed().as_millis() as u64,
+                        vocabulary_terms: None,
                     })),
                     Err(_) if job.cancel.is_cancelled() => {
                         job.finish(Err("transcription was abandoned".into()));
@@ -1527,16 +1531,7 @@ impl Worker {
         // Remote provider (Server or Groq): the clip goes to the configured
         // remote provider instead of a local model (never fall back).
         if crate::server_transcription::is_remote_dictation() {
-            let language = crate::app_settings::transcription_selection().1.language;
-            let result =
-                crate::server_transcription::transcribe_remote_clip_samples_raw(&clip, &language)
-                    .map(|text| Transcribed {
-                        model: None,
-                        text: text.trim().to_string(),
-                        source,
-                        finish_ms: started.elapsed().as_millis() as u64,
-                    });
-            job.finish(result);
+            job.finish(pause_chunks::offline_remote(&clip, source, started));
             return;
         }
         let Some(model) = self.model() else {
@@ -1555,6 +1550,7 @@ impl Worker {
             text: text.trim().to_string(),
             source,
             finish_ms: started.elapsed().as_millis() as u64,
+            vocabulary_terms: None,
         });
         // An offline run may switch the model (macOS activates a selection).
         self.publish_slot();
@@ -1716,6 +1712,7 @@ mod tests {
             source: Source::Stream,
             finish_ms: 0,
             model: None,
+            vocabulary_terms: None,
         }));
         assert_eq!(dictation.wait().unwrap().source, Source::Stream);
         // The chunk waits to run after the stream.
@@ -2967,6 +2964,7 @@ mod tests {
                 source: Source::Offline,
                 finish_ms: 0,
                 model: None,
+                vocabulary_terms: None,
             }));
         });
         assert_eq!(pending.wait().unwrap().text, "late but fine");

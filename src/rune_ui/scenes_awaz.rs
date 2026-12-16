@@ -39,6 +39,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
             transcription_breakdown: None,
+            vocabulary_terms: None,
         },
         HistoryEntry {
             cancelled: false,
@@ -68,6 +69,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
             transcription_breakdown: None,
+            vocabulary_terms: None,
         },
         HistoryEntry {
             cancelled: false,
@@ -97,6 +99,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
                 prompt_text: Some(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT.to_owned()),
             }),
             transcription_breakdown: None,
+            vocabulary_terms: None,
         },
     ]
 }
@@ -213,6 +216,7 @@ pub(super) fn history_streaming(ui: &mut Ui) {
                 detailed: true,
             },
         ),
+        vocabulary_terms: None,
     }];
     entries.extend(sample_entries());
     ui.history.entries = entries;
@@ -277,4 +281,124 @@ pub(super) fn profile(ui: &mut Ui) {
         backtrace: String::new(),
         acknowledged: false,
     });
+}
+
+/// Vocabulary modal on Gemini Live with example names (`Basant Kumar`,
+/// `Dhadhariya`, `Awaz`, `Morphe`) — fixture only, never seeded into settings.
+pub(super) fn vocabulary(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::General;
+    ui.settings
+        .set_dictation_provider(DictationProvider::GeminiLive);
+    let mut entries = Vec::new();
+    for (term, sounds_like) in [
+        ("Basant Kumar", "basav kumar"),
+        ("Dhadhariya", "dadariya"),
+        ("Awaz", "aawaz"),
+        ("Morphe", "morphy"),
+    ] {
+        let _ = crate::dictation::vocabulary::add(
+            &mut entries,
+            term,
+            &crate::dictation::vocabulary::parse_sounds_like(sounds_like),
+        );
+    }
+    ui.settings.vocabulary = entries;
+    ui.vocabulary = super::vocabulary::VocabularyEditor::new(&ui.settings.vocabulary);
+    super::vocabulary::open(ui);
+    super::vocabulary::blur(ui);
+}
+
+/// Vocabulary modal when empty: shows the hint text and bulk-add box.
+pub(super) fn vocabulary_empty(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::General;
+    ui.settings
+        .set_dictation_provider(DictationProvider::GeminiLive);
+    ui.settings.vocabulary.clear();
+    ui.vocabulary = super::vocabulary::VocabularyEditor::new(&[]);
+    super::vocabulary::open(ui);
+}
+
+/// History detail showing `Vocabulary: 4 words`, `Vocabulary: not used`, and
+/// a legacy entry with nothing recorded.
+pub(super) fn history_vocabulary(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::History;
+    let now = now_ms();
+    let full_prompt = crate::server_transcription::build_cleanup_prompt(
+        crate::custom_transcription::CLEANUP_SYSTEM_PROMPT,
+        &[
+            "Basant Kumar".into(),
+            "Dhadhariya".into(),
+            "Awaz".into(),
+            "Morphe".into(),
+        ],
+    );
+    let mut entries = vec![
+        HistoryEntry {
+            cancelled: false,
+            id: 203,
+            timestamp_ms: now.saturating_sub(60_000),
+            kind: HistoryKind::Dictation,
+            application: Some("Notes".into()),
+            raw_text: "मेरा नाम बसंत कुमार है और मैं धधारिया से आवाज़ और मॉर्फी टेस्ट कर रहा हूँ".into(),
+            final_text: "Mera naam Basant Kumar hai aur main Dhadhariya se Awaz aur Morphe test kar raha hoon.".into(),
+            processing: None,
+            audio_ms: 4_800,
+            inference_ms: 420,
+            total_ms: 1_250,
+            recording_bytes: 0,
+            model: Some(crate::gemini_live_transcription::MODEL_LABEL.to_owned()),
+            error: None,
+            language: Some("hi".into()),
+            text_ms: None,
+            versions: Vec::new(),
+            cleanup: Some(CleanupRecord {
+                kind: CleanupOutcomeKind::Cleaned,
+                provider: Some("Gemini".into()),
+                error: None,
+                duration_ms: Some(810),
+                word_changes: Some(15),
+                prompt_label: Some(crate::history::DEFAULT_CLEANUP_PROMPT_LABEL.to_owned()),
+                prompt_text: Some(full_prompt),
+            }),
+            transcription_breakdown: None,
+            vocabulary_terms: Some(4),
+        },
+        HistoryEntry {
+            cancelled: false,
+            id: 202,
+            timestamp_ms: now.saturating_sub(3_600_000),
+            kind: HistoryKind::Dictation,
+            application: Some("Slack".into()),
+            raw_text: "kal subah meeting rakhte hain".into(),
+            final_text: "Kal subah meeting rakhte hain.".into(),
+            processing: None,
+            audio_ms: 2_400,
+            inference_ms: 310,
+            total_ms: 520,
+            recording_bytes: 0,
+            model: Some(crate::server_transcription::MODEL_LABEL.to_owned()),
+            error: None,
+            language: Some("hi".into()),
+            text_ms: None,
+            versions: Vec::new(),
+            cleanup: Some(CleanupRecord {
+                kind: CleanupOutcomeKind::Off,
+                provider: None,
+                error: None,
+                duration_ms: None,
+                word_changes: None,
+                prompt_label: None,
+                prompt_text: None,
+            }),
+            transcription_breakdown: None,
+            vocabulary_terms: Some(0),
+        },
+    ];
+    entries.extend(sample_entries());
+    ui.history.entries = entries;
+    ui.history.selected = Some(203);
+    ui.history.details_expanded = true;
 }

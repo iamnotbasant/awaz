@@ -1860,6 +1860,7 @@ fn history_delete_confirmation_stops_when_the_pane_moves_on() {
                 model: None,
                 cleanup: None,
                 transcription_breakdown: None,
+                vocabulary_terms: None,
             })
             .unwrap()
             .unwrap()
@@ -2818,6 +2819,7 @@ fn history_search_without_matches_says_so() {
             model: None,
             cleanup: None,
             transcription_breakdown: None,
+            vocabulary_terms: None,
         })
         .unwrap();
     let mut rt = runtime("history-empty", true, PANE_SIZE);
@@ -2912,6 +2914,7 @@ fn transcribe_again_shows_only_with_its_lab_and_replace_updates_the_entry() {
         model: Some("Parakeet v3".into()),
         cleanup: None,
         transcription_breakdown: None,
+        vocabulary_terms: None,
     };
     let plain = history.record(draft(None)).unwrap().unwrap();
     let id = history
@@ -3025,6 +3028,7 @@ fn copy_audio_shows_only_with_its_lab_and_keep_recordings() {
             model: Some("Parakeet v3".into()),
             cleanup: None,
             transcription_breakdown: None,
+            vocabulary_terms: None,
         })
         .unwrap()
         .unwrap();
@@ -3759,6 +3763,7 @@ fn the_wheel_scrolls_a_long_term_list() {
     rt.state.vocabulary = super::vocabulary::VocabularyEditor::new(&rt.state.settings.vocabulary);
     rt.invalidate();
     settle(&mut rt);
+    scroll_into_view(&mut rt, "vocabulary-control", "scroll");
     tap(&mut rt, "vocabulary-control");
     settle(&mut rt);
     let first = |rt: &Runtime<Ui>| element(rt, "term0").rect[1];

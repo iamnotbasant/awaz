@@ -232,6 +232,7 @@ mod tests {
                     model: None,
                     cleanup: None,
                     transcription_breakdown: None,
+                    vocabulary_terms: None,
                 },
                 11,
             )
@@ -299,6 +300,7 @@ mod tests {
                         model: None,
                         cleanup: None,
                         transcription_breakdown: None,
+                        vocabulary_terms: None,
                     },
                     1_000 + i,
                 )
@@ -351,6 +353,7 @@ mod tests {
                     model: None,
                     cleanup: None,
                     transcription_breakdown: None,
+                    vocabulary_terms: None,
                 },
                 20,
             )

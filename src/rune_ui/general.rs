@@ -240,14 +240,16 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         .into(),
     );
     rows.push(super::ai_cleanup::general_status_row(ui, p));
-    let vocabulary_note = super::vocabulary::unused_note(ui);
+    let vocabulary_note = super::vocabulary::unused_note(ui).unwrap_or_else(|| {
+        tr("Names and words Awaz should spell right (people, places, apps)").to_owned()
+    });
     rows.push(
         icon_row(
             p,
             "vocabulary",
             &BOOK,
             tr("Vocabulary"),
-            vocabulary_note.as_deref(),
+            Some(vocabulary_note.as_str()),
             value_button(
                 p,
                 "vocabulary-control",

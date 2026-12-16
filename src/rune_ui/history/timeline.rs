@@ -134,6 +134,9 @@ pub(super) fn lifecycle_steps(
             };
             extra.push((String::new(), breakdown));
         }
+        if let Some(vocab_note) = super::details::vocabulary_note(entry.vocabulary_terms) {
+            extra.push((String::new(), vocab_note));
+        }
         LifecycleStep {
             title: tr("Transcription done").to_owned(),
             meta: if entry.inference_ms > 0 {
@@ -440,6 +443,7 @@ mod tests {
                 prompt_text: Some("Fix punctuation.".into()),
             }),
             transcription_breakdown: None,
+            vocabulary_terms: None,
         }
     }
 
@@ -627,5 +631,37 @@ mod tests {
         assert_eq!(steps[3].status, StepStatus::Pending);
         assert_eq!(steps[3].meta, "—");
         assert_eq!(steps[3].detail, "Cleanup off");
+    }
+
+    #[test]
+    fn timeline_shows_vocabulary_note_only_when_recorded() {
+        english();
+        let mut entry = sample_entry();
+        entry.vocabulary_terms = Some(4);
+        let steps = lifecycle_steps(&entry, None, false);
+        assert!(
+            steps[2]
+                .extra
+                .iter()
+                .any(|(_, line)| line == "Vocabulary: 4 words")
+        );
+
+        entry.vocabulary_terms = Some(0);
+        let steps = lifecycle_steps(&entry, None, false);
+        assert!(
+            steps[2]
+                .extra
+                .iter()
+                .any(|(_, line)| line == "Vocabulary: not used")
+        );
+
+        entry.vocabulary_terms = None;
+        let steps = lifecycle_steps(&entry, None, false);
+        assert!(
+            !steps[2]
+                .extra
+                .iter()
+                .any(|(_, line)| line.contains("Vocabulary"))
+        );
     }
 }

@@ -166,6 +166,7 @@ impl super::History {
                 model: None,
                 cleanup: None,
                 transcription_breakdown: None,
+                vocabulary_terms: None,
             },
             super::now_ms(),
             true,

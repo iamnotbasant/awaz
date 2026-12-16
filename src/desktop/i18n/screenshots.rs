@@ -59,6 +59,7 @@ pub(super) fn entries(
             super::rise_and_fall::FRENCH,
             super::server::FRENCH,
             super::awaz::FRENCH,
+            super::awaz_15::FRENCH,
         ],
         Language::Portuguese => &[
             PORTUGUESE,
@@ -96,6 +97,7 @@ pub(super) fn entries(
             super::rise_and_fall::PORTUGUESE,
             super::server::PORTUGUESE,
             super::awaz::PORTUGUESE,
+            super::awaz_15::PORTUGUESE,
         ],
         Language::Russian => &[
             RUSSIAN,
@@ -133,6 +135,7 @@ pub(super) fn entries(
             super::rise_and_fall::RUSSIAN,
             super::server::RUSSIAN,
             super::awaz::RUSSIAN,
+            super::awaz_15::RUSSIAN,
         ],
         Language::Hungarian => &[
             HUNGARIAN,
@@ -170,6 +173,7 @@ pub(super) fn entries(
             super::rise_and_fall::HUNGARIAN,
             super::server::HUNGARIAN,
             super::awaz::HUNGARIAN,
+            super::awaz_15::HUNGARIAN,
         ],
         Language::Turkish => &[
             TURKISH,
@@ -207,6 +211,7 @@ pub(super) fn entries(
             super::rise_and_fall::TURKISH,
             super::server::TURKISH,
             super::awaz::TURKISH,
+            super::awaz_15::TURKISH,
         ],
     };
 

@@ -396,3 +396,127 @@ fn default_cleanup_prompt_allows_contextual_asr_fixes_and_stays_short() {
         378
     );
 }
+
+#[test]
+fn contains_devanagari_detects_devanagari_and_passes_roman_hinglish() {
+    assert!(contains_devanagari("मेरा नाम बसंत कुमार है"));
+    assert!(contains_devanagari("Hello मेरा नाम Basant है"));
+    assert!(!contains_devanagari("mera naam Basant Kumar hai"));
+    assert!(!contains_devanagari(
+        "Main Dhadhariya se Awaz test kar raha hoon."
+    ));
+    assert!(!contains_devanagari(""));
+}
+
+#[test]
+fn devanagari_guard_accepts_roman_retry_result() {
+    let mut calls = Vec::new();
+    let result = polish_with_devanagari_guard(
+        "मेरा नाम बसंत कुमार है",
+        "initial prompt",
+        "transliterate prompt",
+        |text, prompt| {
+            calls.push((text.to_owned(), prompt.to_owned()));
+            if prompt == "initial prompt" {
+                Ok("मेरा नाम Basant Kumar है।".to_owned())
+            } else {
+                Ok("Mera naam Basant Kumar hai.".to_owned())
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(result, "Mera naam Basant Kumar hai.");
+    assert!(!contains_devanagari(&result));
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].0, "मेरा नाम Basant Kumar है।");
+    assert_eq!(calls[1].1, "transliterate prompt");
+}
+
+#[test]
+fn devanagari_guard_keeps_first_text_on_devanagari_or_retry_error() {
+    // Retry still contains Devanagari -> keeps first cleaned text.
+    let still_devanagari = polish_with_devanagari_guard("raw", "init", "translit", |_, prompt| {
+        if prompt == "init" {
+            Ok("First: मेरा नाम".to_owned())
+        } else {
+            Ok("Still: मेरा".to_owned())
+        }
+    })
+    .unwrap();
+    assert_eq!(still_devanagari, "First: मेरा नाम");
+
+    // Retry errors -> keeps first cleaned text (fail open, never lose text).
+    let retry_err = polish_with_devanagari_guard("raw", "init", "translit", |_, prompt| {
+        if prompt == "init" {
+            Ok("First: मेरा नाम".to_owned())
+        } else {
+            Err("HTTP 503".to_owned())
+        }
+    })
+    .unwrap();
+    assert_eq!(retry_err, "First: मेरा नाम");
+
+    // Initial Roman Hinglish output makes only one call.
+    let mut count = 0usize;
+    let roman_ok = polish_with_devanagari_guard("raw", "init", "translit", |_, _| {
+        count += 1;
+        Ok("Mera naam Basant Kumar hai.".to_owned())
+    })
+    .unwrap();
+    assert_eq!(roman_ok, "Mera naam Basant Kumar hai.");
+    assert_eq!(count, 1);
+}
+
+#[test]
+fn build_cleanup_prompt_preserves_edited_base_and_appends_vocab_and_hinglish_rule() {
+    let vocab = vec!["Basant Kumar".to_owned(), "Dhadhariya".to_owned()];
+    let custom_base = "Keep casual tone and short sentences.";
+    let full = build_cleanup_prompt(custom_base, &vocab);
+    assert!(full.starts_with(custom_base));
+    assert!(full.contains("Roman Hinglish"));
+    assert!(full.contains("never Devanagari"));
+    assert!(full.contains("transliterate"));
+    assert!(full.contains("mera naam Basant Kumar hai"));
+    assert!(full.contains("Basant Kumar, Dhadhariya"));
+
+    let mut settings = ServerSettings {
+        cleanup_enabled: true,
+        cleanup_provider: CleanupProvider::Gemini,
+        cleanup_prompt: Some(format!("  {custom_base}  ")),
+        ..ServerSettings::default()
+    };
+    let creds = ServerCredentials::default();
+    let outcome = maybe_polish_detailed_with(
+        &settings,
+        &creds,
+        "mera naam basav kumar hai".to_owned(),
+        &vocab,
+        |provider, _text, prompt| {
+            assert_eq!(provider, CleanupProvider::Gemini);
+            assert!(prompt.starts_with(custom_base));
+            assert!(prompt.contains("Basant Kumar, Dhadhariya"));
+            Ok("Mera naam Basant Kumar hai.".to_owned())
+        },
+    );
+    assert_eq!(outcome.text, "Mera naam Basant Kumar hai.");
+    assert!(!contains_devanagari(&outcome.text));
+    assert_eq!(outcome.vocabulary_terms, Some(2));
+    assert_eq!(
+        outcome.record.prompt_label.as_deref(),
+        Some("Custom cleanup prompt")
+    );
+    assert_eq!(outcome.record.prompt_text.as_deref(), Some(full.as_str()));
+
+    // Cleanup Off respects Off and invokes no provider.
+    settings.cleanup_provider = CleanupProvider::Off;
+    let off = maybe_polish_detailed_with(
+        &settings,
+        &creds,
+        "मेरा नाम".to_owned(),
+        &vocab,
+        |_, _, _| panic!("cleanup Off must not call provider"),
+    );
+    assert_eq!(off.text, "मेरा नाम");
+    assert_eq!(off.vocabulary_terms, None);
+    assert_eq!(off.record.kind, crate::history::CleanupOutcomeKind::Off);
+}

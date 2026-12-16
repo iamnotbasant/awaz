@@ -140,6 +140,7 @@ mod tests {
             model: Some("Parakeet v3".into()),
             cleanup: None,
             transcription_breakdown: None,
+            vocabulary_terms: None,
         }
     }
 

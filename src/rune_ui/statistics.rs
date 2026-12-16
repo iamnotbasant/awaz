@@ -339,6 +339,7 @@ mod tests {
                 prompt_text: None,
             }),
             transcription_breakdown: None,
+            vocabulary_terms: None,
         }
     }
 

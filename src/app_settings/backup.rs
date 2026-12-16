@@ -49,4 +49,31 @@ mod tests {
             "an imported backup keeps a smuggled key"
         );
     }
+
+    #[test]
+    fn vocabulary_round_trips_in_backup_and_no_key_appears() {
+        let mut settings = AppSettings::default();
+        settings.vocabulary = vec![
+            crate::dictation::vocabulary::VocabularyEntry {
+                term: "Basant Kumar".into(),
+                sounds_like: vec!["basav kumar".into()],
+            },
+            crate::dictation::vocabulary::VocabularyEntry {
+                term: "Dhadhariya".into(),
+                sounds_like: Vec::new(),
+            },
+        ];
+        let json = export_json(&settings).expect("settings with vocabulary export");
+        assert!(json.contains("Basant Kumar"));
+        assert!(json.contains("basav kumar"));
+        assert!(json.contains("Dhadhariya"));
+        assert!(!json.contains("\"api_key\""));
+        assert!(!json.contains("\"jev_api_key\": \""));
+        assert!(!json.contains("gemini_api_key"));
+        assert!(!json.contains("groq_api_key"));
+        assert!(!json.contains("sarvam_api_key"));
+        assert!(!json.contains("access_key"));
+        let imported = import_json(&json).expect("backup with vocabulary imports");
+        assert_eq!(imported.vocabulary, settings.vocabulary);
+    }
 }

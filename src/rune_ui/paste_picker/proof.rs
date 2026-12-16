@@ -156,6 +156,7 @@ fn a_held_shortcut_browses_real_rows_and_clicks_choose_the_original_item() {
                 model: None,
                 cleanup: None,
                 transcription_breakdown: None,
+                vocabulary_terms: None,
             },
             120_000,
         )

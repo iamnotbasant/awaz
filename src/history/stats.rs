@@ -372,6 +372,7 @@ mod tests {
             versions: Vec::new(),
             cleanup: None,
             transcription_breakdown: None,
+            vocabulary_terms: None,
         }
     }
 
@@ -702,6 +703,7 @@ mod tests {
             error: None,
             cleanup: None,
             transcription_breakdown: None,
+            vocabulary_terms: None,
         };
         store.record(draft("old words"), 1_000).unwrap();
         for _ in 0..(crate::history::MAX_SEARCH_RESULTS + 5) {
