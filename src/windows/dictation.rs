@@ -27,6 +27,7 @@ use crate::windows::paste::WindowsPaster;
 mod finish;
 mod output;
 mod phase;
+mod realtime;
 mod shortcuts;
 
 use finish::submit_capture;
@@ -87,6 +88,8 @@ struct Job {
     /// The window in front when the capture started, where a paste returns
     /// when the desktop or a taskbar is in front instead.
     return_to: Option<crate::windows::paste::CaptureWindow>,
+    /// Real-time typing handle for streaming Server-mode captures.
+    realtime_typing: Option<realtime::RealtimeTypingHandle>,
 }
 
 enum OutputJob {
@@ -141,6 +144,8 @@ pub struct WindowsDictationConfig {
     /// Silence auto-stop: how long a dictation may sit silent before it
     /// ends itself and transcribes (OFF by default).
     pub silence_auto_stop: crate::app_settings::SilenceAutoStop,
+    /// Real-time typing: type streaming Server-mode segments while speaking.
+    pub realtime_typing: bool,
     pub feedback_volume: u8,
     pub sound_theme: crate::feedback::SoundSet,
     pub history: Option<crate::history::History>,
@@ -210,6 +215,7 @@ impl WindowsDictationConfig {
             while_dictating: settings.recording_audio_behavior,
             release_microphone_while_idle: settings.release_microphone_while_idle,
             silence_auto_stop: settings.silence_auto_stop,
+            realtime_typing: settings.realtime_typing,
             feedback_volume: if settings.sound_effects {
                 (settings.sound_effect_volume.clamp(0.0, 1.0) * 100.0).round() as u8
             } else {
@@ -257,6 +263,7 @@ pub fn run(
         while_dictating,
         release_microphone_while_idle,
         silence_auto_stop,
+        realtime_typing,
         feedback_volume,
         sound_theme,
         history,
@@ -288,6 +295,7 @@ pub fn run(
     // when its setting changes while idle.
     let mut silence_setting = silence_auto_stop;
     let mut silence = crate::dictation::silence_auto_stop::SilenceAutoStop::new(silence_setting);
+    let mut realtime_typing_enabled = realtime_typing;
     // Labs › Keep mic open after dictating: a finished capture's
     // microphone stays open for its window before release.
     let mut linger = MicrophoneLinger::default();
@@ -470,6 +478,7 @@ pub fn run(
                 silence =
                     crate::dictation::silence_auto_stop::SilenceAutoStop::new(silence_setting);
             }
+            realtime_typing_enabled = next_config.realtime_typing;
             if next_config.device != device
                 || next_config.release_microphone_while_idle != release_while_idle
             {
@@ -574,6 +583,7 @@ pub fn run(
                 by_shortcut,
                 stop_phrase,
                 return_to,
+                realtime_typing,
             }) = phase.take_finishing()
             else {
                 unreachable!("checked above");
@@ -592,6 +602,7 @@ pub fn run(
                 context,
                 stop_phrase,
                 return_to,
+                realtime_typing,
             )?;
             if submitted.digital_silence
                 && reopen_silent_stream(
@@ -858,6 +869,7 @@ pub fn run(
                         // its words, which the job removes.
                         stop_phrase: finish_phrase,
                         return_to: active.return_to,
+                        realtime_typing: active.realtime_typing.take(),
                         context: if capture.would_transcribe(occurred_at) {
                             crate::windows::context::begin_capture(
                                 !active.flavour.raw()
@@ -1110,6 +1122,20 @@ pub fn run(
                     // the stream starts with the backlog once the hold counts.
                     if active.feedback_started {
                         capture.begin_stream(&engine);
+                        if !active.tried_realtime_typing {
+                            active.tried_realtime_typing = true;
+                            if realtime_typing_enabled
+                                && crate::server_transcription::is_server_dictation()
+                                && let Some(session_id) = capture.pause_chunk_session_id()
+                                && let Some(target_window) = active.return_to
+                            {
+                                active.realtime_typing = realtime::RealtimeTypingHandle::start(
+                                    session_id,
+                                    target_window,
+                                    hotkey.activity.clone(),
+                                );
+                            }
+                        }
                     }
                     if let Some(partial) = capture.report_live_text()
                         && crate::labs::stop_phrase()

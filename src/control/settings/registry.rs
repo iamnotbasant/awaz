@@ -406,6 +406,11 @@ pub(super) const KEYS: &[Key] = &[
         "Stop a dictation after this much silence, then transcribe at once; off by default",
     ),
     key(
+        "realtime_typing",
+        Kind::Bool,
+        "Type each streaming segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)",
+    ),
+    key(
         "typing_wpm",
         Kind::Integer { min: 10, max: 200 },
         "Words a minute you type, which Dictation stats compares against your dictations to show the time saved; 40 by default",
@@ -1046,8 +1051,16 @@ pub(super) const KEYS: &[Key] = &[
     ),
     key(
         "server.provider",
-        Kind::Choice(&["local", "server", "groq", "gemini", "whisper", "custom"]),
-        "Dictation speech provider: local, server (Sarvam Saaras v4), groq (Whisper), gemini (Gemini API), whisper (Groq Whisper), or custom (a user-added connector) (Windows)",
+        Kind::Choice(&[
+            "local",
+            "server",
+            "groq",
+            "gemini",
+            "gemini_live",
+            "whisper",
+            "custom",
+        ]),
+        "Dictation speech provider: local, server (Sarvam Saaras v4), groq (Whisper), gemini (Gemini API), gemini_live (Gemini 4 Live WebSocket), whisper (Groq Whisper), or custom (a user-added connector) (Windows)",
     ),
     key(
         "server.address",
@@ -1073,6 +1086,11 @@ pub(super) const KEYS: &[Key] = &[
         "server.gemini_added",
         Kind::Bool,
         "Whether the Gemini provider card is shown in Models (Windows)",
+    ),
+    key(
+        "server.gemini_live_added",
+        Kind::Bool,
+        "Whether the Gemini 4 Live provider card is shown in Models (Windows)",
     ),
     key(
         "server.whisper_added",

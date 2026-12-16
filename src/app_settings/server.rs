@@ -13,21 +13,24 @@ pub enum DictationProvider {
     Local = 0,
     Server = 1,
     Groq = 2,
-    /// Gemini API dictation (`gemini-2.5-flash`, direct, no Awaz server).
+    /// Gemini API dictation (`gemini-transcribe-1`, direct, no Awaz server).
     Gemini = 3,
     /// Whisper dictation via the Groq Whisper API (same key/model as Groq).
     Whisper = 4,
     /// A user-added custom connector (`custom_provider_id` names it).
     Custom = 5,
+    /// Gemini 4 Live WebSocket dictation (`gemini-4-live`, direct, no Awaz server).
+    GeminiLive = 6,
 }
 
 impl DictationProvider {
     #[cfg(test)]
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Local,
         Self::Server,
         Self::Groq,
         Self::Gemini,
+        Self::GeminiLive,
         Self::Whisper,
         Self::Custom,
     ];
@@ -238,6 +241,7 @@ pub struct ServerSettings {
     pub groq_model: GroqModel,
     pub groq_added: bool,
     pub gemini_added: bool,
+    pub gemini_live_added: bool,
     pub whisper_added: bool,
     pub cleanup_provider: CleanupProvider,
     pub cleanup_enabled: bool,
@@ -284,6 +288,9 @@ impl super::AppSettings {
         }
         if provider == DictationProvider::Gemini {
             self.server.gemini_added = true;
+        }
+        if provider == DictationProvider::GeminiLive {
+            self.server.gemini_live_added = true;
         }
         if provider == DictationProvider::Whisper {
             self.server.whisper_added = true;

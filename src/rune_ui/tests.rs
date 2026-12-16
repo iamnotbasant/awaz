@@ -920,6 +920,35 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     );
     assert!(!rt.state.settings.labs.server_mode);
 
+    // Add model also adds Gemini 4 Live: reuses the Gemini key (no second key
+    // field), shows free-tier note and Check connection.
+    tap(&mut rt, "add-model-button");
+    assert!(rt.state.is_modal(Modal::AddModel));
+    tap(&mut rt, "add-provider-gemini-live");
+    assert!(!rt.state.is_modal(Modal::AddModel));
+    assert!(
+        rt.find("model-card-gemini-live").is_some(),
+        "Gemini 4 Live card added"
+    );
+    assert!(
+        rt.find("gemini-live-key-note").is_some(),
+        "Gemini 4 Live notes shared Gemini key"
+    );
+    assert!(
+        rt.find("gemini-live-free-tier").is_some(),
+        "Gemini 4 Live shows free-tier note"
+    );
+    assert!(
+        rt.find("gemini-live-check-button").is_some(),
+        "Gemini 4 Live check button shows"
+    );
+    tap(&mut rt, "model-card-gemini-live-select");
+    assert_eq!(
+        rt.state.settings.effective_dictation_provider(),
+        crate::app_settings::DictationProvider::GeminiLive
+    );
+    assert!(!rt.state.settings.labs.server_mode);
+
     // And Whisper: its own card reusing the Groq key and model.
     tap(&mut rt, "add-model-button");
     assert!(rt.state.is_modal(Modal::AddModel));
@@ -1071,6 +1100,10 @@ fn picker_offers_the_server_as_an_online_model() {
         "Online server entry shows"
     );
     assert!(rt.find("online-groq").is_some(), "Online Groq entry shows");
+    assert!(
+        rt.find("online-gemini-live").is_some(),
+        "Online Gemini 4 Live entry shows"
+    );
     assert!(
         rt.find("online-server-use").is_some(),
         "Online entry offers Use"

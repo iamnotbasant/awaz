@@ -40,6 +40,8 @@ pub(crate) mod paste_target;
 pub(crate) mod processor;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod prompt_rewrite;
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+pub(crate) mod realtime_typing;
 mod release_tail;
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) mod screen_vocabulary;
@@ -1418,6 +1420,15 @@ impl DictationCapture {
         recording.show_live_text = recording.stream.is_some()
             && (crate::labs::live_text() || crate::dictation::live_text::board_demanded());
         recording.feed_stream();
+    }
+
+    /// Session id of the active pause-chunk pre-encoder, when attached.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub fn pause_chunk_session_id(&self) -> Option<u64> {
+        self.recording
+            .as_ref()
+            .and_then(|recording| recording.pause_chunks.as_deref())
+            .map(PauseChunks::session_id)
     }
 
     /// Whether the active recording has reached [`MAX_RECORDING_SAMPLES`].

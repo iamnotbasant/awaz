@@ -8,7 +8,7 @@ use crate::app_settings::SilenceAutoStop;
 use crate::desktop::i18n::tr;
 use crate::rune_ui::Ui;
 use crate::rune_ui::controls::{CardRow, Paint, icon_toggle_row};
-use crate::rune_ui::icons::{MIC, TIMER};
+use crate::rune_ui::icons::{KEYBOARD, MIC, TIMER};
 
 use super::pick_row;
 
@@ -48,6 +48,26 @@ pub(super) fn floating_mic_row(ui: &Ui, p: Paint) -> CardRow {
         |ui: &mut Ui| {
             let enabled = !ui.settings.floating_mic_hud;
             ui.update(|settings| settings.floating_mic_hud = enabled);
+        },
+    )
+    .into()
+}
+
+/// Output › Real-time typing: type each streaming Server-mode segment into the
+/// focused app while speaking, then refine it after cleanup.
+pub(super) fn realtime_typing_row(ui: &Ui, p: Paint) -> CardRow {
+    icon_toggle_row(
+        p,
+        "realtime-typing",
+        &KEYBOARD,
+        tr("Real-time typing"),
+        Some(tr(
+            "Type each spoken segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)",
+        )),
+        ui.settings.realtime_typing,
+        |ui: &mut Ui| {
+            let enabled = !ui.settings.realtime_typing;
+            ui.update(|settings| settings.realtime_typing = enabled);
         },
     )
     .into()

@@ -336,9 +336,18 @@ struct ChatReplyMessage {
     content: Option<String>,
 }
 
-/// The cleanup system prompt, shared with the built-in providers: fix
-/// punctuation and formatting only, never change the words.
-pub(crate) const CLEANUP_SYSTEM_PROMPT: &str = "Fix punctuation, capitalization, and formatting of the transcript below. Do not change, add, or remove words, and do not add explanations. Return only the cleaned transcript.";
+/// Default smart cleanup prompt shared across providers when the user has not
+/// edited their own prompt: fixes obvious recognition/name errors from
+/// context, keeps Hinglish in Roman script, trims fillers and trailing
+/// incomplete fragments, and preserves meaning/voice without inventing words.
+pub(crate) const CLEANUP_SYSTEM_PROMPT: &str = "Clean this dictated transcript: fix punctuation, capitalization, and obvious speech-to-text or name errors from context. Keep Hinglish in Roman script, remove fillers and trailing incomplete fragments, and preserve the speaker's meaning and voice without inventing words. Return only the cleaned text.";
+
+/// Caps cleanup output tokens tightly to input length so providers stop quickly
+/// without truncating legitimate rewrites.
+pub(crate) fn cleanup_max_tokens(raw: &str) -> u32 {
+    let estimated = raw.len().saturating_div(2).saturating_add(128);
+    estimated.clamp(128, 4096) as u32
+}
 
 #[derive(Deserialize)]
 struct TranscribeResponse {
@@ -498,31 +507,52 @@ pub(crate) fn polish_with_custom_detailed(
                 content: raw,
             },
         ],
-        temperature: 0.2,
-        max_tokens: None,
+        temperature: 0.0,
+        max_tokens: Some(cleanup_max_tokens(raw)),
     };
-    let mut response = custom_agent(&url, Duration::from_secs(45))
-        .post(&url)
-        .header("Authorization", format!("Bearer {}", key.trim()))
-        .send_json(&payload)
-        .map_err(|error| crate::net::unreachable(&url, &error))?;
+    let auth = format!("Bearer {}", key.trim());
+    let cleaned = crate::server_transcription::retry_cleanup_once(
+        || polish_custom_once(&url, &auth, &payload),
+        std::thread::sleep,
+    )?;
+    record_custom_usage(&connector.id, 0, 1);
+    Ok(cleaned)
+}
+
+fn polish_custom_once(
+    url: &str,
+    auth: &str,
+    payload: &ChatRequest<'_>,
+) -> Result<String, crate::server_transcription::CleanupAttempt> {
+    use crate::server_transcription::CleanupAttempt;
+
+    let mut response = custom_agent(url, Duration::from_secs(20))
+        .post(url)
+        .header("Authorization", auth)
+        .send_json(payload)
+        .map_err(|error| CleanupAttempt::Retryable(crate::net::unreachable(url, &error)))?;
     let status = response.status();
     let body = response.body_mut().read_to_string().unwrap_or_default();
     if status != StatusCode::OK {
-        return Err(format!("Connector returned HTTP {}", status.as_u16()));
+        let message = format!("Connector returned HTTP {}", status.as_u16());
+        return Err(if matches!(status.as_u16(), 429 | 500..=599) {
+            CleanupAttempt::Retryable(message)
+        } else {
+            CleanupAttempt::Fatal(message)
+        });
     }
     let parsed = serde_json::from_str::<ChatResponse>(&body)
-        .map_err(|_| "Invalid connector cleanup response".to_owned())?;
-    let cleaned = parsed
+        .map_err(|_| CleanupAttempt::Retryable("Invalid connector cleanup response".to_owned()))?;
+    parsed
         .choices
         .into_iter()
         .filter_map(|choice| choice.message.content)
         .next()
         .map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
-        .ok_or_else(|| "Connector returned an empty cleanup response".to_owned())?;
-    record_custom_usage(&connector.id, 0, 1);
-    Ok(cleaned)
+        .ok_or_else(|| {
+            CleanupAttempt::Retryable("Connector returned an empty cleanup response".to_owned())
+        })
 }
 
 /// The saved key for a connector (empty when none is saved). Kept here so

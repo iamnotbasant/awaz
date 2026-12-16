@@ -487,6 +487,16 @@ pub(super) fn choose_gemini(ui: &mut Ui) {
     close(ui);
 }
 
+/// Picks Gemini 4 Live in the Online section: Dictation mode becomes
+/// GeminiLive and the picker closes.
+pub(super) fn choose_gemini_live(ui: &mut Ui) {
+    ui.picker.clear_deletion();
+    ui.update(|settings| {
+        settings.set_dictation_provider(crate::app_settings::DictationProvider::GeminiLive);
+    });
+    close(ui);
+}
+
 /// Picks Whisper in the Online section: Dictation mode becomes Whisper and
 /// the picker closes.
 pub(super) fn choose_whisper(ui: &mut Ui) {
@@ -541,7 +551,7 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
             .key(row_key)
             .role("listitem")
             .label(title)
-            .py(12.0)
+            .py(6.0)
             .gap(16.0)
             .center_y()
             .child(copy)
@@ -572,10 +582,18 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
         .child(row_entry(
             "online-gemini",
             "online-gemini-use",
-            tr("Gemini — gemini-2.5-flash"),
+            tr("Gemini — gemini-transcribe-1"),
             tr("No download — dictation runs on Gemini"),
             provider == crate::app_settings::DictationProvider::Gemini,
             choose_gemini,
+        ))
+        .child(row_entry(
+            "online-gemini-live",
+            "online-gemini-live-use",
+            tr("Gemini 4 Live — gemini-4-live"),
+            tr("No download — dictation runs on Gemini 4 Live"),
+            provider == crate::app_settings::DictationProvider::GeminiLive,
+            choose_gemini_live,
         ))
         .child(row_entry(
             "online-whisper",

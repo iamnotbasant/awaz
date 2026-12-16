@@ -189,6 +189,10 @@ impl PauseChunks {
         })
     }
 
+    pub(crate) fn session_id(&self) -> u64 {
+        self.id
+    }
+
     #[cfg(test)]
     pub(crate) fn submitted_chunks(&self) -> usize {
         self.submitted
@@ -405,8 +409,13 @@ fn submit_remote_chunk(
     let in_flight = chunk.in_flight.clone();
     for piece in pieces {
         let covered = piece.len();
+        let seq = entry.remote.len();
         entry.covered_samples += covered;
         let slot = streaming::spawn_segment_job(
+            streaming::SegmentId {
+                session: chunk.session,
+                seq,
+            },
             piece,
             language.clone(),
             keyterms.clone(),

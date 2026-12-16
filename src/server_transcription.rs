@@ -240,6 +240,9 @@ pub(crate) fn remote_model_label() -> Option<String> {
         DictationProvider::Gemini if crate::gemini_transcription::is_configured() => {
             Some(crate::gemini_transcription::model_label().to_owned())
         }
+        DictationProvider::GeminiLive if crate::gemini_live_transcription::is_configured() => {
+            Some(crate::gemini_live_transcription::model_label().to_owned())
+        }
         DictationProvider::Whisper if crate::groq_transcription::is_configured() => {
             Some(crate::groq_transcription::model_label().to_owned())
         }
@@ -294,6 +297,9 @@ pub(crate) fn transcribe_remote_clip_samples_raw(
         }
         DictationProvider::Gemini => {
             crate::gemini_transcription::transcribe_clip_samples_raw(samples, language)
+        }
+        DictationProvider::GeminiLive => {
+            crate::gemini_live_transcription::transcribe_clip_samples_raw(samples, language)
         }
         // Whisper runs on the Groq Whisper API (same key and model as Groq).
         DictationProvider::Whisper => {
@@ -941,10 +947,9 @@ pub(crate) fn maybe_polish_detailed(
     // Real measured cleanup duration: from the provider call's start to its
     // answer, so History shows what cleanup actually cost — never an estimate.
     let cleanup_started = std::time::Instant::now();
-    // The edited prompt, when the user saved one: Groq and custom
-    // connectors send it as their system prompt, Gemini sends it to the
-    // Worker (which honours it once redeployed). Every provider's default
-    // stays exactly as before when nothing is edited.
+    // The edited prompt when the user saved one, or the smart default
+    // prompt across all providers when unedited (older Workers without
+    // prompt support safely ignore the field).
     let edited_prompt = settings
         .cleanup_prompt
         .as_deref()
@@ -1036,6 +1041,34 @@ pub(crate) fn maybe_polish_detailed(
     }
 }
 
+pub(crate) enum CleanupAttempt {
+    Retryable(String),
+    Fatal(String),
+}
+
+const CLEANUP_RETRY_DELAY: Duration = Duration::from_millis(300);
+
+/// Retries an AI Cleanup request once when a transient error occurs (network
+/// hiccup, 429/5xx, or Worker `"error"`), while returning permanent errors
+/// immediately. Callers still fail open to raw text on `Err`.
+pub(crate) fn retry_cleanup_once(
+    mut attempt: impl FnMut() -> Result<String, CleanupAttempt>,
+    mut sleep: impl FnMut(Duration),
+) -> Result<String, String> {
+    match attempt() {
+        Ok(cleaned) => Ok(cleaned),
+        Err(CleanupAttempt::Fatal(error)) => Err(error),
+        Err(CleanupAttempt::Retryable(first_error)) => {
+            tracing::warn!(error = %first_error, "retrying transient AI cleanup failure once");
+            sleep(CLEANUP_RETRY_DELAY);
+            match attempt() {
+                Ok(cleaned) => Ok(cleaned),
+                Err(CleanupAttempt::Fatal(error) | CleanupAttempt::Retryable(error)) => Err(error),
+            }
+        }
+    }
+}
+
 fn polish_with_gemini_detailed(
     settings: &ServerSettings,
     creds: &ServerCredentials,
@@ -1053,24 +1086,42 @@ fn polish_with_gemini_detailed(
     let base = normalize_base_url(&settings.address)?;
     let url = format!("{base}/v1/polish");
     let auth = format!("Bearer {access_key}");
+    let prompt = custom_prompt.unwrap_or(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT);
     let payload = PolishRequest {
         text: raw,
         style: "neutral",
-        prompt: custom_prompt,
+        prompt: Some(prompt),
     };
-    let mut response = status_agent(&url, Duration::from_secs(20))
-        .post(&url)
-        .header("Authorization", &auth)
+    retry_cleanup_once(
+        || polish_gemini_once(&url, &auth, gemini_key, &payload),
+        std::thread::sleep,
+    )
+}
+
+fn polish_gemini_once(
+    url: &str,
+    auth: &str,
+    gemini_key: &str,
+    payload: &PolishRequest<'_>,
+) -> Result<String, CleanupAttempt> {
+    let mut response = status_agent(url, Duration::from_secs(20))
+        .post(url)
+        .header("Authorization", auth)
         .header("x-gemini-api-key", gemini_key)
-        .send_json(&payload)
-        .map_err(|error| crate::net::unreachable(&url, &error))?;
+        .send_json(payload)
+        .map_err(|error| CleanupAttempt::Retryable(crate::net::unreachable(url, &error)))?;
     let status = response.status();
     let body = response.body_mut().read_to_string().unwrap_or_default();
     if status != StatusCode::OK {
-        return Err(format!("Polish returned HTTP {}", status.as_u16()));
+        let message = format!("Polish returned HTTP {}", status.as_u16());
+        return Err(if matches!(status.as_u16(), 429 | 500..=599) {
+            CleanupAttempt::Retryable(message)
+        } else {
+            CleanupAttempt::Fatal(message)
+        });
     }
     let resp = serde_json::from_str::<PolishResponse>(&body)
-        .map_err(|_| "Invalid Gemini polish response".to_owned())?;
+        .map_err(|_| CleanupAttempt::Retryable("Invalid Gemini polish response".to_owned()))?;
     if let Some(tokens) = resp
         .usage_metadata
         .as_ref()
@@ -1081,9 +1132,16 @@ fn polish_with_gemini_detailed(
     if resp.is_polished && !resp.text.is_empty() {
         Ok(resp.text)
     } else {
-        Err(resp
+        let reason = resp
             .reason
-            .unwrap_or_else(|| "Gemini returned unpolished text".to_owned()))
+            .unwrap_or_else(|| "Gemini returned unpolished text".to_owned());
+        if reason == "error" {
+            Err(CleanupAttempt::Retryable(
+                "Gemini polish request failed or timed out".to_owned(),
+            ))
+        } else {
+            Err(CleanupAttempt::Fatal(reason))
+        }
     }
 }
 

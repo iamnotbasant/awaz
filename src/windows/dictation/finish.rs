@@ -28,6 +28,7 @@ pub(super) fn submit_capture(
     context: crate::windows::context::PendingContext,
     stop_phrase: Option<String>,
     return_to: Option<crate::windows::paste::CaptureWindow>,
+    realtime_typing: Option<super::realtime::RealtimeTypingHandle>,
 ) -> Result<Submitted> {
     let mut submitted = Submitted::default();
     let no_speech = |print: Option<PrintReply>| {
@@ -77,6 +78,7 @@ pub(super) fn submit_capture(
                 by_shortcut,
                 stop_phrase,
                 return_to,
+                realtime_typing,
             }));
             match jobs.try_send(job) {
                 Ok(()) => {

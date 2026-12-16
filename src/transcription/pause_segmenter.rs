@@ -27,17 +27,19 @@ const PAUSE: Duration = Duration::from_millis(600);
 const LONG_PIECE: Duration = Duration::from_secs(8);
 const LONG_PIECE_PAUSE: Duration = Duration::from_millis(300);
 
-/// Dictation pause-chunking thresholds: short dictations (<12 s) stay on the
-/// single-clip path untouched, while long dictations seal completed chunks at
+/// Dictation pause-chunking thresholds: short dictations (<7 s) stay on the
+/// single-clip path untouched, while dictations ≥7 s seal completed chunks at
 /// natural ≥500 ms pauses (or ≥400 ms once a piece reaches 18 s).
 ///
-/// 1.3.8: 650 ms → 500 ms (and 480 ms → 400 ms past 18 s). The seal after
-/// speech ends drops from ~660 ms to ~500 ms of silence, so a long
-/// dictation's first chunk starts decoding sooner. Only long dictations are
-/// affected — chunks are joined back into one transcript, so no words are
-/// lost to an earlier cut — and 500 ms still clears ordinary inter-word
-/// gaps and breath pauses.
-const DICTATION_MINIMUM_PIECE: Duration = Duration::from_secs(12);
+/// 1.4.6: lowered minimum piece from 12 s to 7 s (vs Koto's 15 s) so
+/// real-time typing begins appearing ~5 s sooner and covers 8–12 s dictations
+/// as well. Tradeoff: single-sentence dictations under 7 s still pay one whole
+/// server call with zero split overhead, while 8–15 s dictations with a
+/// ≥500 ms mid-clip pause make one extra parallel Sarvam call.
+///
+/// 1.3.8: 650 ms → 500 ms (and 480 ms → 400 ms past 18 s); 500 ms still clears
+/// ordinary inter-word gaps and breath pauses.
+const DICTATION_MINIMUM_PIECE: Duration = Duration::from_secs(7);
 const DICTATION_PAUSE: Duration = Duration::from_millis(500);
 const DICTATION_LONG_PIECE: Duration = Duration::from_secs(18);
 const DICTATION_LONG_PIECE_PAUSE: Duration = Duration::from_millis(400);
@@ -152,7 +154,7 @@ pub struct PauseSegmenter {
 }
 
 impl PauseSegmenter {
-    /// A segmenter tuned for long dictations: leaves short dictations (<12 s)
+    /// A segmenter tuned for long dictations: leaves short dictations (<7 s)
     /// whole and seals completed chunks at natural pauses so they can decode
     /// offline while the speaker keeps talking.
     pub fn for_dictation() -> Self {
@@ -360,7 +362,7 @@ pub(crate) mod tests {
 
     #[test]
     fn dictation_segmenter_keeps_short_dictations_whole_and_cuts_long_ones() {
-        let short = utterance(&[(4_000, 800), (4_000, 0)], -70.0);
+        let short = utterance(&[(3_000, 800), (2_500, 0)], -70.0);
         let mut segmenter = PauseSegmenter::for_dictation();
         let short_cuts: Vec<_> = short
             .chunks(320)
@@ -368,7 +370,7 @@ pub(crate) mod tests {
             .collect();
         assert!(
             short_cuts.is_empty(),
-            "short dictations under 12 s must stay whole: {short_cuts:?}"
+            "short dictations under 7 s must stay whole: {short_cuts:?}"
         );
 
         let long = utterance(&[(12_500, 800), (13_000, 800), (4_000, 0)], -70.0);
@@ -411,7 +413,8 @@ pub(crate) mod tests {
     #[test]
     fn dictation_waits_for_clause_pauses_and_relaxes_after_eighteen_seconds() {
         for (parts, expected) in [
-            (vec![(10_500, 800), (1_000, 0)], vec![]),
+            (vec![(6_000, 800), (1_000, 0)], vec![]),
+            (vec![(7_500, 600), (1_000, 0)], vec![7_750]),
             (vec![(12_500, 600), (1_000, 0)], vec![12_750]),
             (vec![(12_500, 660), (1_000, 0)], vec![12_750]),
             (vec![(18_500, 460), (1_000, 0)], vec![18_700]),

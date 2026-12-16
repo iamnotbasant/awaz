@@ -16,7 +16,7 @@ use super::controls::{
 use super::general::pick_select;
 use super::general::server::{
     CheckState, CustomBuilder, ModelCard, ProbeDot, probe_local, start_gemini_check,
-    start_groq_check, start_server_check,
+    start_gemini_live_check, start_groq_check, start_server_check,
 };
 use super::icons::{FOLDER, GLOBE, REFRESH, SPARKLES, TERMINAL, WAVE, ZAP};
 use super::{Modal, Ui, scroll_body};
@@ -39,11 +39,13 @@ pub(super) fn on_open(ui: &mut Ui) {
         Some(ModelCard::Server) => maybe_probe_server(ui),
         Some(ModelCard::Groq) => maybe_probe_groq(ui),
         Some(ModelCard::Gemini) => maybe_probe_gemini(ui),
+        Some(ModelCard::GeminiLive) => maybe_probe_gemini_live(ui),
         Some(ModelCard::Whisper) => maybe_probe_groq(ui),
         _ => match ui.settings.effective_dictation_provider() {
             DictationProvider::Server => maybe_probe_server(ui),
             DictationProvider::Groq => maybe_probe_groq(ui),
             DictationProvider::Gemini => maybe_probe_gemini(ui),
+            DictationProvider::GeminiLive => maybe_probe_gemini_live(ui),
             DictationProvider::Whisper => maybe_probe_groq(ui),
             DictationProvider::Local => {}
             DictationProvider::Custom => {}
@@ -84,6 +86,15 @@ fn maybe_probe_gemini(ui: &mut Ui) {
     }
 }
 
+fn maybe_probe_gemini_live(ui: &mut Ui) {
+    if ui.live()
+        && !ui.server.gemini_live_probed_once
+        && !ui.server.gemini_api_key.text.trim().is_empty()
+    {
+        start_gemini_live_check(ui);
+    }
+}
+
 pub(super) fn header_actions(_ui: &Ui, p: Paint) -> Vec<El> {
     vec![button(
         p,
@@ -103,6 +114,9 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     }
     if gemini_visible(ui) {
         content = content.child(gemini_card(ui, p, layer));
+    }
+    if gemini_live_visible(ui) {
+        content = content.child(gemini_live_card(ui, p, layer));
     }
     if whisper_visible(ui) {
         content = content.child(whisper_card(ui, p, layer));
@@ -129,6 +143,11 @@ fn gemini_visible(ui: &Ui) -> bool {
     ui.settings.server.gemini_added
         || ui.settings.effective_dictation_provider() == DictationProvider::Gemini
         || !ui.server.gemini_api_key.text.trim().is_empty()
+}
+
+fn gemini_live_visible(ui: &Ui) -> bool {
+    ui.settings.server.gemini_live_added
+        || ui.settings.effective_dictation_provider() == DictationProvider::GeminiLive
 }
 
 fn whisper_visible(ui: &Ui) -> bool {
@@ -560,7 +579,7 @@ fn gemini_card(ui: &Ui, p: Paint, _layer: &mut Vec<El>) -> El {
             p,
             "model-card-gemini",
             &SPARKLES,
-            tr("Gemini — gemini-2.5-flash"),
+            tr("Gemini — gemini-transcribe-1"),
             subtitle,
             ui.server.gemini_probe,
             active,
@@ -620,6 +639,82 @@ fn gemini_card(ui: &Ui, p: Paint, _layer: &mut Vec<El>) -> El {
         rows.push(nested(remove_builtin_card_row(ui, p, ModelCard::Gemini, "gemini")).into());
     }
     model_section(p, "gemini-models-section", tr("Gemini"), active, rows)
+}
+
+fn gemini_live_card(ui: &Ui, p: Paint, _layer: &mut Vec<El>) -> El {
+    let active = ui.settings.effective_dictation_provider() == DictationProvider::GeminiLive;
+    let expanded = ui.server.expanded == Some(ModelCard::GeminiLive);
+    let subtitle = crate::gemini_live_transcription::GEMINI_LIVE_MODEL.to_owned();
+    let mut rows: Vec<CardRow> = vec![
+        model_card_header(
+            p,
+            "model-card-gemini-live",
+            &SPARKLES,
+            tr("Gemini 4 Live — gemini-4-live"),
+            subtitle,
+            ui.server.gemini_live_probe,
+            active,
+            expanded,
+            |ui| {
+                ui.update(|s| s.set_dictation_provider(DictationProvider::GeminiLive));
+                ui.server.expanded = Some(ModelCard::GeminiLive);
+                maybe_probe_gemini_live(ui);
+            },
+            |ui| {
+                let open = ui.server.expanded != Some(ModelCard::GeminiLive);
+                ui.server.expanded = open.then_some(ModelCard::GeminiLive);
+                if open {
+                    maybe_probe_gemini_live(ui);
+                }
+            },
+        )
+        .into(),
+    ];
+    if expanded {
+        rows.push(
+            nested(note(
+                "gemini-live-key-note",
+                tr("Uses your saved Gemini API key above (shared with Gemini & AI Cleanup) — no second key needed"),
+                p.muted(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(note(
+                "gemini-live-free-tier",
+                tr("Free tier: 65,000 TPM, no daily cap, 15 min audio session · falls back to gemini-transcribe-1 on WS failure"),
+                p.muted(),
+            ))
+            .into(),
+        );
+        rows.push(
+            nested(check_connection_row(
+                ui,
+                p,
+                &ui.server.gemini_live_check,
+                "gemini-live-check",
+                start_gemini_live_check,
+            ))
+            .into(),
+        );
+        rows.push(nested(gemini_live_usage_row(ui, p)).into());
+        rows.push(
+            nested(remove_builtin_card_row(
+                ui,
+                p,
+                ModelCard::GeminiLive,
+                "gemini-live",
+            ))
+            .into(),
+        );
+    }
+    model_section(
+        p,
+        "gemini-live-models-section",
+        tr("Gemini 4 Live"),
+        active,
+        rows,
+    )
 }
 
 fn whisper_card(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -777,6 +872,19 @@ fn groq_usage_row(ui: &Ui, p: Paint) -> El {
 }
 
 fn gemini_usage_row(ui: &Ui, p: Paint) -> El {
+    gemini_usage_row_with_keys(ui, p, "gemini-usage", "gemini-studio-link")
+}
+
+fn gemini_live_usage_row(ui: &Ui, p: Paint) -> El {
+    gemini_usage_row_with_keys(ui, p, "gemini-live-usage", "gemini-live-studio-link")
+}
+
+fn gemini_usage_row_with_keys(
+    ui: &Ui,
+    p: Paint,
+    row_key: &'static str,
+    link_key: &'static str,
+) -> El {
     let usage = current_usage(ui);
     let copy = format!(
         "{}: {} tokens",
@@ -785,12 +893,12 @@ fn gemini_usage_row(ui: &Ui, p: Paint) -> El {
     );
     setting_row(
         p,
-        "gemini-usage",
+        row_key,
         tr("Usage"),
         Some(copy.as_str()),
         button(
             p,
-            "gemini-studio-link",
+            link_key,
             tr("Open Google AI Studio"),
             ButtonKind::Secondary,
             |ui: &mut Ui, _| open_external(ui, GEMINI_STUDIO_URL),
@@ -941,6 +1049,12 @@ fn remove_builtin_card_row(ui: &Ui, p: Paint, card_kind: ModelCard, slug: &'stat
                                 s.server.provider = DictationProvider::Local;
                             }
                         }
+                        ModelCard::GeminiLive => {
+                            s.server.gemini_live_added = false;
+                            if s.server.provider == DictationProvider::GeminiLive {
+                                s.server.provider = DictationProvider::Local;
+                            }
+                        }
                         ModelCard::Whisper => {
                             s.server.whisper_added = false;
                             if s.server.provider == DictationProvider::Whisper {
@@ -989,8 +1103,8 @@ pub(super) fn add_model_modal(ui: &Ui, p: Paint) -> [El; 2] {
         p,
         "add-provider-gemini-row",
         &SPARKLES,
-        tr("Gemini — gemini-2.5-flash"),
-        Some(tr("Cloud transcription with Gemini (gemini-2.5-flash)")),
+        tr("Gemini — gemini-transcribe-1"),
+        Some(tr("Cloud transcription with Gemini (gemini-transcribe-1)")),
         button(
             p,
             "add-provider-gemini",
@@ -999,6 +1113,31 @@ pub(super) fn add_model_modal(ui: &Ui, p: Paint) -> [El; 2] {
             |ui: &mut Ui, _| {
                 ui.update(|s| s.server.gemini_added = true);
                 ui.server.expanded = Some(ModelCard::Gemini);
+                close_add_model(ui);
+            },
+        ),
+    );
+    let gemini_live_added = gemini_live_visible(ui);
+    let gemini_live_row = icon_row(
+        p,
+        "add-provider-gemini-live-row",
+        &SPARKLES,
+        tr("Gemini 4 Live — gemini-4-live"),
+        Some(tr(
+            "Live WebSocket transcription with Gemini (gemini-4-live)",
+        )),
+        button(
+            p,
+            "add-provider-gemini-live",
+            if gemini_live_added {
+                tr("Open")
+            } else {
+                tr("Add")
+            },
+            ButtonKind::Primary,
+            |ui: &mut Ui, _| {
+                ui.update(|s| s.server.gemini_live_added = true);
+                ui.server.expanded = Some(ModelCard::GeminiLive);
                 close_add_model(ui);
             },
         ),
@@ -1048,6 +1187,7 @@ pub(super) fn add_model_modal(ui: &Ui, p: Paint) -> [El; 2] {
         vec![
             CardRow::from(groq_row),
             CardRow::from(gemini_row),
+            CardRow::from(gemini_live_row),
             CardRow::from(whisper_row),
             CardRow::from(custom_row),
             CardRow::from(note(

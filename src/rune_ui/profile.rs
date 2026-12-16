@@ -169,7 +169,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             "profile-provider-gemini",
             &SPARKLES,
             "Gemini",
-            Some("gemini-2.5-flash"),
+            Some("gemini-transcribe-1 · gemini-4-live"),
             status_chip("profile-gemini", gemini_ok),
         )
         .into(),

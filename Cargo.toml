@@ -1,6 +1,6 @@
 [package]
 name = "awaz"
-version = "1.4.3"
+version = "1.4.8"
 edition = "2024"
 default-run = "awaz"
 license = "MIT"
@@ -121,6 +121,10 @@ zeroize = "1.9.0"
 # `native-tls`, not `native-tls-no-default`: ureq 3.4 checks the former's
 # name and panics on any https request without it.
 ureq = { version = "3.4.2", default-features = false, features = ["native-tls", "json"] }
+# Gemini 4 Live WebSocket client (`gemini_live_transcription`). Uses `native-tls`
+# like `ureq` above so platform roots (SChannel, Security.framework, OpenSSL)
+# work across Windows, macOS, and Linux.
+tungstenite = { version = "0.30.0", features = ["native-tls"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 capture-core = { path = "crates/capture-core" }

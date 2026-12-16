@@ -12,8 +12,8 @@ use windows_sys::Win32::System::DataExchange::{CountClipboardFormats, GetClipboa
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyboardLayout, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-    KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyExW, SendInput, VK_CONTROL, VK_LWIN, VK_MENU,
-    VK_RETURN, VK_RWIN, VK_SHIFT, VK_V,
+    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MapVirtualKeyExW, SendInput, VK_BACK,
+    VK_CONTROL, VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SHIFT, VK_V,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
@@ -434,6 +434,114 @@ impl WindowsPaster {
             .text(text.to_string())
             .wrap_err("could not place the transcript on the Windows clipboard")
     }
+
+    /// Records a real-time-typed transcript so a back-to-back dictation joins it.
+    pub fn record_typed_continuation(&mut self, text: &str) {
+        self.continuation
+            .record(self.activity.revision(), true, text.to_owned());
+    }
+}
+
+/// Whether the current foreground target is the Windows shell (desktop/taskbar).
+pub(crate) fn is_shell_target_now() -> bool {
+    Foreground::read().is_shell()
+}
+
+/// Whether a command modifier (Ctrl/Alt/Win) is physically down right now.
+pub(crate) fn any_command_modifier_down() -> bool {
+    [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
+        .into_iter()
+        .any(key_down)
+}
+
+/// Waits up to [`MODIFIER_WAIT_LIMIT`] for all modifier keys (including Ctrl)
+/// to come up before sending Backspace/Unicode correction events.
+pub(crate) fn wait_for_typing_modifiers() {
+    wait_for_modifiers(
+        MODIFIER_WAIT_LIMIT,
+        || {
+            [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN]
+                .into_iter()
+                .any(key_down)
+        },
+        crate::windows::input::dictation_held,
+        Duration::from_millis(10),
+    );
+}
+
+/// Sends `backspaces` Backspace keystrokes followed by Unicode typing of `text`
+/// via `SendInput`, checking `keep_going` before each batch so typing stops
+/// immediately if focus changes or user input begins.
+pub(crate) fn send_backspaces_and_type(
+    backspaces: usize,
+    text: &str,
+    keep_going: &dyn Fn() -> bool,
+) -> bool {
+    const BATCH_LIMIT: usize = 32;
+
+    if backspaces == 0 && text.is_empty() {
+        return true;
+    }
+    if backspaces > 0 {
+        let scan = foreground_scan_code(VK_BACK);
+        let mut remaining = backspaces;
+        while remaining > 0 {
+            if !keep_going() {
+                return false;
+            }
+            let batch = remaining.min(BATCH_LIMIT);
+            let mut inputs = Vec::with_capacity(batch * 2);
+            for _ in 0..batch {
+                inputs.push(keyboard_input(VK_BACK, scan, 0));
+                inputs.push(keyboard_input(VK_BACK, scan, KEYEVENTF_KEYUP));
+            }
+            if send_inputs(&inputs) != inputs.len() as u32 {
+                return false;
+            }
+            remaining -= batch;
+        }
+    }
+    if !text.is_empty() {
+        let shift_scan = foreground_scan_code(VK_SHIFT);
+        let return_scan = foreground_scan_code(VK_RETURN);
+        let mut inputs = Vec::with_capacity(BATCH_LIMIT * 2);
+        let mut chars = text.chars().peekable();
+        while let Some(ch) = chars.next() {
+            if matches!(ch, '\r' | '\n') {
+                if ch == '\r' {
+                    chars.next_if_eq(&'\n');
+                }
+                inputs.push(keyboard_input(VK_SHIFT, shift_scan, 0));
+                inputs.push(keyboard_input(VK_RETURN, return_scan, 0));
+                inputs.push(keyboard_input(VK_RETURN, return_scan, KEYEVENTF_KEYUP));
+                inputs.push(keyboard_input(VK_SHIFT, shift_scan, KEYEVENTF_KEYUP));
+            } else {
+                let mut buf = [0_u16; 2];
+                for &unit in ch.encode_utf16(&mut buf) {
+                    inputs.push(keyboard_input(0, unit, KEYEVENTF_UNICODE));
+                    inputs.push(keyboard_input(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
+                }
+            }
+            if inputs.len() >= BATCH_LIMIT * 2 {
+                if !keep_going() {
+                    return false;
+                }
+                if send_inputs(&inputs) != inputs.len() as u32 {
+                    return false;
+                }
+                inputs.clear();
+            }
+        }
+        if !inputs.is_empty() {
+            if !keep_going() {
+                return false;
+            }
+            if send_inputs(&inputs) != inputs.len() as u32 {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// What a dictation pastes: `text`, joined onto the previous dictation when

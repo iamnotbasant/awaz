@@ -11,13 +11,54 @@
 //! the same [`super::transcribe_segment`] (Worker 25 s abort, app retries
 //! after 0.8 s and 2.5 s); only *when* it is sent has moved.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, OnceLock, RwLock};
 use std::thread;
 
 use crate::app_settings::ServerScript;
 
 use super::{PreparedSegment, TRANSCRIPTION_FAILED_ERROR};
+
+type RealtimeSink = Sender<(u64, usize, Result<String, String>)>;
+
+static REALTIME_SINK: OnceLock<RwLock<Option<(u64, RealtimeSink)>>> = OnceLock::new();
+
+fn realtime_sink_lock() -> &'static RwLock<Option<(u64, RealtimeSink)>> {
+    REALTIME_SINK.get_or_init(|| RwLock::new(None))
+}
+
+/// Registers a real-time typing receiver for `session` so finished segment
+/// jobs forward their transcript immediately during recording.
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+pub(crate) fn set_realtime_sink(session: u64, sink: RealtimeSink) {
+    *realtime_sink_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner()) = Some((session, sink));
+}
+
+/// Clears the real-time typing receiver when `session` ends or cancels.
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+pub(crate) fn clear_realtime_sink(session: u64) {
+    let mut guard = realtime_sink_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner());
+    if guard.as_ref().is_some_and(|(id, _)| *id == session) {
+        *guard = None;
+    }
+}
+
+fn notify_realtime_sink(session: u64, seq: usize, result: &Result<String, String>) {
+    let sink = realtime_sink_lock()
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .as_ref()
+        .filter(|(id, _)| *id == session)
+        .map(|(_, sender)| sender.clone());
+    if let Some(sender) = sink {
+        let _ = sender.send((session, seq, result.clone()));
+    }
+}
 
 /// One 100 ms speech-detection window, as in Koto's `holdsSpeech`.
 const WINDOW_SAMPLES: usize = 16_000 / 10;
@@ -131,11 +172,19 @@ impl RemoteSlot {
 pub(crate) type SegmentTranscribe =
     fn(&PreparedSegment, &str, &[String], ServerScript) -> Result<String, String>;
 
+/// Identifies one sealed segment within a capture for real-time ordering.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct SegmentId {
+    pub session: u64,
+    pub seq: usize,
+}
+
 /// Sends one sealed chunk to the server on its own thread while capture
 /// continues, returning its slot at once. Silence-only audio is never sent:
 /// the slot resolves to an empty transcript immediately. `in_flight` is
 /// released exactly once per call, on every path.
 pub(crate) fn spawn_segment_job(
+    segment: SegmentId,
     samples: Vec<f32>,
     language: String,
     keyterms: Vec<String>,
@@ -146,7 +195,9 @@ pub(crate) fn spawn_segment_job(
     let covered = samples.len();
     if !segment_holds_speech(&samples) {
         in_flight.fetch_sub(1, Ordering::AcqRel);
-        return RemoteSlot::done(covered, Ok(String::new()));
+        let empty = Ok(String::new());
+        notify_realtime_sink(segment.session, segment.seq, &empty);
+        return RemoteSlot::done(covered, empty);
     }
     let prepared = Arc::new(PreparedSegment::from_samples(&samples));
     let thread_prepared = prepared.clone();
@@ -157,7 +208,9 @@ pub(crate) fn spawn_segment_job(
         .name("awaz-server-segment".to_owned())
         .spawn(move || {
             let _release = InFlightRelease(thread_in_flight);
-            transcribe(&thread_prepared, &thread_language, &thread_keyterms, script)
+            let result = transcribe(&thread_prepared, &thread_language, &thread_keyterms, script);
+            notify_realtime_sink(segment.session, segment.seq, &result);
+            result
         });
     match handle {
         Ok(handle) => RemoteSlot::pending(covered, handle),
@@ -165,7 +218,9 @@ pub(crate) fn spawn_segment_job(
             // No thread could start: run the call inline on this thread
             // rather than dropping the chunk.
             in_flight.fetch_sub(1, Ordering::AcqRel);
-            RemoteSlot::done(covered, transcribe(&prepared, &language, &keyterms, script))
+            let result = transcribe(&prepared, &language, &keyterms, script);
+            notify_realtime_sink(segment.session, segment.seq, &result);
+            RemoteSlot::done(covered, result)
         }
     }
 }
@@ -222,6 +277,7 @@ mod tests {
     fn silence_never_spawns_and_releases_in_flight() {
         let in_flight = Arc::new(AtomicUsize::new(1));
         let slot = spawn_segment_job(
+            SegmentId { session: 1, seq: 0 },
             vec![0.0; 16_000],
             "en".into(),
             Vec::new(),
@@ -236,9 +292,15 @@ mod tests {
 
     #[test]
     fn speech_spawns_a_job_that_runs_the_transcriber() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        set_realtime_sink(42, tx);
         let in_flight = Arc::new(AtomicUsize::new(1));
         let speech = utterance(&[(2_000, 0)], -70.0);
         let slot = spawn_segment_job(
+            SegmentId {
+                session: 42,
+                seq: 0,
+            },
             speech,
             "en".into(),
             vec!["Basant".into()],
@@ -252,5 +314,7 @@ mod tests {
         );
         assert_eq!(slot.take().unwrap(), "Hello.");
         assert_eq!(in_flight.load(Ordering::Acquire), 0);
+        assert_eq!(rx.try_recv().unwrap(), (42, 0, Ok("Hello.".to_owned())));
+        clear_realtime_sink(42);
     }
 }

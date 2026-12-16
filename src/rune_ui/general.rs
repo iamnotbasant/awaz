@@ -130,7 +130,10 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         crate::app_settings::DictationProvider::Server => tr("Sarvam — Saaras v4").to_owned(),
         crate::app_settings::DictationProvider::Groq => tr("Grok — Whisper").to_owned(),
         crate::app_settings::DictationProvider::Gemini => {
-            tr("Gemini — gemini-2.5-flash").to_owned()
+            tr("Gemini — gemini-transcribe-1").to_owned()
+        }
+        crate::app_settings::DictationProvider::GeminiLive => {
+            tr("Gemini 4 Live — gemini-4-live").to_owned()
         }
         crate::app_settings::DictationProvider::Whisper => tr("Whisper — Groq").to_owned(),
         crate::app_settings::DictationProvider::Custom => ui
@@ -957,6 +960,7 @@ pub(super) fn output(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         layer,
     ));
     rows.push(awaz::floating_mic_row(ui, p));
+    rows.push(awaz::realtime_typing_row(ui, p));
     if ui.platform.caps.terminal_paste {
         rows.push(
             icon_toggle_row(

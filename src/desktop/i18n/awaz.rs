@@ -145,6 +145,8 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("5s", ["5s", "5s", "5s", "5s", "5s", "5s"]),
     ("10s", ["10s", "10s", "10s", "10s", "10s", "10s"]),
     ("Hide floating mic", ["Ukryj pływający mikrofon", "隐藏悬浮麦克风", "フローティングマイクを隠す", "Schwebendes Mikrofon ausblenden", "Ocultar micrófono flotante", "Сховати плаваючий мікрофон"]),
+    ("Real-time typing", ["Pisanie w czasie rzeczywistym", "实时输入", "リアルタイム入力", "Echtzeiteingabe", "Escritura en tiempo real", "Введення в реальному часі"]),
+    ("Type each spoken segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)", ["Wpisuj każdy wypowiedziany fragment do aktywnej aplikacji podczas mówienia, a po czyszczeniu dopracuj tekst (tryb serwera Sarvam)", "说话时将每个语音片段实时输入当前聚焦应用，并在整理后修正文本（Sarvam 服务器模式）", "発話中に各音声セグメントをフォーカス中のアプリへ順次入力し、クリーンアップ後に修正します（Sarvam サーバーモード）", "Jeden gesprochenen Abschnitt während des Sprechens in die fokussierte App tippen und nach der Bereinigung verfeinern (Sarvam-Servermodus)", "Escribe cada segmento hablado en la app enfocada mientras hablas y refínalo tras la limpieza (modo servidor Sarvam)", "Вводьте кожен вимовлений фрагмент у сфокусований застосунок під час мовлення та уточнюйте після очищення (серверний режим Sarvam)"]),
 ];
 
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
@@ -398,6 +400,11 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("5s", "5s"),
     ("10s", "10s"),
     ("Hide floating mic", "Ocultar microfone flutuante"),
+    ("Real-time typing", "Digitação em tempo real"),
+    (
+        "Type each spoken segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)",
+        "Digite cada segmento falado no app em foco enquanto fala e refine após a limpeza (modo servidor Sarvam)",
+    ),
 ];
 
 pub(super) const FRENCH: &[(&str, &str)] = &[
@@ -663,6 +670,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("5s", "5s"),
     ("10s", "10s"),
     ("Hide floating mic", "Masquer le micro flottant"),
+    ("Real-time typing", "Saisie en temps réel"),
+    (
+        "Type each spoken segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)",
+        "Saisir chaque segment dans l'application active pendant que vous parlez, puis affiner après le nettoyage (mode serveur Sarvam)",
+    ),
 ];
 
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
@@ -913,6 +925,11 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("5s", "5s"),
     ("10s", "10s"),
     ("Hide floating mic", "Скрыть плавающий микрофон"),
+    ("Real-time typing", "Ввод в реальном времени"),
+    (
+        "Type each spoken segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)",
+        "Вводите каждый фрагмент речи в активное приложение во время диктовки, а затем уточняйте после очистки (режим сервера Sarvam)",
+    ),
 ];
 
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
@@ -1172,6 +1189,11 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("5s", "5s"),
     ("10s", "10s"),
     ("Hide floating mic", "Lebegő mikrofon elrejtése"),
+    ("Real-time typing", "Valós idejű gépelés"),
+    (
+        "Type each spoken segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)",
+        "Beszéd közben gépelje be az egyes szakaszokat a fókuszban lévő alkalmazásba, majd finomítsa tisztítás után (Sarvam szerver mód)",
+    ),
 ];
 
 pub(super) const TURKISH: &[(&str, &str)] = &[
@@ -1419,4 +1441,9 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("5s", "5s"),
     ("10s", "10s"),
     ("Hide floating mic", "Yüzen mikrofonu gizle"),
+    ("Real-time typing", "Gerçek zamanlı yazma"),
+    (
+        "Type each spoken segment into the focused app while speaking, then refine after cleanup (Sarvam server mode)",
+        "Konuşurken her bölümü odaktaki uygulamaya yazın, ardından temizleme sonrasında düzeltin (Sarvam sunucu modu)",
+    ),
 ];

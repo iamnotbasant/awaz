@@ -23,9 +23,16 @@ struct WindowsOutputAdapter<'a> {
     terminal_paste: bool,
     return_to: Option<CaptureWindow>,
     last_dictation: &'a Mutex<Option<LastDictation>>,
+    realtime_typing: Option<super::realtime::RealtimeTypingHandle>,
 }
 
 impl OutputAdapter for WindowsOutputAdapter<'_> {
+    fn cancel_pending(&mut self) {
+        if let Some(mut rt) = self.realtime_typing.take() {
+            rt.cancel();
+        }
+    }
+
     fn clipboard_text(&mut self) -> Option<String> {
         crate::dictation::clipboard_phrase::system_text()
     }
@@ -34,6 +41,7 @@ impl OutputAdapter for WindowsOutputAdapter<'_> {
         let paster = self.paster.as_mut().map_err(|error| format!("{error:#}"))?;
         match plan {
             InsertPlan::CopyOnly => {
+                self.cancel_pending();
                 paster
                     .copy_only(text)
                     .map_err(|error| format!("{error:#}"))?;
@@ -43,6 +51,29 @@ impl OutputAdapter for WindowsOutputAdapter<'_> {
                 })
             }
             InsertPlan::Paste { send, standalone } => {
+                if let Some(rt) = self.realtime_typing.take() {
+                    match rt
+                        .finish(text, paster, send, standalone)
+                        .map_err(|error| format!("{error:#}"))?
+                    {
+                        super::realtime::RealtimeFinish::Corrected => {
+                            return Ok(InsertResult {
+                                sent: send,
+                                copied: false,
+                            });
+                        }
+                        super::realtime::RealtimeFinish::AbortedCopyOnly => {
+                            paster
+                                .copy_only(text)
+                                .map_err(|error| format!("{error:#}"))?;
+                            return Ok(InsertResult {
+                                sent: false,
+                                copied: true,
+                            });
+                        }
+                        super::realtime::RealtimeFinish::FallbackToPaste => {}
+                    }
+                }
                 let pasted = paster
                     .paste(text, self.terminal_paste, self.return_to, standalone)
                     .map_err(|error| format!("{error:#}"))?;
@@ -190,6 +221,7 @@ pub(super) fn process_dictation_job(
             terminal_paste: job.flavour.terminal_paste(),
             return_to: job.return_to,
             last_dictation,
+            realtime_typing: job.realtime_typing.take(),
         };
         match deliver(input, history, &mut adapter)? {
             DeliveryOutcome::VoicePromptNothing => Ok(String::new()),

@@ -354,6 +354,8 @@ struct GroqChatRequest<'a> {
     model: &'a str,
     messages: [GroqChatMessage<'a>; 2],
     temperature: f32,
+    #[serde(rename = "max_tokens", skip_serializing_if = "Option::is_none")]
+    max_tokens: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -379,13 +381,9 @@ struct GroqChatReplyMessage {
     content: Option<String>,
 }
 
-/// The Groq cleanup system prompt, kept when the user has not edited the
-/// cleanup prompt: it names the Hinglish code-switching Groq must preserve.
-const GROQ_CLEANUP_SYSTEM_PROMPT: &str = "Clean up the following dictated transcript. Fix punctuation, capitalization, and obvious speech-to-text errors while preserving the speaker's exact wording, language (including Hindi/Hinglish/English code-switching), and meaning. Return only the cleaned transcript with no explanation or quotes.";
-
 /// Polish `raw` transcript using Groq's `openai/gpt-oss-120b`.
 /// `custom_prompt` is the user's edited cleanup prompt when one is saved;
-/// `None` uses the built-in Groq prompt above.
+/// `None` uses the built-in smart default prompt.
 /// Returns `Ok(cleaned)` on success or `Err(reason)` on failure.
 pub(crate) fn polish_with_groq_detailed(
     api_key: &str,
@@ -405,20 +403,36 @@ pub(crate) fn polish_with_groq_detailed(
         messages: [
             GroqChatMessage {
                 role: "system",
-                content: custom_prompt.unwrap_or(GROQ_CLEANUP_SYSTEM_PROMPT),
+                content: custom_prompt
+                    .unwrap_or(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT),
             },
             GroqChatMessage {
                 role: "user",
                 content: raw,
             },
         ],
-        temperature: 0.1,
+        temperature: 0.0,
+        max_tokens: Some(crate::custom_transcription::cleanup_max_tokens(raw)),
     };
+    crate::server_transcription::retry_cleanup_once(
+        || polish_groq_once(&auth, &payload),
+        std::thread::sleep,
+    )
+}
+
+fn polish_groq_once(
+    auth: &str,
+    payload: &GroqChatRequest<'_>,
+) -> Result<String, crate::server_transcription::CleanupAttempt> {
+    use crate::server_transcription::CleanupAttempt;
+
     let mut response = groq_agent(GROQ_CHAT_URL, Duration::from_secs(20))
         .post(GROQ_CHAT_URL)
-        .header("Authorization", &auth)
-        .send_json(&payload)
-        .map_err(|error| crate::net::unreachable(GROQ_CHAT_URL, &error))?;
+        .header("Authorization", auth)
+        .send_json(payload)
+        .map_err(|error| {
+            CleanupAttempt::Retryable(crate::net::unreachable(GROQ_CHAT_URL, &error))
+        })?;
     let (rem_req, rem_tok) = parse_rate_limit_headers(response.headers());
     if rem_req.is_some() || rem_tok.is_some() {
         record_groq_usage(0, rem_req, rem_tok);
@@ -426,10 +440,15 @@ pub(crate) fn polish_with_groq_detailed(
     let status = response.status();
     let body = response.body_mut().read_to_string().unwrap_or_default();
     if status != StatusCode::OK {
-        return Err(format!("Groq returned HTTP {}", status.as_u16()));
+        let message = format!("Groq returned HTTP {}", status.as_u16());
+        return Err(if matches!(status.as_u16(), 429 | 500..=599) {
+            CleanupAttempt::Retryable(message)
+        } else {
+            CleanupAttempt::Fatal(message)
+        });
     }
     let parsed = serde_json::from_str::<GroqChatResponse>(&body)
-        .map_err(|_| "Invalid Groq cleanup response".to_owned())?;
+        .map_err(|_| CleanupAttempt::Retryable("Invalid Groq cleanup response".to_owned()))?;
     parsed
         .choices
         .into_iter()
@@ -437,7 +456,9 @@ pub(crate) fn polish_with_groq_detailed(
         .and_then(|choice| choice.message.content)
         .map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
-        .ok_or_else(|| "Groq returned an empty cleanup response".to_owned())
+        .ok_or_else(|| {
+            CleanupAttempt::Retryable("Groq returned an empty cleanup response".to_owned())
+        })
 }
 
 /// Polish `raw` transcript using Groq's `openai/gpt-oss-120b`. Always fails

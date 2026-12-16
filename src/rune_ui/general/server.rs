@@ -38,6 +38,7 @@ pub(in crate::rune_ui) enum ModelCard {
     Server,
     Groq,
     Gemini,
+    GeminiLive,
     Whisper,
 }
 
@@ -56,16 +57,20 @@ pub(in crate::rune_ui) struct ServerPane {
     pub(in crate::rune_ui) check: CheckState,
     /// Groq (`GET /openai/v1/models`) check in flight or outcome.
     pub(in crate::rune_ui) groq_check: CheckState,
-    /// Gemini (`GET /v1beta/models/gemini-2.5-flash`) check in flight or outcome.
+    /// Gemini (`GET /v1beta/models/gemini-transcribe-1`) check in flight or outcome.
     pub(in crate::rune_ui) gemini_check: CheckState,
+    /// Gemini 4 Live WebSocket (`BidiGenerateContent`) check in flight or outcome.
+    pub(in crate::rune_ui) gemini_live_check: CheckState,
     /// Live session-only status dots (never persisted across restarts).
     pub(in crate::rune_ui) local_probe: ProbeDot,
     pub(in crate::rune_ui) server_probe: ProbeDot,
     pub(in crate::rune_ui) groq_probe: ProbeDot,
     pub(in crate::rune_ui) gemini_probe: ProbeDot,
+    pub(in crate::rune_ui) gemini_live_probe: ProbeDot,
     pub(in crate::rune_ui) server_probed_once: bool,
     pub(in crate::rune_ui) groq_probed_once: bool,
     pub(in crate::rune_ui) gemini_probed_once: bool,
+    pub(in crate::rune_ui) gemini_live_probed_once: bool,
     /// Which model card is currently expanded for editing in Models.
     pub(in crate::rune_ui) expanded: Option<ModelCard>,
     /// Built-in added card (Groq/Gemini/Whisper) whose Delete button is armed.
@@ -125,13 +130,16 @@ impl ServerPane {
             check: CheckState::Idle,
             groq_check: CheckState::Idle,
             gemini_check: CheckState::Idle,
+            gemini_live_check: CheckState::Idle,
             local_probe: ProbeDot::Unchecked,
             server_probe: ProbeDot::Unchecked,
             groq_probe: ProbeDot::Unchecked,
             gemini_probe: ProbeDot::Unchecked,
+            gemini_live_probe: ProbeDot::Unchecked,
             server_probed_once: false,
             groq_probed_once: false,
             gemini_probed_once: false,
+            gemini_live_probed_once: false,
             expanded: None,
             builtin_delete_armed: None,
             custom_checks: HashMap::new(),
@@ -232,6 +240,7 @@ impl ServerPane {
         matches!(self.check, CheckState::Checking(_))
             || matches!(self.groq_check, CheckState::Checking(_))
             || matches!(self.gemini_check, CheckState::Checking(_))
+            || matches!(self.gemini_live_check, CheckState::Checking(_))
             || self
                 .custom_checks
                 .values()
@@ -313,7 +322,7 @@ pub(in crate::rune_ui) fn start_groq_check(ui: &mut Ui) {
     }
 }
 
-/// Asks `GET /v1beta/models/gemini-2.5-flash` with the typed Gemini key on a
+/// Asks `GET /v1beta/models/gemini-transcribe-1` with the typed Gemini key on a
 /// worker thread.
 pub(in crate::rune_ui) fn start_gemini_check(ui: &mut Ui) {
     ui.server.gemini_probed_once = true;
@@ -328,6 +337,26 @@ pub(in crate::rune_ui) fn start_gemini_check(ui: &mut Ui) {
         Err(_) => {
             ui.server.gemini_probe = ProbeDot::Failed;
             ui.server.gemini_check =
+                CheckState::Done(Err("Could not start the connection check.".to_owned()));
+        }
+    }
+}
+
+/// Probes the Gemini 4 Live WebSocket (`BidiGenerateContent`) with the shared
+/// Gemini key on a worker thread.
+pub(in crate::rune_ui) fn start_gemini_live_check(ui: &mut Ui) {
+    ui.server.gemini_live_probed_once = true;
+    let api_key = ui.server.gemini_api_key.text.clone();
+    let (tx, rx) = channel();
+    match std::thread::Builder::new()
+        .name("awaz-gemini-live-check".to_owned())
+        .spawn(move || {
+            let _ = tx.send(crate::gemini_live_transcription::check_connection(&api_key));
+        }) {
+        Ok(_) => ui.server.gemini_live_check = CheckState::Checking(rx),
+        Err(_) => {
+            ui.server.gemini_live_probe = ProbeDot::Failed;
+            ui.server.gemini_live_check =
                 CheckState::Done(Err("Could not start the connection check.".to_owned()));
         }
     }
@@ -493,6 +522,10 @@ pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     changed |= poll_check(&mut ui.server.check, &mut ui.server.server_probe);
     changed |= poll_check(&mut ui.server.groq_check, &mut ui.server.groq_probe);
     changed |= poll_check(&mut ui.server.gemini_check, &mut ui.server.gemini_probe);
+    changed |= poll_check(
+        &mut ui.server.gemini_live_check,
+        &mut ui.server.gemini_live_probe,
+    );
     for (id, state) in ui.server.custom_checks.iter_mut() {
         let dot = ui.server.custom_probes.entry(id.clone()).or_default();
         changed |= poll_check(state, dot);

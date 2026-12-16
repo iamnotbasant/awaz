@@ -24,7 +24,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
             inference_ms: 190,
             total_ms: 610,
             recording_bytes: 0,
-            model: Some("Gemini — gemini-2.5-flash".into()),
+            model: Some("Gemini — gemini-transcribe-1".into()),
             error: None,
             language: Some("en".into()),
             text_ms: None,
@@ -82,7 +82,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
             inference_ms: 165,
             total_ms: 530,
             recording_bytes: 0,
-            model: Some("Gemini — gemini-2.5-flash".into()),
+            model: Some("Gemini — gemini-transcribe-1".into()),
             error: None,
             language: Some("en".into()),
             text_ms: None,
@@ -117,14 +117,21 @@ fn base_awaz_ui(ui: &mut Ui) {
 pub(super) fn models(ui: &mut Ui) {
     base_awaz_ui(ui);
     ui.pane = Pane::Models;
-    ui.settings.set_dictation_provider(DictationProvider::Groq);
+    ui.settings.set_dictation_provider(DictationProvider::GeminiLive);
     ui.settings.server.groq_added = true;
+    ui.settings.server.gemini_added = true;
+    ui.settings.server.gemini_live_added = true;
     ui.server.address = rune::TextEdit::new("https://awaz.example.workers.dev");
     ui.server.groq_api_key = rune::TextEdit::new("gsk_masked_fixture_key");
     ui.server.local_probe = general::server::ProbeDot::Ok;
     ui.server.server_probe = general::server::ProbeDot::Ok;
     ui.server.groq_probe = general::server::ProbeDot::Ok;
-    ui.server.expanded = Some(general::server::ModelCard::Groq);
+    ui.server.gemini_api_key = rune::TextEdit::new("fixture-gemini-key");
+    ui.server.gemini_probe = general::server::ProbeDot::Ok;
+    ui.server.gemini_live_probe = general::server::ProbeDot::Ok;
+    ui.server.gemini_probed_once = true;
+    ui.server.gemini_live_probed_once = true;
+    ui.server.expanded = Some(general::server::ModelCard::GeminiLive);
 }
 
 pub(super) fn cleanup(ui: &mut Ui) {
@@ -133,14 +140,10 @@ pub(super) fn cleanup(ui: &mut Ui) {
     ui.settings.server.cleanup_enabled = true;
     ui.settings.server.cleanup_provider = CleanupProvider::Gemini;
     ui.server.gemini_api_key = rune::TextEdit::new("AIza_masked_fixture");
-    // An edited prompt, so the prompt editor shows the custom text and
-    // the Reset to default button is live.
-    ui.settings.server.cleanup_prompt = Some(
-        "Fix punctuation and capitalization only. Keep every word, including filler words.".into(),
-    );
-    ui.server.cleanup_prompt = rune::TextEdit::new(
-        "Fix punctuation and capitalization only. Keep every word, including filler words.",
-    );
+    // Unedited: the editor shows the smart default prompt (1.4.8 §2).
+    ui.settings.server.cleanup_prompt = None;
+    ui.server.cleanup_prompt =
+        rune::TextEdit::new(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT);
 }
 
 pub(super) fn history(ui: &mut Ui) {

@@ -341,3 +341,58 @@ fn map_error_402_marks_sarvam_credits_exhausted() {
     assert!(!sarvam_credits_exhausted());
     assert!(usage_snapshot().sarvam_audio_ms >= 1_500);
 }
+
+#[test]
+fn cleanup_retries_once_on_transient_error_and_stops_on_fatal() {
+    let mut attempts = 0usize;
+    let mut sleeps = Vec::new();
+    let ok = retry_cleanup_once(
+        || {
+            attempts += 1;
+            if attempts == 1 {
+                Err(CleanupAttempt::Retryable("timeout".into()))
+            } else {
+                Ok("Basant Kumar ko call karo.".into())
+            }
+        },
+        |delay| sleeps.push(delay),
+    );
+    assert_eq!(ok.unwrap(), "Basant Kumar ko call karo.");
+    assert_eq!(attempts, 2);
+    assert_eq!(sleeps, vec![CLEANUP_RETRY_DELAY]);
+
+    let mut fatal_attempts = 0usize;
+    let fatal = retry_cleanup_once(
+        || {
+            fatal_attempts += 1;
+            Err(CleanupAttempt::Fatal("HTTP 401".into()))
+        },
+        |_| panic!("fatal error must not sleep/retry"),
+    );
+    assert_eq!(fatal.unwrap_err(), "HTTP 401");
+    assert_eq!(fatal_attempts, 1);
+
+    // Exhausted retries return the second error so callers fail open to raw text.
+    let mut both_fail = 0usize;
+    let err = retry_cleanup_once(
+        || {
+            both_fail += 1;
+            Err(CleanupAttempt::Retryable(format!("err-{both_fail}")))
+        },
+        |_| {},
+    );
+    assert_eq!(err.unwrap_err(), "err-2");
+    assert_eq!(both_fail, 2);
+}
+
+#[test]
+fn default_cleanup_prompt_allows_contextual_asr_fixes_and_stays_short() {
+    assert!(!CLEANUP_SYSTEM_PROMPT.contains("Do not change, add, or remove words"));
+    assert!(CLEANUP_SYSTEM_PROMPT.contains("Roman script"));
+    assert!(CLEANUP_SYSTEM_PROMPT.len() < 320);
+    assert_eq!(crate::custom_transcription::cleanup_max_tokens("hi"), 129);
+    assert_eq!(
+        crate::custom_transcription::cleanup_max_tokens(&"a".repeat(500)),
+        378
+    );
+}
