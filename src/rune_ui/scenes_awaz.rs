@@ -117,7 +117,8 @@ fn base_awaz_ui(ui: &mut Ui) {
 pub(super) fn models(ui: &mut Ui) {
     base_awaz_ui(ui);
     ui.pane = Pane::Models;
-    ui.settings.set_dictation_provider(DictationProvider::GeminiLive);
+    ui.settings
+        .set_dictation_provider(DictationProvider::GeminiLive);
     ui.settings.server.groq_added = true;
     ui.settings.server.gemini_added = true;
     ui.settings.server.gemini_live_added = true;
