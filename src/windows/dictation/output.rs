@@ -38,10 +38,12 @@ impl OutputAdapter for WindowsOutputAdapter<'_> {
     }
 
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String> {
+        if matches!(plan, InsertPlan::CopyOnly) {
+            self.cancel_pending();
+        }
         let paster = self.paster.as_mut().map_err(|error| format!("{error:#}"))?;
         match plan {
             InsertPlan::CopyOnly => {
-                self.cancel_pending();
                 paster
                     .copy_only(text)
                     .map_err(|error| format!("{error:#}"))?;

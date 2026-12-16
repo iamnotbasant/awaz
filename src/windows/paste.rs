@@ -517,7 +517,7 @@ pub(crate) fn send_backspaces_and_type(
                 inputs.push(keyboard_input(VK_SHIFT, shift_scan, KEYEVENTF_KEYUP));
             } else {
                 let mut buf = [0_u16; 2];
-                for &unit in ch.encode_utf16(&mut buf) {
+                for &unit in ch.encode_utf16(&mut buf).iter() {
                     inputs.push(keyboard_input(0, unit, KEYEVENTF_UNICODE));
                     inputs.push(keyboard_input(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
                 }
