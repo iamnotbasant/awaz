@@ -233,6 +233,7 @@ mod tests {
                     cleanup: None,
                     transcription_breakdown: None,
                     vocabulary_terms: None,
+                    script_converted: false,
                 },
                 11,
             )
@@ -301,6 +302,7 @@ mod tests {
                         cleanup: None,
                         transcription_breakdown: None,
                         vocabulary_terms: None,
+                        script_converted: false,
                     },
                     1_000 + i,
                 )
@@ -354,6 +356,7 @@ mod tests {
                     cleanup: None,
                     transcription_breakdown: None,
                     vocabulary_terms: None,
+                    script_converted: false,
                 },
                 20,
             )

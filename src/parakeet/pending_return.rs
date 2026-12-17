@@ -341,6 +341,7 @@ mod tests {
             cleanup: None,
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         };
         let sent = history.record(draft()).unwrap();
         let unsent = history.record(draft()).unwrap();

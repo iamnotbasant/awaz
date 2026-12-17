@@ -238,6 +238,13 @@ pub(super) fn vocabulary_fact(vocabulary_terms: Option<usize>) -> Option<String>
     }
 }
 
+/// Human-readable script-conversion note for History rows and timeline when
+/// Devanagari → Roman Hinglish conversion ran, or `None` otherwise (including
+/// legacy entries).
+pub(super) fn script_conversion_note(script_converted: bool) -> Option<String> {
+    script_converted.then(|| tr("Script: Devanagari → Roman Hinglish").to_owned())
+}
+
 /// The cleanup outcome as one export line: `Cleaned with Gemini`,
 /// `Cleanup off`, or the fail-open error.
 pub(super) fn cleanup_label(entry: &HistoryEntry) -> String {
@@ -279,6 +286,9 @@ pub(super) fn export_text_content(entry: &HistoryEntry) -> String {
         .and_then(|record| record.prompt_label.as_deref())
     {
         out.push_str(&format!("Cleanup prompt: {label}\n"));
+    }
+    if entry.script_converted {
+        out.push_str("Script: Devanagari → Roman Hinglish\n");
     }
     out.push_str(&format!("\nTranscript:\n{}\n", entry.final_text));
     if entry.raw_text.trim() != entry.final_text.trim() {
@@ -327,14 +337,20 @@ pub(super) fn export_markdown_content(entries: &[&HistoryEntry]) -> String {
                 crate::history::format_cleanup_duration(Some(duration))
             ));
         }
+        let script_line = if entry.script_converted {
+            "- **Script:** Devanagari → Roman Hinglish\n"
+        } else {
+            ""
+        };
         out.push_str(&format!(
-            "\n## Dictation #{} — {}\n\n- **Model:** {}\n- **Duration:** {} ms ({} words)\n- **Cleanup:** {}\n\n{}\n",
+            "\n## Dictation #{} — {}\n\n- **Model:** {}\n- **Duration:** {} ms ({} words)\n- **Cleanup:** {}\n{}\n{}\n",
             entry.id,
             format_local_datetime(entry.timestamp_ms),
             entry.model.as_deref().unwrap_or("Unknown"),
             entry.audio_ms,
             word_count(&entry.final_text),
             cleanup_line,
+            script_line,
             entry.final_text
         ));
         if entry.raw_text.trim() != entry.final_text.trim() {
@@ -650,6 +666,7 @@ mod tests {
             }),
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         }
     }
 
@@ -756,5 +773,15 @@ mod tests {
         assert_eq!(vocabulary_fact(Some(0)).as_deref(), Some("Not used"));
         assert_eq!(vocabulary_fact(Some(1)).as_deref(), Some("1 word"));
         assert_eq!(vocabulary_fact(Some(4)).as_deref(), Some("4 words"));
+    }
+
+    #[test]
+    fn script_conversion_note_shows_only_when_converted() {
+        crate::desktop::i18n::apply(Some("en"));
+        assert_eq!(script_conversion_note(false), None);
+        assert_eq!(
+            script_conversion_note(true).as_deref(),
+            Some("Script: Devanagari → Roman Hinglish")
+        );
     }
 }

@@ -291,6 +291,8 @@ pub(crate) struct PolishOutcome {
     /// Actual vocabulary terms count passed in the cleanup prompt (`None` when
     /// cleanup did not run or failed before calling a provider).
     pub vocabulary_terms: Option<usize>,
+    /// True when Devanagari (`U+0900..=U+097F`) was converted to Roman Hinglish.
+    pub script_converted: bool,
 }
 
 pub(crate) fn last_cleanup() -> Option<crate::history::CleanupRecord> {
@@ -1085,18 +1087,76 @@ pub(crate) fn maybe_polish_detailed(
     )
 }
 
+/// Resolves which provider should run the transliterate-only pass when text
+/// still contains Devanagari. Reuses the configured cleanup provider even
+/// when the AI Cleanup toggle is OFF, or falls back to any configured cleanup
+/// credentials when `cleanup_provider` is `Off`.
+pub(crate) fn resolve_transliterate_provider(
+    settings: &ServerSettings,
+    creds: &ServerCredentials,
+) -> Option<CleanupProvider> {
+    if settings.cleanup_provider != CleanupProvider::Off {
+        return Some(settings.cleanup_provider);
+    }
+    if !creds.gemini_api_key.trim().is_empty()
+        && !creds.access_key.trim().is_empty()
+        && !settings.address.trim().is_empty()
+    {
+        return Some(CleanupProvider::Gemini);
+    }
+    if !creds.groq_api_key.trim().is_empty() {
+        return Some(CleanupProvider::Groq);
+    }
+    settings
+        .cleanup_custom_id
+        .as_deref()
+        .and_then(|id| {
+            settings
+                .custom_connectors
+                .iter()
+                .find(|c| c.id == id && c.kind.is_cleanup())
+        })
+        .map(|_| CleanupProvider::Custom)
+}
+
+/// Converts any remaining Devanagari (`U+0900..=U+097F`) to Roman Hinglish
+/// using the transliterate-only prompt, independent of the AI Cleanup toggle.
+/// Leaves non-Devanagari text untouched without calling any provider, and fails
+/// open to `text` on any error or empty/still-Devanagari output.
+fn transliterate_devanagari_if_needed(
+    text: String,
+    provider: Option<CleanupProvider>,
+    vocabulary_terms: &[String],
+    run_provider: &mut impl FnMut(CleanupProvider, &str, &str) -> Result<String, String>,
+) -> (String, bool) {
+    if !contains_devanagari(&text) {
+        return (text, false);
+    }
+    let Some(provider) = provider else {
+        return (text, false);
+    };
+    let transliterate_prompt = build_transliterate_only_prompt(vocabulary_terms);
+    tracing::info!(
+        ?provider,
+        "Transcript contains Devanagari; running Roman Hinglish transliteration"
+    );
+    match run_provider(provider, &text, &transliterate_prompt) {
+        Ok(converted) if !converted.trim().is_empty() && !contains_devanagari(&converted) => {
+            (converted, true)
+        }
+        Ok(_) | Err(_) => (text, false),
+    }
+}
+
 pub(crate) fn maybe_polish_detailed_with(
     settings: &ServerSettings,
-    _creds: &ServerCredentials,
+    creds: &ServerCredentials,
     raw: String,
     vocabulary_terms: &[String],
     mut run_provider: impl FnMut(CleanupProvider, &str, &str) -> Result<String, String>,
 ) -> PolishOutcome {
     use crate::history::{CleanupOutcomeKind, CleanupRecord};
-    if !settings.cleanup_enabled
-        || settings.cleanup_provider == CleanupProvider::Off
-        || raw.trim().is_empty()
-    {
+    if raw.trim().is_empty() {
         return PolishOutcome {
             text: raw.clone(),
             raw,
@@ -1110,8 +1170,37 @@ pub(crate) fn maybe_polish_detailed_with(
                 prompt_text: None,
             },
             vocabulary_terms: None,
+            script_converted: false,
         };
     }
+
+    let translit_provider = resolve_transliterate_provider(settings, creds);
+
+    // Step 1: AI Cleanup decision (only when AI Cleanup is ON and a provider is selected).
+    if !settings.cleanup_enabled || settings.cleanup_provider == CleanupProvider::Off {
+        let (text, script_converted) = transliterate_devanagari_if_needed(
+            raw.clone(),
+            translit_provider,
+            vocabulary_terms,
+            &mut run_provider,
+        );
+        return PolishOutcome {
+            raw,
+            text,
+            record: CleanupRecord {
+                kind: CleanupOutcomeKind::Off,
+                provider: None,
+                error: None,
+                duration_ms: None,
+                word_changes: None,
+                prompt_label: None,
+                prompt_text: None,
+            },
+            vocabulary_terms: None,
+            script_converted,
+        };
+    }
+
     let provider_name = match settings.cleanup_provider {
         CleanupProvider::Off => unreachable!(),
         CleanupProvider::Groq => "Groq".to_owned(),
@@ -1123,9 +1212,15 @@ pub(crate) fn maybe_polish_detailed_with(
                     .iter()
                     .find(|connector| connector.id == id)
             }) else {
+                let (text, script_converted) = transliterate_devanagari_if_needed(
+                    raw.clone(),
+                    None,
+                    vocabulary_terms,
+                    &mut run_provider,
+                );
                 return PolishOutcome {
-                    text: raw.clone(),
                     raw,
+                    text,
                     record: CleanupRecord {
                         kind: CleanupOutcomeKind::Failed,
                         provider: Some("Custom".to_owned()),
@@ -1136,6 +1231,7 @@ pub(crate) fn maybe_polish_detailed_with(
                         prompt_text: None,
                     },
                     vocabulary_terms: None,
+                    script_converted,
                 };
             };
             connector.name.clone()
@@ -1148,22 +1244,28 @@ pub(crate) fn maybe_polish_detailed_with(
     // default when unedited) and append the Hinglish script rule + vocabulary.
     let (prompt_label, base_prompt) = effective_cleanup_prompt(settings);
     let full_prompt = build_cleanup_prompt(&base_prompt, vocabulary_terms);
-    let transliterate_prompt = build_transliterate_only_prompt(vocabulary_terms);
     let provider = settings.cleanup_provider;
-    let result = polish_with_devanagari_guard(&raw, &full_prompt, &transliterate_prompt, |t, p| {
-        run_provider(provider, t, p)
-    });
+    let cleanup_result = run_provider(provider, &raw, &full_prompt);
     let duration_ms = Some(cleanup_started.elapsed().as_millis() as u64);
     let prompt_label = Some(prompt_label);
     let prompt_text = Some(full_prompt);
-    let vocabulary_terms = Some(vocabulary_terms.len());
-    match result {
+    let vocabulary_terms_count = Some(vocabulary_terms.len());
+
+    // Step 2: Script conversion runs as its own step after the cleanup decision
+    // whenever Devanagari survives, failing open to the pre-conversion text.
+    let (text, step2_converted, record) = match cleanup_result {
         Ok(cleaned) => {
-            let word_changes = Some(crate::history::cleanup_word_changes(&raw, &cleaned));
-            PolishOutcome {
-                raw,
-                text: cleaned,
-                record: CleanupRecord {
+            let (final_text, step2_converted) = transliterate_devanagari_if_needed(
+                cleaned,
+                translit_provider,
+                vocabulary_terms,
+                &mut run_provider,
+            );
+            let word_changes = Some(crate::history::cleanup_word_changes(&raw, &final_text));
+            (
+                final_text,
+                step2_converted,
+                CleanupRecord {
                     kind: CleanupOutcomeKind::Cleaned,
                     provider: Some(provider_name),
                     error: None,
@@ -1172,23 +1274,38 @@ pub(crate) fn maybe_polish_detailed_with(
                     prompt_label,
                     prompt_text,
                 },
-                vocabulary_terms,
-            }
+            )
         }
-        Err(error) => PolishOutcome {
-            text: raw.clone(),
-            raw,
-            record: CleanupRecord {
-                kind: CleanupOutcomeKind::Failed,
-                provider: Some(provider_name),
-                error: Some(error),
-                duration_ms,
-                word_changes: None,
-                prompt_label,
-                prompt_text,
-            },
-            vocabulary_terms,
-        },
+        Err(error) => {
+            let (final_text, step2_converted) = transliterate_devanagari_if_needed(
+                raw.clone(),
+                translit_provider,
+                vocabulary_terms,
+                &mut run_provider,
+            );
+            (
+                final_text,
+                step2_converted,
+                CleanupRecord {
+                    kind: CleanupOutcomeKind::Failed,
+                    provider: Some(provider_name),
+                    error: Some(error),
+                    duration_ms,
+                    word_changes: None,
+                    prompt_label,
+                    prompt_text,
+                },
+            )
+        }
+    };
+    let script_converted =
+        step2_converted || (contains_devanagari(&raw) && !contains_devanagari(&text));
+    PolishOutcome {
+        raw,
+        text,
+        record,
+        vocabulary_terms: vocabulary_terms_count,
+        script_converted,
     }
 }
 

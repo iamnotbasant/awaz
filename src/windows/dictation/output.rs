@@ -188,6 +188,7 @@ pub(super) fn process_dictation_job(
                     prompt_text: None,
                 },
                 vocabulary_terms: None,
+                script_converted: false,
             }
         };
         let processed = if target.processes() {
@@ -205,11 +206,12 @@ pub(super) fn process_dictation_job(
         } else {
             crate::dictation::processor::Processed::unchanged(&polish.text)
         };
-        let cleanup_record = polish.record.clone();
         let vocabulary_terms = crate::server_transcription::combined_vocabulary_terms(
             transcription_vocab,
             polish.vocabulary_terms,
         );
+        let script_converted = polish.script_converted;
+        let cleanup_record = polish.record.clone();
         let input = DeliveryInput {
             target,
             raw_text: polish.raw,
@@ -225,6 +227,7 @@ pub(super) fn process_dictation_job(
             allow_yolo: job.by_shortcut,
             cleanup: Some(polish.record),
             vocabulary_terms,
+            script_converted,
         };
         let mut adapter = WindowsOutputAdapter {
             paster,
@@ -241,8 +244,10 @@ pub(super) fn process_dictation_job(
                 copied: was_copied,
                 ..
             } => {
-                crate::rune_ui::live_text::show_cleanup_status(&cleanup_record);
                 copied = was_copied;
+                if target.processes() && target.inserts() {
+                    crate::rune_ui::live_text::show_cleanup_status(&cleanup_record);
+                }
                 Ok(text)
             }
         }

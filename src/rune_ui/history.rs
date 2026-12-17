@@ -345,6 +345,7 @@ impl HistoryPane {
                     cleanup: None,
                     transcription_breakdown: None,
                     vocabulary_terms: None,
+                    script_converted: false,
                 }
             };
         let mut rewritten = entry(
@@ -762,6 +763,10 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
                     row_note.push_str(" · ");
                     row_note.push_str(&vocab_note);
                 }
+                if let Some(script_note) = details::script_conversion_note(entry.script_converted) {
+                    row_note.push_str(" · ");
+                    row_note.push_str(&script_note);
+                }
                 let primary = pane.selected == Some(id);
                 let selected_below = rows.peek().is_some_and(|(_, (_, selected))| *selected);
                 list = list.child(
@@ -1053,6 +1058,9 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     }
     if let Some(vocab) = details::vocabulary_fact(entry.vocabulary_terms) {
         facts.push((tr("Vocabulary"), vocab));
+    }
+    if entry.script_converted {
+        facts.push((tr("Script"), tr("Devanagari → Roman Hinglish").to_owned()));
     }
     facts.push((
         tr("Date & time"),
@@ -1528,6 +1536,7 @@ mod tests {
                     cleanup: None,
                     transcription_breakdown: None,
                     vocabulary_terms: None,
+                    script_converted: false,
                 })
                 .unwrap();
         }
@@ -1564,6 +1573,7 @@ mod tests {
                 cleanup: None,
                 transcription_breakdown: None,
                 vocabulary_terms: None,
+                script_converted: false,
             })
             .unwrap();
         assert!(pane.poll(true, false, true, 40));

@@ -279,6 +279,11 @@ pub struct HistoryEntry {
     /// vocabulary — shown as nothing, never faked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vocabulary_terms: Option<usize>,
+    /// Whether Devanagari → Roman Hinglish script conversion ran on this entry (1.5.2).
+    /// `false` / omitted for legacy entries and entries where no conversion ran —
+    /// shown as nothing on legacy entries.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub script_converted: bool,
 }
 
 fn is_zero(value: &u64) -> bool {
@@ -358,6 +363,8 @@ pub struct HistoryDraft {
     pub transcription_breakdown: Option<crate::server_transcription::TranscriptionBreakdown>,
     /// Actual number of vocabulary terms sent to transcription or AI cleanup.
     pub vocabulary_terms: Option<usize>,
+    /// Whether Devanagari → Roman Hinglish script conversion ran on this entry.
+    pub script_converted: bool,
 }
 
 /// The name of the speech model dictation runs: the one the engine holds,
@@ -660,6 +667,7 @@ impl HistoryStore {
             cleanup: draft.cleanup,
             transcription_breakdown: draft.transcription_breakdown,
             vocabulary_terms: draft.vocabulary_terms,
+            script_converted: draft.script_converted,
         });
         self.prune(now_ms);
         self.save_record()?;
@@ -1536,6 +1544,7 @@ mod tests {
             cleanup: None,
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         }
     }
 
@@ -2601,14 +2610,19 @@ mod tests {
             r#"{"id":1,"timestamp_ms":1000,"kind":"dictation","raw_text":"hi","final_text":"Hi."}"#;
         let legacy: HistoryEntry = serde_json::from_str(legacy_json).unwrap();
         assert_eq!(legacy.vocabulary_terms, None);
+        assert!(!legacy.script_converted);
         let serialized_legacy = serde_json::to_string(&legacy).unwrap();
         assert!(!serialized_legacy.contains("vocabulary_terms"));
+        assert!(!serialized_legacy.contains("script_converted"));
 
         let mut recorded = legacy;
         recorded.vocabulary_terms = Some(4);
+        recorded.script_converted = true;
         let json = serde_json::to_string(&recorded).unwrap();
         assert!(json.contains("\"vocabulary_terms\":4"));
+        assert!(json.contains("\"script_converted\":true"));
         let round_trip: HistoryEntry = serde_json::from_str(&json).unwrap();
         assert_eq!(round_trip.vocabulary_terms, Some(4));
+        assert!(round_trip.script_converted);
     }
 }

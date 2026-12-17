@@ -167,6 +167,7 @@ impl super::History {
                 cleanup: None,
                 transcription_breakdown: None,
                 vocabulary_terms: None,
+                script_converted: false,
             },
             super::now_ms(),
             true,

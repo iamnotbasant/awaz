@@ -137,6 +137,7 @@ fn history_stats_parse_sum_retained_entries_and_need_the_labs_toggle() {
         cleanup: None,
         transcription_breakdown: None,
         vocabulary_terms: None,
+        script_converted: false,
     };
     let entries = [
         entry(1, 10, "expired by retention", "expired by retention"),

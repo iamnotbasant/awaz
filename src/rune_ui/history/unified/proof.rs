@@ -99,6 +99,7 @@ fn walkthrough(recover: bool) {
                     cleanup: None,
                     transcription_breakdown: None,
                     vocabulary_terms: None,
+                    script_converted: false,
                 },
                 now - 4000 - (10 - i) * 65_000,
             )

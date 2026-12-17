@@ -297,6 +297,8 @@ pub(crate) struct DeliveryInput {
     pub(crate) cleanup: Option<CleanupRecord>,
     /// Actual vocabulary terms count sent to transcription or AI cleanup.
     pub(crate) vocabulary_terms: Option<usize>,
+    /// Whether Devanagari → Roman Hinglish script conversion ran.
+    pub(crate) script_converted: bool,
 }
 
 /// Outcome of running the shared delivery policy.
@@ -447,6 +449,7 @@ pub(crate) fn record_history(
         cleanup: input.cleanup.clone(),
         transcription_breakdown,
         vocabulary_terms: input.vocabulary_terms,
+        script_converted: input.script_converted,
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -490,6 +493,7 @@ pub(crate) fn record_failed_history(
         cleanup: None,
         transcription_breakdown: None,
         vocabulary_terms: None,
+        script_converted: false,
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -569,6 +573,7 @@ mod tests {
             allow_yolo: true,
             cleanup: None,
             vocabulary_terms: None,
+            script_converted: false,
         }
     }
 

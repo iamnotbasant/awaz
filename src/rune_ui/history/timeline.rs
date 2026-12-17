@@ -21,10 +21,9 @@ use rune::{El, Transition, col, el, icon, row, text};
 use super::super::Ui;
 use super::super::controls::Paint;
 use super::super::icons::CLOCK;
-use super::super::lists::{Tone, section_label, tone_tag};
+use super::super::lists::section_label;
 use super::details::{
-    cleanup_detail_body, cleanup_label, entry_cleanup_record, format_local_datetime, row_title,
-    word_count,
+    cleanup_detail_body, entry_cleanup_record, format_local_datetime, row_title, word_count,
 };
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
 use crate::history::{
@@ -181,6 +180,9 @@ pub(super) fn lifecycle_steps(
             row_title(&entry.final_text),
         ));
     }
+    if let Some(script_note) = super::details::script_conversion_note(entry.script_converted) {
+        cleanup_extra.push((String::new(), script_note));
+    }
     let cleanup = LifecycleStep {
         title: tr("AI cleanup done").to_owned(),
         meta: format_cleanup_duration(record.duration_ms),
@@ -209,9 +211,8 @@ pub(super) fn lifecycle_steps(
 }
 
 /// The timeline for one entry: a grey line with a monochrome status node
-/// per step. The cleanup step shows its outcome as a neutral tag plus the
-/// one-line summary, and expands to the full Before/After diff and prompt
-/// text when details are expanded.
+/// per step. The cleanup step shows its one-line summary, and expands to the
+/// full Before/After diff and prompt text when details are expanded.
 pub(super) fn lifecycle_timeline(ui: &Ui, p: Paint, entry: &HistoryEntry) -> El {
     let exported = ui
         .history
@@ -228,39 +229,22 @@ pub(super) fn lifecycle_timeline(ui: &Ui, p: Paint, entry: &HistoryEntry) -> El 
         rows = rows.child(step_row(p, index, step, entry, &record, expanded));
     }
 
+    let head = row()
+        .key("timeline-head")
+        .gap(8.0)
+        .center_y()
+        .child(section_label(p, "timeline-label", tr("Transcription timeline")).grow(1.0))
+        .children(super::super::ai_cleanup::cleanup_badge(
+            p,
+            "detail-cleanup-badge",
+            &record,
+        ));
+
     col()
         .key("history-lifecycle-timeline")
         .gap(6.0)
-        .child(section_label(
-            p,
-            "timeline-label",
-            tr("Transcription timeline"),
-        ))
+        .child(head)
         .child(rows)
-}
-
-/// The cleanup step's head, monochrome like the rest of the timeline: a
-/// neutral tag for the outcome plus the one-line summary (provider,
-/// measured time, what changed).
-fn cleanup_summary_head_mono(p: Paint, entry: &HistoryEntry, record: &CleanupRecord) -> El {
-    let label = cleanup_label(entry);
-    let tag = tone_tag(p, "detail-cleanup-badge", &label, Tone::Neutral);
-    let summary = crate::history::cleanup_summary(record);
-    row()
-        .key("cleanup-detail-head")
-        .flex_wrap()
-        .justify_between()
-        .center_y()
-        .gap(8.0)
-        .child(tag)
-        .child(
-            text(summary)
-                .key("cleanup-summary")
-                .font(p.tabular(p.meta()))
-                .color(p.muted())
-                .shrink()
-                .wrap(),
-        )
 }
 
 /// One step: a monochrome status node on the grey line, the time above a
@@ -344,22 +328,17 @@ fn step_row(
                 .color(p.text()),
         );
 
-    // Step 4 (index 3) is the cleanup step: a monochrome outcome tag +
-    // one-line summary instead of the plain detail line, and the full
-    // Before/After diff and prompt text when details are expanded.
-    if index == 3 {
-        content = content.child(cleanup_summary_head_mono(p, entry, record));
-        if expanded && record.kind != CleanupOutcomeKind::Off {
-            content = content.child(cleanup_detail_body(p, entry, record));
-        }
-    } else {
-        content = content.child(
-            text(step.detail.clone())
-                .key(format!("timeline-step-{index}-detail"))
-                .font(p.k.ty.small)
-                .color(p.muted())
-                .wrap(),
-        );
+    content = content.child(
+        text(step.detail.clone())
+            .key(format!("timeline-step-{index}-detail"))
+            .font(p.k.ty.small)
+            .color(p.muted())
+            .wrap(),
+    );
+    // Step 4 (index 3) is the cleanup step: show the full Before/After diff
+    // and prompt text below its summary when details are expanded.
+    if index == 3 && expanded && record.kind != CleanupOutcomeKind::Off {
+        content = content.child(cleanup_detail_body(p, entry, record));
     }
 
     // The step's extra lines: a small muted label over the text itself
@@ -444,6 +423,7 @@ mod tests {
             }),
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         }
     }
 
@@ -662,6 +642,39 @@ mod tests {
                 .extra
                 .iter()
                 .any(|(_, line)| line.contains("Vocabulary"))
+        );
+    }
+
+    #[test]
+    fn timeline_shows_script_conversion_note_only_when_converted() {
+        english();
+        let mut entry = sample_entry();
+        let steps = lifecycle_steps(&entry, None, false);
+        assert!(
+            !steps[3]
+                .extra
+                .iter()
+                .any(|(_, line)| line.contains("Script:")),
+            "legacy or unconverted entries show no script conversion note"
+        );
+
+        entry.script_converted = true;
+        entry.cleanup = Some(CleanupRecord {
+            kind: CleanupOutcomeKind::Off,
+            provider: None,
+            error: None,
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
+        });
+        let steps = lifecycle_steps(&entry, None, true);
+        assert!(
+            steps[3]
+                .extra
+                .iter()
+                .any(|(_, line)| line == "Script: Devanagari → Roman Hinglish"),
+            "converted entries show script note even when AI Cleanup is Off"
         );
     }
 }

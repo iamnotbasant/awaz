@@ -483,6 +483,7 @@ const MIGRATIONS: &[&str] = &[
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
     server::SERVER_SETTINGS_MIGRATION,
+    server::GEMINI_LIVE_VISIBLE_MIGRATION,
 ];
 #[cfg(not(hex_capture))]
 const MIGRATIONS: &[&str] = &[
@@ -493,6 +494,7 @@ const MIGRATIONS: &[&str] = &[
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
     server::SERVER_SETTINGS_MIGRATION,
+    server::GEMINI_LIVE_VISIBLE_MIGRATION,
 ];
 /// Scrawl's settings were read into `capture` once. Left out of
 /// `MIGRATIONS` so new settings import them too.

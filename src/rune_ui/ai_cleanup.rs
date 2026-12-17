@@ -24,34 +24,27 @@ use crate::history::{CleanupOutcomeKind, CleanupRecord};
 const AI_STUDIO_URL: &str = "https://aistudio.google.com/";
 const GROQ_CONSOLE_URL: &str = "https://console.groq.com/";
 
-/// Renders the cleanup status badge ("Cleaned with Gemini", "Cleanup off", or
-/// "Cleanup failed — raw text shown").
-pub(super) fn cleanup_badge(p: Paint, key: &str, record: &CleanupRecord) -> El {
-    match record.kind {
-        CleanupOutcomeKind::Cleaned => {
-            let label = match record.provider.as_deref() {
-                Some(provider) => tr_fill("Cleaned with {}", provider),
-                None => tr("Cleaned").to_owned(),
-            };
-            status_pill(p, key, &label, Tone::Success)
-        }
-        CleanupOutcomeKind::Off => tone_tag(p, key, tr("Cleanup off"), Tone::Neutral),
-        CleanupOutcomeKind::Failed => {
-            tone_tag(p, key, tr("Cleanup failed — raw text shown"), Tone::Warning)
-        }
-    }
-}
-
 /// The most recent cleanup outcome from the running session or retained History.
 pub(super) fn latest_cleanup_status(ui: &Ui) -> Option<CleanupRecord> {
     crate::server_transcription::last_cleanup().or_else(|| ui.history.latest_cleanup())
 }
 
-/// One-line AI cleanup provider + last outcome status row for General settings.
-pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
+fn latest_or_off_record(ui: &Ui) -> CleanupRecord {
+    latest_cleanup_status(ui).unwrap_or(CleanupRecord {
+        kind: CleanupOutcomeKind::Off,
+        provider: None,
+        error: None,
+        duration_ms: None,
+        word_changes: None,
+        prompt_label: None,
+        prompt_text: None,
+    })
+}
+
+fn configured_provider_label(ui: &Ui) -> (&str, bool) {
     let provider = ui.settings.server.cleanup_provider;
     let enabled = ui.settings.server.cleanup_enabled && provider != CleanupProvider::Off;
-    let provider_label = if enabled {
+    let label = if enabled {
         match provider {
             CleanupProvider::Custom => ui
                 .settings
@@ -66,15 +59,76 @@ pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
     } else {
         "Off"
     };
-    let record = latest_cleanup_status(ui).unwrap_or(CleanupRecord {
-        kind: CleanupOutcomeKind::Off,
-        provider: None,
-        error: None,
-        duration_ms: None,
-        word_changes: None,
-        prompt_label: None,
-        prompt_text: None,
-    });
+    (label, enabled)
+}
+
+/// Whether `record` is a successful Gemini cleanup, whose `"Cleaned with Gemini"`
+/// pill/badge/HUD notice is suppressed while keeping other providers,
+/// `Off`/`Failed` indicators, and History timeline/export details.
+pub(super) fn is_gemini_cleaned(record: &CleanupRecord) -> bool {
+    record.kind == CleanupOutcomeKind::Cleaned
+        && record.provider.as_deref().is_some_and(|provider| {
+            provider
+                .trim()
+                .eq_ignore_ascii_case(CleanupProvider::Gemini.label())
+        })
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum CleanupBadgeKind {
+    Pill,
+    Tag,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct CleanupBadgeSpec {
+    pub(super) label: String,
+    pub(super) tone: Tone,
+    pub(super) kind: CleanupBadgeKind,
+}
+
+/// Builds the status pill/tag specification for a cleanup outcome, returning
+/// `None` when cleanup succeeded with Gemini (`"Cleaned with Gemini"` is
+/// suppressed across panes, HUD notices, and History head badges).
+pub(super) fn cleanup_badge_spec(record: &CleanupRecord) -> Option<CleanupBadgeSpec> {
+    if is_gemini_cleaned(record) {
+        return None;
+    }
+    Some(match record.kind {
+        CleanupOutcomeKind::Cleaned => CleanupBadgeSpec {
+            label: match record.provider.as_deref() {
+                Some(provider) => tr_fill("Cleaned with {}", provider),
+                None => tr("Cleaned").to_owned(),
+            },
+            tone: Tone::Success,
+            kind: CleanupBadgeKind::Pill,
+        },
+        CleanupOutcomeKind::Off => CleanupBadgeSpec {
+            label: tr("Cleanup off").to_owned(),
+            tone: Tone::Neutral,
+            kind: CleanupBadgeKind::Tag,
+        },
+        CleanupOutcomeKind::Failed => CleanupBadgeSpec {
+            label: tr("Cleanup failed — raw text shown").to_owned(),
+            tone: Tone::Warning,
+            kind: CleanupBadgeKind::Tag,
+        },
+    })
+}
+
+/// Status pill/tag for a cleanup outcome, or `None` when suppressed (Gemini cleaned).
+pub(super) fn cleanup_badge(p: Paint, key: &str, record: &CleanupRecord) -> Option<El> {
+    let spec = cleanup_badge_spec(record)?;
+    Some(match spec.kind {
+        CleanupBadgeKind::Pill => status_pill(p, key, &spec.label, spec.tone),
+        CleanupBadgeKind::Tag => tone_tag(p, key, &spec.label, spec.tone),
+    })
+}
+
+/// One-line AI cleanup provider + last outcome status row for General settings.
+pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
+    let (provider_label, enabled) = configured_provider_label(ui);
+    let record = latest_or_off_record(ui);
     let description = match (&record.kind, &record.error) {
         (CleanupOutcomeKind::Failed, Some(err)) => {
             tr_fill("Last dictation fell back to raw text: {}", err)
@@ -107,7 +161,7 @@ pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
             .gap(8.0)
             .center_y()
             .child(super::controls::status_dot(dot_color))
-            .child(cleanup_badge(p, "general-ai-cleanup-badge", &record))
+            .children(cleanup_badge(p, "general-ai-cleanup-badge", &record))
             .child(button(
                 p,
                 "general-ai-cleanup-open",
@@ -152,36 +206,19 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 .unwrap_or(0)
         }
     };
-    let last_cleanup = latest_cleanup_status(ui);
-    let last_record = last_cleanup.unwrap_or(CleanupRecord {
-        kind: CleanupOutcomeKind::Off,
-        provider: None,
-        error: None,
-        duration_ms: None,
-        word_changes: None,
-        prompt_label: None,
-        prompt_text: None,
-    });
-    let status_desc = match (&last_record.kind, &last_record.error) {
+    let (provider_label, enabled) = configured_provider_label(ui);
+    let status_record = latest_or_off_record(ui);
+    let status_description = match (&status_record.kind, &status_record.error) {
         (CleanupOutcomeKind::Failed, Some(err)) => {
-            Some(tr_fill("Last dictation fell back to raw text: {}", err))
+            tr_fill("Last dictation fell back to raw text: {}", err)
         }
-        (CleanupOutcomeKind::Cleaned, _) => Some(tr("Last dictation was cleaned").to_owned()),
-        _ if ui.settings.server.cleanup_enabled && provider != CleanupProvider::Off => {
-            Some(tr_fill("Ready with {}", provider.label()))
-        }
-        _ => Some(tr("Cleanup is currently off").to_owned()),
+        (CleanupOutcomeKind::Failed, None) => tr("Cleanup failed — raw text shown").to_owned(),
+        (CleanupOutcomeKind::Cleaned, _) => tr("Last dictation was cleaned").to_owned(),
+        _ if enabled => tr_fill("Provider: {} · Waiting for next dictation", provider_label),
+        _ => tr("Cleanup is currently off").to_owned(),
     };
+
     let mut rows: Vec<CardRow> = vec![
-        icon_row(
-            p,
-            "ai-cleanup-status-row",
-            &SPARKLES,
-            tr("Cleanup status"),
-            status_desc.as_deref(),
-            cleanup_badge(p, "ai-cleanup-status-badge", &last_record),
-        )
-        .into(),
         icon_toggle_row(
             p,
             "ai-cleanup-toggle",
@@ -236,6 +273,17 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 },
                 layer,
             ),
+        )
+        .into(),
+        setting_row(
+            p,
+            "ai-cleanup-status-row",
+            tr("Cleanup status"),
+            Some(status_description.as_str()),
+            rune::row()
+                .key("ai-cleanup-status-control")
+                .center_y()
+                .children(cleanup_badge(p, "ai-cleanup-status-badge", &status_record)),
         )
         .into(),
     ];

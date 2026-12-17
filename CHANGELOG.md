@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.3
+
+Bite-style versioning: `1.5.0 + 3` changes = `1.5.3` (single digit per field, carry at 10; `1.5.1` and `1.5.2` were skipped; failed CI retries never consume a version).
+
+- **Gemini 4 Live WebSocket setup, `outputAudioTranscription`, and Models visibility (§1):** updated `models/gemini-4-live` setup to `responseModalities: ["AUDIO"]` with both `outputAudioTranscription` and `inputAudioTranscription` enabled (keeping the strict transcribe-only Roman Hinglish instruction and vocabulary addendum), preferring `outputTranscription` over `inputTranscription` and `modelTurn` text while discarding `inlineData` PCM audio parts, surfacing full wrapped rejection errors on `Check connection`, keeping automatic fallback to `gemini-transcribe-1`, and making the Gemini 4 Live card visible in Models by default (including a one-time settings migration for existing installs) while keeping `Add model` idempotent. *(Caveat: live `gemini-4-live` WebSocket session and audio output could not be tested on the build VM because no Gemini API key is present; verify on-device.)*
+- **Guaranteed Roman Hinglish script conversion independent of AI Cleanup (§2):** separated Devanagari (`U+0900..=U+097F`) → Roman Hinglish transliteration into its own post-cleanup step so it runs whether AI Cleanup is ON or OFF (reusing the configured cleanup provider's transliterate-only call and failing open to the original text on any error), leaving non-Devanagari output (such as Sarvam Latin) untouched with no extra call, and recording/displaying `Script: Devanagari → Roman Hinglish` in History (nothing shown on legacy entries).
+- **Remove only the "Cleaned with Gemini" pill/badge (§3):** removed only the "Cleaned with Gemini" pill/badge (AI Cleanup pane, General, HUD notice, History head); other providers' cleanup pills and `Cleanup off` / `Cleanup failed — raw text shown` indicators remain, and cleanup details remain in History timeline/exports.
+
 ## 1.5.0
 
 Bite-style versioning: `1.4.8 + 2` changes = `1.5.0` (single digit per field, carry at 10; failed CI retries never consume a version).

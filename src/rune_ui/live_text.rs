@@ -32,6 +32,9 @@ const PLATE_H: f32 = 32.0;
 const PAD: f32 = (SIZE.1 - PLATE_H) / 2.0;
 /// How long a failure notice stays beside the HUD.
 const FAILURE_VISIBLE: Duration = Duration::from_secs(6);
+/// How long a post-dictation AI cleanup notice stays beside the HUD.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+const CLEANUP_VISIBLE: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 pub(crate) struct Plate {
@@ -40,6 +43,8 @@ pub(crate) struct Plate {
     /// Labs › Failure notices: why the last dictation failed, shown instead
     /// of the live words while it lasts.
     failure: Option<String>,
+    /// Optional tone for non-failure HUD notices (such as AI cleanup status).
+    notice_tone: Option<super::lists::Tone>,
     /// Whether live words are being published (a recording is showing text).
     live: bool,
     /// Whether the overlay is on screen. Every change happens in an overlay
@@ -60,11 +65,13 @@ impl Plate {
         self.live = false;
     }
 
-    fn show_failure(&mut self, message: String) {
+    fn show_message(&mut self, message: String, tone: Option<super::lists::Tone>) {
         self.failure = Some(message);
+        self.notice_tone = tone;
     }
 
     fn take_failure(&mut self) -> bool {
+        self.notice_tone = None;
         self.failure.take().is_some()
     }
 
@@ -291,39 +298,28 @@ pub(crate) fn show_failure(message: &str) {
         return;
     }
     let message = crate::desktop::activity::failure_explanation(message);
-    show_for(&message, FAILURE_VISIBLE);
+    show_for(&message, FAILURE_VISIBLE, None);
 }
 
 /// Labs › Confirm long cancels: shows `message` on the same plate for
 /// `visible`, whatever Labs › Failure notices says, so a first cancel press
 /// says the next one discards the dictation.
 pub(crate) fn show_notice(message: String, visible: Duration) {
-    show_for(&message, visible);
+    show_for(&message, visible, None);
 }
 
-/// Shows the post-dictation AI cleanup outcome on the HUD notice plate when
-/// cleanup ran or failed (failing open to raw text).
+/// Shows a brief HUD notice for a completed dictation's AI cleanup outcome,
+/// suppressing Gemini's `"Cleaned with Gemini"` notice while keeping other
+/// providers (`Cleaned with {provider}`), `Cleanup off`, and `Cleanup failed`.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn show_cleanup_status(record: &crate::history::CleanupRecord) {
-    match record.kind {
-        crate::history::CleanupOutcomeKind::Cleaned => {
-            let label = match record.provider.as_deref() {
-                Some(provider) => format!("Cleaned with {provider}"),
-                None => "Cleaned".to_owned(),
-            };
-            show_notice(label, Duration::from_secs(3));
-        }
-        crate::history::CleanupOutcomeKind::Failed => {
-            show_notice(
-                "Cleanup failed — raw text shown".to_owned(),
-                Duration::from_secs(4),
-            );
-        }
-        crate::history::CleanupOutcomeKind::Off => {}
-    }
+    let Some(spec) = super::ai_cleanup::cleanup_badge_spec(record) else {
+        return;
+    };
+    show_for(&spec.label, CLEANUP_VISIBLE, Some(spec.tone));
 }
 
-fn show_for(message: &str, visible: Duration) {
+fn show_for(message: &str, visible: Duration, tone: Option<super::lists::Tone>) {
     let (Some(overlay), Some(place)) = (LIVE.get(), PLACE.get().copied()) else {
         return;
     };
@@ -332,7 +328,7 @@ fn show_for(message: &str, visible: Duration) {
     schedule(deadline);
     let handle = overlay.clone();
     overlay.update(move |plate, tx| {
-        plate.show_failure(message);
+        plate.show_message(message, tone);
         tx.instant();
         if !plate.shown {
             place().apply(&handle);
@@ -487,11 +483,18 @@ fn view(plate_state: &Plate, cx: &mut Cx<Plate>) -> El {
         .px(4.0)
         .hover_motion_within(Anim::INSTANT, Anim::INSTANT);
     if let Some(failure) = &plate_state.failure {
+        let color = match plate_state.notice_tone {
+            Some(super::lists::Tone::Success) => p.success(),
+            Some(super::lists::Tone::Warning) => p.warning(),
+            Some(super::lists::Tone::Neutral) => p.muted(),
+            Some(super::lists::Tone::Accent) => p.accent(),
+            Some(super::lists::Tone::Danger) | None => p.danger(),
+        };
         let line = text(failure.clone())
             .key("failure")
             .truncate()
             .font(p.k.ty.ui)
-            .color(p.danger());
+            .color(color);
         return root.child(plate(&p, line));
     }
     if plate_state.stable.trim().is_empty() && plate_state.tentative.trim().is_empty() {
@@ -720,7 +723,7 @@ mod tests {
         // plate, but the failure queued behind it brings the plate back.
         plate.words_ended();
         assert!(plate.should_hide());
-        plate.show_failure("No microphone is available.".into());
+        plate.show_message("No microphone is available.".into(), None);
         assert!(!plate.should_hide());
         assert_eq!(plate.stable, "old words", "the old words stay for the fade");
 
@@ -763,6 +766,70 @@ mod tests {
         assert!(blank("  ", " "));
         assert!(!blank("", " so"));
         assert!(!blank("so", ""));
+    }
+
+    #[test]
+    fn cleanup_hud_notice_suppresses_only_gemini_cleaned() {
+        use crate::history::{CleanupOutcomeKind, CleanupRecord};
+        use crate::rune_ui::ai_cleanup::cleanup_badge_spec;
+        use crate::rune_ui::lists::Tone;
+
+        crate::desktop::i18n::apply(Some("en"));
+        let base = CleanupRecord {
+            kind: CleanupOutcomeKind::Cleaned,
+            provider: Some("Gemini".into()),
+            error: None,
+            duration_ms: Some(1_200),
+            word_changes: Some(3),
+            prompt_label: None,
+            prompt_text: None,
+        };
+        assert_eq!(cleanup_badge_spec(&base), None);
+        assert_eq!(
+            cleanup_badge_spec(&CleanupRecord {
+                provider: Some("gemini".into()),
+                ..base.clone()
+            }),
+            None
+        );
+
+        let groq = cleanup_badge_spec(&CleanupRecord {
+            provider: Some("Groq".into()),
+            ..base.clone()
+        })
+        .expect("Groq cleaned shows HUD notice");
+        assert_eq!(groq.label, "Cleaned with Groq");
+        assert_eq!(groq.tone, Tone::Success);
+
+        let off = cleanup_badge_spec(&CleanupRecord {
+            kind: CleanupOutcomeKind::Off,
+            provider: None,
+            ..base.clone()
+        })
+        .expect("Off shows HUD notice");
+        assert_eq!(off.label, "Cleanup off");
+        assert_eq!(off.tone, Tone::Neutral);
+
+        let failed = cleanup_badge_spec(&CleanupRecord {
+            kind: CleanupOutcomeKind::Failed,
+            provider: Some("Gemini".into()),
+            error: Some("timeout".into()),
+            ..base
+        })
+        .expect("Failed Gemini cleanup still shows HUD notice");
+        assert_eq!(failed.label, "Cleanup failed — raw text shown");
+        assert_eq!(failed.tone, Tone::Warning);
+
+        let rt = runtime_plate(
+            Plate {
+                failure: Some(groq.label),
+                notice_tone: Some(groq.tone),
+                ..Plate::default()
+            },
+            false,
+        );
+        assert!(rect(&rt, "plate").is_some());
+        assert!(rect(&rt, "failure").is_some());
     }
 
     /// Renders the plate to `HEX_LIVE_TEXT_SNAPS/live-text-*.png` in both

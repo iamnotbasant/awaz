@@ -233,6 +233,31 @@ fn migrate_server_settings_carries_tidy_with_gemini_and_server_mode_once() {
 }
 
 #[test]
+fn migrate_gemini_live_visible_sets_added_once_for_existing_settings() {
+    use crate::app_settings::{AppSettings, ServerSettings};
+
+    assert!(AppSettings::default().server.gemini_live_added);
+    assert!(ServerSettings::default().gemini_live_added);
+
+    let json = serde_json::json!({
+        "server": { "gemini_live_added": false }
+    });
+    let mut settings: AppSettings = serde_json::from_value(json).unwrap();
+    assert!(!settings.server.gemini_live_added);
+    settings.migrations.clear();
+    settings.migrate_server_settings_for_test();
+    assert!(
+        settings.server.gemini_live_added,
+        "existing installs with gemini_live_added=false migrate to visible"
+    );
+
+    // If a user explicitly deletes the card afterwards, re-running migrations preserves that choice.
+    settings.server.gemini_live_added = false;
+    settings.migrate_server_settings_for_test();
+    assert!(!settings.server.gemini_live_added);
+}
+
+#[test]
 fn breakdown_summary_names_each_sarvam_call() {
     let one = TranscriptionBreakdown {
         calls: vec![TranscriptionCall {
@@ -506,17 +531,127 @@ fn build_cleanup_prompt_preserves_edited_base_and_appends_vocab_and_hinglish_rul
         Some("Custom cleanup prompt")
     );
     assert_eq!(outcome.record.prompt_text.as_deref(), Some(full.as_str()));
+    assert!(!outcome.script_converted);
 
-    // Cleanup Off respects Off and invokes no provider.
-    settings.cleanup_provider = CleanupProvider::Off;
-    let off = maybe_polish_detailed_with(
+    // Roman input with Cleanup OFF makes zero provider calls and leaves text unchanged.
+    settings.cleanup_enabled = false;
+    let roman_off = maybe_polish_detailed_with(
         &settings,
         &creds,
-        "मेरा नाम".to_owned(),
+        "mera naam Basant Kumar hai".to_owned(),
         &vocab,
-        |_, _, _| panic!("cleanup Off must not call provider"),
+        |_, _, _| panic!("non-Devanagari text must not invoke provider when cleanup is Off"),
     );
-    assert_eq!(off.text, "मेरा नाम");
-    assert_eq!(off.vocabulary_terms, None);
-    assert_eq!(off.record.kind, crate::history::CleanupOutcomeKind::Off);
+    assert_eq!(roman_off.text, "mera naam Basant Kumar hai");
+    assert!(!roman_off.script_converted);
+    assert_eq!(
+        roman_off.record.kind,
+        crate::history::CleanupOutcomeKind::Off
+    );
+}
+
+#[test]
+fn devanagari_transliteration_runs_independently_of_cleanup_toggle() {
+    let vocab = vec!["Basant Kumar".to_owned()];
+
+    // 1) Cleanup ON + Devanagari: cleanup runs, then transliteration converts any surviving Devanagari.
+    let settings_on = ServerSettings {
+        cleanup_enabled: true,
+        cleanup_provider: CleanupProvider::Gemini,
+        ..ServerSettings::default()
+    };
+    let mut calls_on = Vec::new();
+    let on_outcome = maybe_polish_detailed_with(
+        &settings_on,
+        &ServerCredentials::default(),
+        "मेरा नाम बसंत कुमार है".to_owned(),
+        &vocab,
+        |provider, text, prompt| {
+            calls_on.push((provider, text.to_owned(), prompt.to_owned()));
+            if calls_on.len() == 1 {
+                Ok("मेरा नाम Basant Kumar है।".to_owned())
+            } else {
+                Ok("Mera naam Basant Kumar hai.".to_owned())
+            }
+        },
+    );
+    assert_eq!(on_outcome.text, "Mera naam Basant Kumar hai.");
+    assert!(on_outcome.script_converted);
+    assert_eq!(
+        on_outcome.record.kind,
+        crate::history::CleanupOutcomeKind::Cleaned
+    );
+    assert_eq!(calls_on.len(), 2);
+
+    // 2) Cleanup OFF (toggle false, provider Gemini) + Devanagari: cleanup stays Off, transliterate runs.
+    let settings_off = ServerSettings {
+        cleanup_enabled: false,
+        cleanup_provider: CleanupProvider::Gemini,
+        ..ServerSettings::default()
+    };
+    let mut calls_off = Vec::new();
+    let off_outcome = maybe_polish_detailed_with(
+        &settings_off,
+        &ServerCredentials::default(),
+        "मेरा नाम बसंत कुमार है".to_owned(),
+        &vocab,
+        |provider, text, prompt| {
+            calls_off.push((provider, text.to_owned(), prompt.to_owned()));
+            Ok("Mera naam Basant Kumar hai.".to_owned())
+        },
+    );
+    assert_eq!(off_outcome.text, "Mera naam Basant Kumar hai.");
+    assert!(off_outcome.script_converted);
+    assert_eq!(
+        off_outcome.record.kind,
+        crate::history::CleanupOutcomeKind::Off
+    );
+    assert_eq!(calls_off.len(), 1);
+    assert_eq!(calls_off[0].0, CleanupProvider::Gemini);
+    assert!(
+        calls_off[0]
+            .2
+            .contains("Transliterate every Devanagari Hindi word")
+    );
+
+    // 3) Cleanup Provider Off with configured credentials + mixed script: converts mixed script.
+    let settings_provider_off = ServerSettings {
+        cleanup_enabled: false,
+        cleanup_provider: CleanupProvider::Off,
+        address: "https://awaz.example.workers.dev".to_owned(),
+        ..ServerSettings::default()
+    };
+    let creds = ServerCredentials {
+        access_key: "access".to_owned().into(),
+        gemini_api_key: "gemini".to_owned().into(),
+        ..ServerCredentials::default()
+    };
+    let mixed = maybe_polish_detailed_with(
+        &settings_provider_off,
+        &creds,
+        "Hello मेरा नाम Basant है".to_owned(),
+        &vocab,
+        |provider, _, _| {
+            assert_eq!(provider, CleanupProvider::Gemini);
+            Ok("Hello mera naam Basant hai".to_owned())
+        },
+    );
+    assert_eq!(mixed.text, "Hello mera naam Basant hai");
+    assert!(mixed.script_converted);
+    assert_eq!(mixed.record.kind, crate::history::CleanupOutcomeKind::Off);
+
+    // 4) Cleanup OFF + transliteration error: fails open to original text so words are never lost.
+    let fail_open = maybe_polish_detailed_with(
+        &settings_off,
+        &ServerCredentials::default(),
+        "मेरा नाम बसंत है".to_owned(),
+        &vocab,
+        |_, _, _| Err("HTTP 503".to_owned()),
+    );
+    assert_eq!(fail_open.text, "मेरा नाम बसंत है");
+    assert!(!fail_open.script_converted);
+    assert_eq!(
+        fail_open.record.kind,
+        crate::history::CleanupOutcomeKind::Off
+    );
 }

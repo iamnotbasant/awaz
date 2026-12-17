@@ -19,6 +19,9 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Not used", ["Nieużyte", "未使用", "未使用", "Nicht verwendet", "No usado", "Не використано"]),
     ("1 word", ["1 słowo", "1 个词", "1 語", "1 Wort", "1 palabra", "1 слово"]),
     ("{} words", ["{} słów", "{} 个词", "{} 語", "{} Wörter", "{} palabras", "{} слів"]),
+    ("Script: Devanagari → Roman Hinglish", ["Skrypt: dewanagari → łaciński hinglish", "文字：天城文 → 罗马体印英混合语", "文字: デーヴァナーガリー → ローマ字ヒングリッシュ", "Schrift: Devanagari → Lateinisches Hinglish", "Escritura: devanagari → hinglish latino", "Письмо: деванагарі → латинський гінгліш"]),
+    ("Script", ["Skrypt", "文字", "文字", "Schrift", "Escritura", "Письмо"]),
+    ("Devanagari → Roman Hinglish", ["Dewanagari → łaciński hinglish", "天城文 → 罗马体印英混合语", "デーヴァナーガリー → ローマ字ヒングリッシュ", "Devanagari → Lateinisches Hinglish", "Devanagari → hinglish latino", "Деванагарі → латинський гінгліш"]),
 ];
 
 #[rustfmt::skip]
@@ -38,6 +41,9 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Not used", "Não usado"),
     ("1 word", "1 palavra"),
     ("{} words", "{} palavras"),
+    ("Script: Devanagari → Roman Hinglish", "Escrita: devanágari → hinglish latino"),
+    ("Script", "Escrita"),
+    ("Devanagari → Roman Hinglish", "Devanágari → hinglish latino"),
 ];
 
 #[rustfmt::skip]
@@ -57,6 +63,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Not used", "Non utilisé"),
     ("1 word", "1 mot"),
     ("{} words", "{} mots"),
+    ("Script: Devanagari → Roman Hinglish", "Écriture : devanagari → hinglish latin"),
+    ("Script", "Écriture"),
+    ("Devanagari → Roman Hinglish", "Devanagari → hinglish latin"),
 ];
 
 #[rustfmt::skip]
@@ -76,6 +85,9 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Not used", "Не использован"),
     ("1 word", "1 слово"),
     ("{} words", "{} слов"),
+    ("Script: Devanagari → Roman Hinglish", "Письмо: деванагари → латинский хинглиш"),
+    ("Script", "Письмо"),
+    ("Devanagari → Roman Hinglish", "Деванагари → латинский хинглиш"),
 ];
 
 #[rustfmt::skip]
@@ -95,6 +107,9 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Not used", "Nem használt"),
     ("1 word", "1 szó"),
     ("{} words", "{} szó"),
+    ("Script: Devanagari → Roman Hinglish", "Írás: dévanágari → latin hinglish"),
+    ("Script", "Írás"),
+    ("Devanagari → Roman Hinglish", "Dévanágari → latin hinglish"),
 ];
 
 #[rustfmt::skip]
@@ -114,4 +129,7 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("Not used", "Kullanılmadı"),
     ("1 word", "1 kelime"),
     ("{} words", "{} kelime"),
+    ("Script: Devanagari → Roman Hinglish", "Alfabe: Devanagari → Latin Hinglish"),
+    ("Script", "Alfabe"),
+    ("Devanagari → Roman Hinglish", "Devanagari → Latin Hinglish"),
 ];

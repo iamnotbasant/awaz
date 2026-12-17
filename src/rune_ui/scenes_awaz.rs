@@ -40,6 +40,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
             }),
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         },
         HistoryEntry {
             cancelled: false,
@@ -70,6 +71,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
             }),
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         },
         HistoryEntry {
             cancelled: false,
@@ -100,6 +102,7 @@ fn sample_entries() -> Vec<HistoryEntry> {
             }),
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         },
     ]
 }
@@ -153,6 +156,42 @@ pub(super) fn cleanup(ui: &mut Ui) {
 pub(super) fn history(ui: &mut Ui) {
     base_awaz_ui(ui);
     ui.pane = Pane::History;
+    let now = now_ms();
+    let mut entries = vec![HistoryEntry {
+        cancelled: false,
+        id: 105,
+        timestamp_ms: now.saturating_sub(45_000),
+        kind: HistoryKind::Dictation,
+        application: Some("Notes".into()),
+        raw_text: "मेरा नाम बसंत कुमार है".into(),
+        final_text: "Mera naam Basant Kumar hai.".into(),
+        processing: None,
+        audio_ms: 3_200,
+        inference_ms: 310,
+        total_ms: 740,
+        recording_bytes: 0,
+        model: Some(crate::gemini_transcription::MODEL_LABEL.to_owned()),
+        error: None,
+        language: Some("hi".into()),
+        text_ms: None,
+        versions: Vec::new(),
+        cleanup: Some(CleanupRecord {
+            kind: CleanupOutcomeKind::Off,
+            provider: None,
+            error: None,
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
+        }),
+        transcription_breakdown: None,
+        vocabulary_terms: Some(1),
+        script_converted: true,
+    }];
+    entries.extend(sample_entries());
+    ui.history.entries = entries;
+    ui.history.selected = Some(105);
+    ui.history.details_expanded = true;
 }
 
 /// History with two entries selected: the multi-select card and its
@@ -217,6 +256,7 @@ pub(super) fn history_streaming(ui: &mut Ui) {
             },
         ),
         vocabulary_terms: None,
+        script_converted: false,
     }];
     entries.extend(sample_entries());
     ui.history.entries = entries;
@@ -365,6 +405,7 @@ pub(super) fn history_vocabulary(ui: &mut Ui) {
             }),
             transcription_breakdown: None,
             vocabulary_terms: Some(4),
+            script_converted: true,
         },
         HistoryEntry {
             cancelled: false,
@@ -395,6 +436,7 @@ pub(super) fn history_vocabulary(ui: &mut Ui) {
             }),
             transcription_breakdown: None,
             vocabulary_terms: Some(0),
+            script_converted: false,
         },
     ];
     entries.extend(sample_entries());

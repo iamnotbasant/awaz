@@ -35,6 +35,7 @@ pub(super) fn deliver_completed(
         allow_yolo: timings.send_gate.is_some(),
         cleanup: None,
         vocabulary_terms: None,
+        script_converted: false,
     };
     let mut adapter = MacOutputAdapter {
         target,
@@ -183,6 +184,7 @@ pub(super) fn record_history(
         allow_yolo: completed.timings.send_gate.is_some(),
         cleanup: None,
         vocabulary_terms: None,
+        script_converted: false,
     };
     crate::dictation::modes::output::record_history(history, target, sent, &mut input)
 }

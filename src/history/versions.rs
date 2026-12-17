@@ -141,6 +141,7 @@ mod tests {
             cleanup: None,
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         }
     }
 

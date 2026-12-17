@@ -227,12 +227,16 @@ impl ServerScript {
     }
 }
 
+const fn default_true() -> bool {
+    true
+}
+
 /// Persisted remote transcription, AI cleanup, and daily usage settings stored
 /// in `settings.json`.
 ///
 /// Secret keys (`Access key`, `Sarvam API key`, `Gemini API key`, `Groq API key`)
 /// are never placed here; they live exclusively in Windows Credential Manager.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct ServerSettings {
     pub provider: DictationProvider,
@@ -241,6 +245,7 @@ pub struct ServerSettings {
     pub groq_model: GroqModel,
     pub groq_added: bool,
     pub gemini_added: bool,
+    #[serde(default = "default_true")]
     pub gemini_live_added: bool,
     pub whisper_added: bool,
     pub cleanup_provider: CleanupProvider,
@@ -265,7 +270,32 @@ pub struct ServerSettings {
     pub tidy_with_gemini: bool,
 }
 
+impl Default for ServerSettings {
+    fn default() -> Self {
+        Self {
+            provider: DictationProvider::default(),
+            address: String::new(),
+            script: ServerScript::default(),
+            groq_model: GroqModel::default(),
+            groq_added: false,
+            gemini_added: false,
+            gemini_live_added: true,
+            whisper_added: false,
+            cleanup_provider: CleanupProvider::default(),
+            cleanup_enabled: false,
+            cleanup_prompt: None,
+            cleanup_auto_select_done: false,
+            custom_connectors: Vec::new(),
+            custom_provider_id: None,
+            cleanup_custom_id: None,
+            usage: ProviderUsage::default(),
+            tidy_with_gemini: false,
+        }
+    }
+}
+
 pub(super) const SERVER_SETTINGS_MIGRATION: &str = "server-provider-and-cleanup";
+pub(super) const GEMINI_LIVE_VISIBLE_MIGRATION: &str = "gemini-live-default-visible";
 
 impl super::AppSettings {
     /// Active dictation provider, preserving backward compatibility if only
@@ -340,6 +370,10 @@ impl super::AppSettings {
                 self.server.cleanup_enabled = true;
             }
             self.migrations.push(SERVER_SETTINGS_MIGRATION.into());
+        }
+        if !self.has_migration(GEMINI_LIVE_VISIBLE_MIGRATION) {
+            self.server.gemini_live_added = true;
+            self.migrations.push(GEMINI_LIVE_VISIBLE_MIGRATION.into());
         }
         self.server.tidy_with_gemini = false;
     }

@@ -834,6 +834,10 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     assert!(rt.find("model-card-local").is_some(), "Local card shows");
     assert!(rt.find("model-card-server").is_some(), "Server card shows");
     assert!(
+        rt.find("model-card-gemini-live").is_some(),
+        "Gemini 4 Live card shows by default without pressing Add model"
+    );
+    assert!(
         rt.find("add-model-button").is_some(),
         "Add model button shows"
     );
@@ -920,15 +924,21 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     );
     assert!(!rt.state.settings.labs.server_mode);
 
-    // Add model also adds Gemini 4 Live: reuses the Gemini key (no second key
-    // field), shows free-tier note and Check connection.
+    // Add model for Gemini 4 Live is idempotent (card is already visible,
+    // tapping Open/Add expands it without creating a duplicate card): reuses
+    // the Gemini key (no second key field), shows free-tier note and Check
+    // connection.
     tap(&mut rt, "add-model-button");
     assert!(rt.state.is_modal(Modal::AddModel));
     tap(&mut rt, "add-provider-gemini-live");
     assert!(!rt.state.is_modal(Modal::AddModel));
-    assert!(
-        rt.find("model-card-gemini-live").is_some(),
-        "Gemini 4 Live card added"
+    assert_eq!(
+        rt.elements()
+            .into_iter()
+            .filter(|e| e.key.as_deref() == Some("model-card-gemini-live"))
+            .count(),
+        1,
+        "Add model must not duplicate Gemini 4 Live card"
     );
     assert!(
         rt.find("gemini-live-key-note").is_some(),
@@ -941,6 +951,28 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
     assert!(
         rt.find("gemini-live-check-button").is_some(),
         "Gemini 4 Live check button shows"
+    );
+    // Long connection error displays in full with text wrapping (never ellipsized).
+    let long_err = "Gemini Live rejected setup (The requested combination of response modalities (TEXT) is not supported by the model. models/gemini-4-live accepts the following response modalities: AUDIO).";
+    rt.state.server.gemini_live_check =
+        crate::rune_ui::general::server::CheckState::Done(Err(long_err.to_owned()));
+    rt.invalidate();
+    settle(&mut rt);
+    let check_row = element(&rt, "gemini-live-check");
+    assert_eq!(
+        check_row.description.as_deref(),
+        Some(long_err),
+        "full rejection error preserved without truncation"
+    );
+    let desc_el = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.path.contains("gemini-live-check") && e.text.as_deref() == Some(long_err))
+        .expect("full error text element rendered");
+    assert!(
+        desc_el.rect[3] > 20.0,
+        "long error should wrap onto multiple lines, got h={}",
+        desc_el.rect[3]
     );
     tap(&mut rt, "model-card-gemini-live-select");
     assert_eq!(
@@ -1050,9 +1082,18 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
         crate::app_settings::DictationProvider::Local
     );
 
-    // AI Cleanup pane shows Tidy toggle + Provider selector + key field.
+    // AI Cleanup pane shows Tidy toggle + Provider selector + Cleanup status row + key fields.
     tap(&mut rt, "nav-ai-cleanup");
     assert_eq!(rt.state.pane, Pane::AiCleanup);
+    assert!(rt.find("ai-cleanup-status-row").is_some());
+    assert!(rt.find("ai-cleanup-status-badge").is_some());
+    assert!(
+        texts_under(&rt, "ai-cleanup-status-badge")
+            .iter()
+            .any(|t| t == "Cleanup off"),
+        "fresh fixture shows Cleanup off tag: {:?}",
+        texts(&rt)
+    );
     assert!(rt.find("ai-cleanup-toggle").is_some());
     assert!(rt.find("ai-cleanup-provider").is_some());
     // Both provider keys stay visible even while cleanup is Off.
@@ -1076,6 +1117,181 @@ fn models_pane_and_ai_cleanup_replace_general_toggle_and_sync_provider() {
         crate::app_settings::CleanupProvider::Groq
     );
     assert!(rt.find("cleanup-groq-key").is_some());
+}
+
+#[test]
+fn gemini_cleaned_suppresses_pills_while_other_providers_off_and_failed_render() {
+    use crate::history::{CleanupOutcomeKind, CleanupRecord};
+
+    crate::desktop::i18n::apply(Some("en"));
+
+    let set_latest_cleanup = |rt: &mut Runtime<Ui>, record: CleanupRecord| {
+        if let Some(entry) = rt.state.history.entries.first_mut() {
+            entry.cleanup = Some(record);
+        }
+        rt.invalidate();
+        settle(rt);
+    };
+
+    // 1. AI Cleanup pane: latest entry (#103) is Cleaned by Gemini -> row shows, badge & pill text suppressed.
+    let mut rt = runtime("awaz-cleanup", true, PANE_SIZE);
+    assert!(rt.find("ai-cleanup-status-row").is_some());
+    assert!(
+        rt.find("ai-cleanup-status-badge").is_none(),
+        "Gemini cleaned must suppress ai-cleanup-status-badge"
+    );
+    assert!(
+        !texts(&rt).iter().any(|t| t.contains("Cleaned with Gemini")),
+        "Gemini cleaned must not render 'Cleaned with Gemini': {:?}",
+        texts(&rt)
+    );
+
+    // Non-Gemini provider (Groq) -> pill renders.
+    set_latest_cleanup(
+        &mut rt,
+        CleanupRecord {
+            kind: CleanupOutcomeKind::Cleaned,
+            provider: Some("Groq".into()),
+            error: None,
+            duration_ms: Some(900),
+            word_changes: Some(2),
+            prompt_label: None,
+            prompt_text: None,
+        },
+    );
+    assert!(rt.find("ai-cleanup-status-badge").is_some());
+    assert!(
+        texts_under(&rt, "ai-cleanup-status-badge")
+            .iter()
+            .any(|t| t == "Cleaned with Groq")
+    );
+
+    // Cleanup off -> tag renders.
+    set_latest_cleanup(
+        &mut rt,
+        CleanupRecord {
+            kind: CleanupOutcomeKind::Off,
+            provider: None,
+            error: None,
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
+        },
+    );
+    assert!(rt.find("ai-cleanup-status-badge").is_some());
+    assert!(
+        texts_under(&rt, "ai-cleanup-status-badge")
+            .iter()
+            .any(|t| t == "Cleanup off")
+    );
+
+    // Cleanup failed (even when provider is Gemini) -> failed tag renders.
+    set_latest_cleanup(
+        &mut rt,
+        CleanupRecord {
+            kind: CleanupOutcomeKind::Failed,
+            provider: Some("Gemini".into()),
+            error: Some("timeout".into()),
+            duration_ms: Some(500),
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
+        },
+    );
+    assert!(rt.find("ai-cleanup-status-badge").is_some());
+    assert!(
+        texts_under(&rt, "ai-cleanup-status-badge")
+            .iter()
+            .any(|t| t == "Cleanup failed — raw text shown")
+    );
+
+    // 2. General pane status row: Gemini cleaned suppresses general-ai-cleanup-badge; Groq/Off/Failed render.
+    let mut rt = runtime("awaz-floating-mic", true, GOLDEN_SIZE);
+    assert!(rt.find("general-ai-cleanup").is_some());
+    assert!(
+        rt.find("general-ai-cleanup-badge").is_none(),
+        "Gemini cleaned must suppress general-ai-cleanup-badge"
+    );
+    assert!(
+        !texts(&rt).iter().any(|t| t.contains("Cleaned with Gemini")),
+        "General pane must not render 'Cleaned with Gemini': {:?}",
+        texts(&rt)
+    );
+    set_latest_cleanup(
+        &mut rt,
+        CleanupRecord {
+            kind: CleanupOutcomeKind::Cleaned,
+            provider: Some("Groq".into()),
+            error: None,
+            duration_ms: Some(900),
+            word_changes: Some(2),
+            prompt_label: None,
+            prompt_text: None,
+        },
+    );
+    assert!(rt.find("general-ai-cleanup-badge").is_some());
+    assert!(
+        texts_under(&rt, "general-ai-cleanup-badge")
+            .iter()
+            .any(|t| t == "Cleaned with Groq")
+    );
+
+    // 3. History timeline head badge:
+    // #105 is Cleanup off -> tag present; #103 is Cleaned with Gemini -> head badge suppressed while
+    // timeline step detail stays intact; #102 is Failed -> failed tag present; Groq cleaned -> pill present.
+    let mut rt = runtime("awaz-history", true, PANE_SIZE);
+    assert!(rt.find("detail-cleanup-badge").is_some());
+    assert!(
+        texts_under(&rt, "detail-cleanup-badge")
+            .iter()
+            .any(|t| t == "Cleanup off")
+    );
+
+    tap(&mut rt, "history-entry103");
+    assert!(rt.find("timeline-step-3-detail").is_some());
+    assert!(
+        rt.find("detail-cleanup-badge").is_none(),
+        "Gemini cleaned entry must suppress detail-cleanup-badge"
+    );
+    assert!(
+        !texts(&rt).iter().any(|t| t.contains("Cleaned with Gemini")),
+        "History must not render 'Cleaned with Gemini' pill text: {:?}",
+        texts(&rt)
+    );
+    assert!(
+        texts_under(&rt, "timeline-step-3-detail")
+            .iter()
+            .any(|t| t.contains("Cleanup: Gemini")),
+        "History timeline cleanup step detail stays untouched for Gemini"
+    );
+
+    tap(&mut rt, "history-entry102");
+    assert!(rt.find("detail-cleanup-badge").is_some());
+    assert!(
+        texts_under(&rt, "detail-cleanup-badge")
+            .iter()
+            .any(|t| t == "Cleanup failed — raw text shown")
+    );
+
+    if let Some(entry) = rt.state.history.entries.iter_mut().find(|e| e.id == 103) {
+        entry.cleanup = Some(CleanupRecord {
+            kind: CleanupOutcomeKind::Cleaned,
+            provider: Some("Groq".into()),
+            error: None,
+            duration_ms: Some(1_100),
+            word_changes: Some(3),
+            prompt_label: None,
+            prompt_text: None,
+        });
+    }
+    tap(&mut rt, "history-entry103");
+    assert!(rt.find("detail-cleanup-badge").is_some());
+    assert!(
+        texts_under(&rt, "detail-cleanup-badge")
+            .iter()
+            .any(|t| t == "Cleaned with Groq")
+    );
 }
 
 /// The model picker offers Server and Groq as Online entries in both views:
@@ -1861,6 +2077,7 @@ fn history_delete_confirmation_stops_when_the_pane_moves_on() {
                 cleanup: None,
                 transcription_breakdown: None,
                 vocabulary_terms: None,
+                script_converted: false,
             })
             .unwrap()
             .unwrap()
@@ -2820,6 +3037,7 @@ fn history_search_without_matches_says_so() {
             cleanup: None,
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         })
         .unwrap();
     let mut rt = runtime("history-empty", true, PANE_SIZE);
@@ -2915,6 +3133,7 @@ fn transcribe_again_shows_only_with_its_lab_and_replace_updates_the_entry() {
         cleanup: None,
         transcription_breakdown: None,
         vocabulary_terms: None,
+        script_converted: false,
     };
     let plain = history.record(draft(None)).unwrap().unwrap();
     let id = history
@@ -3029,6 +3248,7 @@ fn copy_audio_shows_only_with_its_lab_and_keep_recordings() {
             cleanup: None,
             transcription_breakdown: None,
             vocabulary_terms: None,
+            script_converted: false,
         })
         .unwrap()
         .unwrap();

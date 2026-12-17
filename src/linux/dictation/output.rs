@@ -164,6 +164,7 @@ impl DictationOutput {
                     prompt_text: None,
                 },
                 vocabulary_terms: None,
+                script_converted: false,
             }
         };
         let processed = if target.processes() {
@@ -182,11 +183,12 @@ impl DictationOutput {
         } else {
             crate::dictation::processor::Processed::unchanged(polish.text.trim())
         };
-        let cleanup_record = polish.record.clone();
         let vocabulary_terms = crate::server_transcription::combined_vocabulary_terms(
             transcription_vocabulary_terms,
             polish.vocabulary_terms,
         );
+        let script_converted = polish.script_converted;
+        let cleanup_record = polish.record.clone();
         let input = DeliveryInput {
             target,
             raw_text: polish.raw,
@@ -202,6 +204,7 @@ impl DictationOutput {
             allow_yolo: by_shortcut,
             cleanup: Some(polish.record),
             vocabulary_terms,
+            script_converted,
         };
         let mut adapter = LinuxOutputAdapter {
             typing,
@@ -213,7 +216,9 @@ impl DictationOutput {
             DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(eyre!(EMPTY_PROCESSED_ERROR)),
             DeliveryOutcome::Delivered { text, .. } => {
-                crate::rune_ui::live_text::show_cleanup_status(&cleanup_record);
+                if target.processes() && target.inserts() {
+                    crate::rune_ui::live_text::show_cleanup_status(&cleanup_record);
+                }
                 Ok(text)
             }
         }
