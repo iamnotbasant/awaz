@@ -1022,6 +1022,7 @@ pub(crate) fn build_transliterate_only_prompt(vocabulary_terms: &[String]) -> St
 /// retries the same cleanup provider ONCE with `transliterate_prompt`. Uses the
 /// retry output only if it is non-empty and contains no Devanagari; otherwise
 /// fails open to the first cleaned output so text is never lost.
+#[cfg(test)]
 pub(crate) fn polish_with_devanagari_guard(
     raw: &str,
     initial_prompt: &str,
