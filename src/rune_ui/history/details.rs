@@ -1,7 +1,7 @@
 //! Storage usage/expiry helpers and History detail rendering (cleanup result,
 //! full metadata, progress bar + timeline, expandable view, Export TXT/SRT/Markdown).
 
-use rune::{El, Transition, col, el, row, text};
+use rune::{El, Transition, Tx, col, el, row, text};
 use rune_kit::{Menu as KitMenu, MenuItem, Placement, Progress};
 
 use super::super::controls::{self, ButtonKind, Paint, button, nested, note, section};
@@ -11,7 +11,7 @@ use super::super::lists::section_label;
 use super::super::{Menu, Ui};
 use super::HistoryPane;
 use crate::desktop::file_dialog::{Dialog, Filter, Target};
-use crate::desktop::i18n::{tr, tr_fill, tr_named};
+use crate::desktop::i18n::{event_age, tr, tr_fill, tr_named};
 use crate::history::{
     CleanupOutcomeKind, CleanupRecord, HistoryEntry, HistoryRetention, PendingExpiry, StorageUsage,
 };
@@ -629,6 +629,96 @@ pub(super) fn expanded_detail_sections(
     } else {
         el().key("history-collapsed-details")
     }
+}
+
+/// Brings entry `id`'s version `index` back as its text.
+fn restore(ui: &mut Ui, id: u64, index: usize) {
+    ui.history.version_copied = None;
+    if let Some(store) = &ui.history.store {
+        if let Err(error) = store.restore_version(id, index) {
+            ui.history.error = Some(error.to_string());
+        }
+        ui.history.reload(ui.settings.labs.history_stats);
+    } else if let Some(entry) = ui.history.entries.iter_mut().find(|entry| entry.id == id) {
+        entry.restore(index);
+    }
+}
+
+/// The model that made a text, with the language chosen for its run.
+pub(super) fn model_label(model: Option<&str>, language: Option<&str>) -> Option<String> {
+    let model = model?;
+    Some(match language {
+        Some(language) => format!(
+            "{model} · {}",
+            crate::transcription::models::language_name(language)
+        ),
+        None => model.to_owned(),
+    })
+}
+
+/// Labs › Keep recordings: the texts Replace kept, newest first, each with
+/// its model and age, Copy, and Use this version.
+pub(super) fn versions_section(ui: &Ui, p: Paint, entry: &HistoryEntry) -> El {
+    let id = entry.id;
+    let mut section =
+        col()
+            .key("versions")
+            .gap(12.0)
+            .child(section_label(p, "label", tr("Earlier versions")));
+    for (index, version) in entry.versions.iter().enumerate() {
+        let mut meta = model_label(version.model.as_deref(), version.language.as_deref())
+            .unwrap_or_else(|| tr("Unknown model").to_owned());
+        meta.push_str(" · ");
+        meta.push_str(&event_age(version.timestamp_ms));
+        let copied = ui.history.version_copied == Some((id, index));
+        section = section.child(
+            col()
+                .key(format!("version{index}"))
+                .gap(6.0)
+                .child(
+                    text(meta)
+                        .key("meta")
+                        .font(controls::DESCRIPTION)
+                        .color(p.muted()),
+                )
+                .child(
+                    text(version.final_text.clone())
+                        .key("text")
+                        .font(p.k.ty.body)
+                        .color(p.text())
+                        .wrap(),
+                )
+                .child(
+                    row()
+                        .key("actions")
+                        .gap(8.0)
+                        .child(button(
+                            p,
+                            "copy",
+                            if copied { tr("Copied") } else { tr("Copy") },
+                            ButtonKind::Secondary,
+                            move |ui: &mut Ui, tx: &mut Tx| {
+                                if let Some(version) = ui
+                                    .history
+                                    .entry(id)
+                                    .and_then(|entry| entry.versions.get(index))
+                                {
+                                    tx.copy(version.final_text.clone());
+                                    ui.history.version_copied = Some((id, index));
+                                }
+                            },
+                        ))
+                        .child(button(
+                            p,
+                            "use",
+                            tr("Use this version"),
+                            ButtonKind::Secondary,
+                            move |ui: &mut Ui, _| restore(ui, id, index),
+                        )),
+                ),
+        );
+    }
+    section
 }
 
 #[cfg(test)]
