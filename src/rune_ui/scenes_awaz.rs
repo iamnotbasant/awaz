@@ -127,7 +127,7 @@ pub(super) fn models(ui: &mut Ui) {
         .set_dictation_provider(DictationProvider::GeminiLive);
     ui.settings.server.groq_added = true;
     ui.settings.server.gemini_added = true;
-    ui.settings.server.gemini_live_added = true;
+    // Gemini 4 Live card shows by default (1.5.3) — no Add model needed.
     ui.server.address = rune::TextEdit::new("https://awaz.example.workers.dev");
     ui.server.groq_api_key = rune::TextEdit::new("gsk_masked_fixture_key");
     ui.server.local_probe = general::server::ProbeDot::Ok;
