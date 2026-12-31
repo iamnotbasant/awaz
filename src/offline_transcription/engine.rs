@@ -218,20 +218,6 @@ impl OfflineLiveSession {
         self.shared.wake.notify_one();
     }
 
-    /// Cancels the background worker without waiting for decoding to finish.
-    #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
-    pub(crate) fn cancel(mut self) {
-        self.consumed = true;
-        let mut queue = self
-            .shared
-            .queue
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        queue.cancelled = true;
-        queue.samples_16k.clear();
-        self.shared.wake.notify_one();
-    }
-
     /// Waits for `session.finish()` and returns the final Roman Hinglish
     /// transcript.
     #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]

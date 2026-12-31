@@ -119,7 +119,7 @@ pub(super) fn wait(def: &ModelDefinition) -> Option<f32> {
         .strip_suffix('x')?
         .parse()
         .ok()?;
-    (factor > 0.0).then(|| TALK_SECONDS / factor)
+    (factor > 0.0).then_some(TALK_SECONDS / factor)
 }
 
 /// The wait in whole seconds as people feel it: none, under a second, or
