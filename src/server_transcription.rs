@@ -4,6 +4,7 @@
 //! work without spawning `curl`. Secret keys never touch `settings.json`; they
 //! live in [`credentials`] (Windows Credential Manager).
 
+mod cleanup_decision;
 mod credentials;
 pub(crate) mod streaming;
 mod transliterate;
@@ -19,6 +20,7 @@ use crate::app_settings::{
     CleanupProvider, DictationProvider, ProviderUsage, ServerScript, ServerSettings,
 };
 
+pub(crate) use cleanup_decision::cleanup_will_run;
 pub(crate) use credentials::{
     CredentialSlot, ServerCredentials, delete_custom_key, load_credentials, read_custom_key,
     save_credential, write_custom_key,
@@ -948,19 +950,6 @@ struct PolishResponse {
     reason: Option<String>,
     #[serde(default, alias = "usage_metadata")]
     usage_metadata: Option<GeminiUsageMetadata>,
-}
-
-/// Single source of truth for whether post-dictation AI Cleanup will run for
-/// the next dictation given the current toggle, cleanup provider, and active
-/// dictation provider.
-pub(crate) fn cleanup_will_run(
-    cleanup_enabled: bool,
-    cleanup_provider: CleanupProvider,
-    dictation_provider: DictationProvider,
-) -> bool {
-    cleanup_enabled
-        && cleanup_provider != CleanupProvider::Off
-        && dictation_provider != DictationProvider::Offline
 }
 
 /// Optionally polish the finished transcript using the selected AI Cleanup

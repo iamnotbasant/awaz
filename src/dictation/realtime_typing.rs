@@ -132,9 +132,7 @@ impl StablePrefixTyper {
         if self.aborted {
             return None;
         }
-        let Some(prev) = self.prev_snapshot.replace(snapshot.to_owned()) else {
-            return None;
-        };
+        let prev = self.prev_snapshot.replace(snapshot.to_owned())?;
         let common_bytes = safe_common_prefix_bytes(&prev, snapshot);
         let holdback_bytes = holdback_prefix_bytes(snapshot, LIVE_HOLDBACK_WORDS);
         let stable = snapshot[..common_bytes.min(holdback_bytes)].trim_end();
