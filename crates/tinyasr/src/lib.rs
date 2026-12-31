@@ -38,29 +38,48 @@
 
 #![cfg_attr(all(not(feature = "std"), not(test)), no_std)]
 #![deny(unsafe_code)]
+// Vendored upstream source (see ../NOTICE): keep upstream formatting.
+#![rustfmt::skip]
 
 #[macro_use] // vec! in every module, also without std
 extern crate alloc;
 
+#[rustfmt::skip]
 mod compat;
+#[rustfmt::skip]
 mod context;
+#[rustfmt::skip]
 mod fbank;
+#[rustfmt::skip]
 mod kernels;
+#[rustfmt::skip]
 pub mod lid;
+#[rustfmt::skip]
 mod model;
 #[cfg(feature = "c-api")]
+#[rustfmt::skip]
 mod ffi;
+#[rustfmt::skip]
 mod file;
 // a static library without std carries its allocator (the host's malloc) and panic handler
 #[cfg(all(not(feature = "std"), not(target_arch = "wasm32"), not(test)))]
+#[rustfmt::skip]
 mod no_std_runtime;
+#[rustfmt::skip]
 mod onnx;
+#[rustfmt::skip]
 mod par;
+#[rustfmt::skip]
 mod pool;
+#[rustfmt::skip]
 mod session;
+#[rustfmt::skip]
 mod text;
+#[rustfmt::skip]
 mod tinypar;
+#[rustfmt::skip]
 mod vad;
+#[rustfmt::skip]
 mod zapformer;
 
 use alloc::boxed::Box;
