@@ -29,6 +29,7 @@ pub(super) fn submit_capture(
     stop_phrase: Option<String>,
     return_to: Option<crate::windows::paste::CaptureWindow>,
     realtime_typing: Option<super::realtime::RealtimeTypingHandle>,
+    offline_session: Option<crate::offline_transcription::engine::OfflineLiveSession>,
 ) -> Result<Submitted> {
     let mut submitted = Submitted::default();
     let no_speech = |print: Option<PrintReply>| {
@@ -66,9 +67,22 @@ pub(super) fn submit_capture(
             } else {
                 None
             };
+            let transcript = match offline_session {
+                Some(mut session) => {
+                    let fed = session.fed_samples();
+                    if fed < samples.len() {
+                        session.push_16k(&samples[fed..]);
+                    }
+                    TranscriptSource::OfflineLive {
+                        session,
+                        fallback_clip: samples,
+                    }
+                }
+                None => TranscriptSource::Engine(engine.finish(stream, pause_chunks, samples)?),
+            };
             let job = OutputJob::Dictation(Box::new(Job {
                 context,
-                transcript: engine.finish(stream, pause_chunks, samples)?,
+                transcript,
                 audio_ms,
                 language,
                 recording,

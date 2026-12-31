@@ -31,10 +31,12 @@ pub(super) struct ActiveCapture {
     pub(super) start_tone_played: bool,
     /// Labs › Stop phrase: this capture's detector, fresh for every capture.
     pub(super) stop_phrase: crate::dictation::stop_phrase::Detector,
-    /// Real-time typing session while speaking (Server mode, when active).
+    /// Real-time typing session while speaking (Server / Offline mode, when active).
     pub(super) realtime_typing: Option<super::realtime::RealtimeTypingHandle>,
     /// Whether we already tried starting real-time typing for this capture.
     pub(super) tried_realtime_typing: bool,
+    /// Live streaming Offline TinyASR session fed while speaking.
+    pub(super) offline_session: Option<crate::offline_transcription::engine::OfflineLiveSession>,
 }
 
 /// A release whose capture is still collecting its post-release tail.
@@ -51,6 +53,8 @@ pub(super) struct Finishing {
     pub(super) return_to: Option<CaptureWindow>,
     /// Real-time typing session carried from `ActiveCapture` to `submit_capture`.
     pub(super) realtime_typing: Option<super::realtime::RealtimeTypingHandle>,
+    /// Live streaming Offline TinyASR session carried to `submit_capture`.
+    pub(super) offline_session: Option<crate::offline_transcription::engine::OfflineLiveSession>,
 }
 
 /// The shortcut/command capture's lifecycle on the Windows listener loop.
@@ -107,6 +111,7 @@ impl CapturePhase {
             stop_phrase: crate::dictation::stop_phrase::Detector::new(),
             realtime_typing: None,
             tried_realtime_typing: false,
+            offline_session: None,
         });
     }
 
@@ -144,6 +149,7 @@ impl CapturePhase {
             stop_phrase: crate::dictation::stop_phrase::Detector::new(),
             realtime_typing: None,
             tried_realtime_typing: false,
+            offline_session: None,
         });
         Some(feedback_started)
     }
@@ -256,6 +262,7 @@ mod tests {
             stop_phrase: None,
             return_to: active.return_to,
             realtime_typing: None,
+            offline_session: None,
         });
         assert!(phase.is_finishing());
         assert!(!phase.is_recording());
@@ -305,6 +312,7 @@ mod tests {
             stop_phrase: None,
             return_to: window,
             realtime_typing: None,
+            offline_session: None,
         }
     }
 

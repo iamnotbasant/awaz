@@ -816,6 +816,7 @@ mod tests {
         include_str!("../rune_ui/onboarding_kit/versus.rs"),
         include_str!("../rune_ui/output.rs"),
         include_str!("../rune_ui/models_pane.rs"),
+        include_str!("../rune_ui/offline_model.rs"),
         include_str!("../rune_ui/ai_cleanup.rs"),
         include_str!("../rune_ui/storage.rs"),
         include_str!("../rune_ui/history/details.rs"),

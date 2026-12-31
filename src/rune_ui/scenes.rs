@@ -1257,8 +1257,10 @@ pub(super) const SCENES: &[Scene] = &[
         onboarding_kit::live::fixture(ui, Page::Ready);
     }),
     ("awaz-models", scenes_awaz::models),
+    ("awaz-models-offline", scenes_awaz::models_offline),
     ("awaz-cleanup", scenes_awaz::cleanup),
     ("awaz-history", scenes_awaz::history),
+    ("awaz-history-offline", scenes_awaz::history_offline),
     ("awaz-history-export", scenes_awaz::history_export),
     ("awaz-history-streaming", scenes_awaz::history_streaming),
     ("awaz-floating-mic", scenes_awaz::floating_mic),

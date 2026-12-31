@@ -136,6 +136,7 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
             tr("Gemini 4 Live — gemini-4-live").to_owned()
         }
         crate::app_settings::DictationProvider::Whisper => tr("Whisper — Groq").to_owned(),
+        crate::app_settings::DictationProvider::Offline => tr("Offline — TinyASR Hindi").to_owned(),
         crate::app_settings::DictationProvider::Custom => ui
             .settings
             .server

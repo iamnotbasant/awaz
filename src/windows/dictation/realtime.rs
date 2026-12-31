@@ -19,6 +19,28 @@ use crate::windows::paste::{
     send_backspaces_and_type, wait_for_typing_modifiers,
 };
 
+/// Starts the live Offline TinyASR session plus its realtime-typing handle
+/// (when enabled and a target window is known) for one capture.
+pub(super) fn start_offline_pair(
+    session_id: u64,
+    realtime_typing_enabled: bool,
+    target_window: Option<CaptureWindow>,
+    activity: InputActivity,
+) -> (
+    Option<crate::offline_transcription::engine::OfflineLiveSession>,
+    Option<RealtimeTypingHandle>,
+) {
+    let offline_session =
+        crate::offline_transcription::engine::OfflineLiveSession::start(session_id);
+    let realtime_typing = if realtime_typing_enabled && offline_session.is_some() {
+        target_window
+            .and_then(|target| RealtimeTypingHandle::start_offline(session_id, target, activity))
+    } else {
+        None
+    };
+    (offline_session, realtime_typing)
+}
+
 pub(super) enum RealtimeFinish {
     /// No segment was typed during recording (e.g. short <7 s clip); run the
     /// normal clipboard paste path.
@@ -93,6 +115,46 @@ impl RealtimeTypingHandle {
         if thread::Builder::new()
             .name("awaz-realtime-typing".to_owned())
             .spawn(move || run_worker(session_id, rx, thread_inner))
+            .is_err()
+        {
+            crate::server_transcription::streaming::clear_realtime_sink(session_id);
+            return None;
+        }
+        Some(Self {
+            session_id,
+            inner,
+            consumed: false,
+        })
+    }
+
+    /// Starts real-time typing for a live streaming Offline TinyASR session,
+    /// receiving cumulative Roman Hinglish snapshots through the same
+    /// focus-change / user-input / shell-target stop rules.
+    pub(super) fn start_offline(
+        session_id: u64,
+        target_window: CaptureWindow,
+        activity: InputActivity,
+    ) -> Option<Self> {
+        if crate::labs::copy_only() || is_shell_target_now() {
+            return None;
+        }
+        let initial_revision = activity.revision();
+        if CaptureWindow::read() != Some(target_window) {
+            return None;
+        }
+        let inner = Arc::new(Mutex::new(SessionInner {
+            stream: SegmentStream::new(Vec::new()),
+            finished: false,
+            target_window,
+            initial_revision,
+            activity,
+        }));
+        let (tx, rx) = mpsc::channel::<(u64, String)>();
+        crate::server_transcription::streaming::set_realtime_snapshot_sink(session_id, tx);
+        let thread_inner = inner.clone();
+        if thread::Builder::new()
+            .name("awaz-realtime-typing".to_owned())
+            .spawn(move || run_snapshot_worker(session_id, rx, thread_inner))
             .is_err()
         {
             crate::server_transcription::streaming::clear_realtime_sink(session_id);
@@ -201,5 +263,40 @@ fn run_worker(
             }
             guard.stream.commit_typed(next_full);
         }
+    }
+}
+
+fn run_snapshot_worker(
+    session_id: u64,
+    rx: mpsc::Receiver<(u64, String)>,
+    inner: Arc<Mutex<SessionInner>>,
+) {
+    while let Ok((sess, next_full)) = rx.recv() {
+        if sess != session_id {
+            continue;
+        }
+        let mut guard = inner.lock().unwrap_or_else(|error| error.into_inner());
+        if guard.finished || guard.stream.is_aborted() {
+            break;
+        }
+        let delta = diff_typed_to_final(guard.stream.typed_text(), &next_full);
+        if delta.backspaces == 0 && delta.insert.is_empty() {
+            continue;
+        }
+        let target_window = guard.target_window;
+        let initial_revision = guard.initial_revision;
+        let activity = guard.activity.clone();
+        if !is_incremental_focus_intact(target_window, &activity, initial_revision) {
+            guard.stream.mark_aborted();
+            break;
+        }
+        let ok = send_backspaces_and_type(delta.backspaces, &delta.insert, &|| {
+            is_incremental_focus_intact(target_window, &activity, initial_revision)
+        });
+        if !ok {
+            guard.stream.mark_aborted();
+            break;
+        }
+        guard.stream.commit_typed(next_full);
     }
 }

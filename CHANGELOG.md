@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.4
+
+Bite-style versioning: `1.5.3 + 1` change = `1.5.4` (single digit per field, carry at 10; failed CI retries never consume a version).
+
+- **Offline Hindi dictation mode (TinyASR + local Roman Hinglish):** added `DictationProvider::Offline` using Telegram's Apache-2.0 `tinyasr` crate (`hi-mr-ur.tzf` + `silero_vad.onnx`, ~34 MB gzip download verified with SHA-256 before extraction into `<models_dir>/offline/`) and a flat **Offline — TinyASR Hindi** card visible by default in Models with download progress, re-download, and armed delete. Dictation runs fully on-device with zero internet, zero API key, and no AI Cleanup or cloud transliteration: streaming audio emits live Roman Hinglish via a deterministic local Devanagari → Roman Hinglish transliterator (with optional vocabulary `sounds_like` fixes) into the existing focus-guarded real-time typing worker, and History records the entry under `Offline — TinyASR Hindi` with `Script: Devanagari → Roman Hinglish`.
+
 ## 1.5.3
 
 Bite-style versioning: `1.5.0 + 3` changes = `1.5.3` (single digit per field, carry at 10; `1.5.1` and `1.5.2` were skipped; failed CI retries never consume a version).

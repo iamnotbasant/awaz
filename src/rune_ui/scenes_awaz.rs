@@ -138,7 +138,62 @@ pub(super) fn models(ui: &mut Ui) {
     ui.server.gemini_live_probe = general::server::ProbeDot::Ok;
     ui.server.gemini_probed_once = true;
     ui.server.gemini_live_probed_once = true;
+    ui.server.offline_installed = Some(false);
     ui.server.expanded = Some(general::server::ModelCard::GeminiLive);
+}
+
+/// Models pane showing the Offline TinyASR Hindi card selected and expanded.
+pub(super) fn models_offline(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::Models;
+    ui.settings
+        .set_dictation_provider(DictationProvider::Offline);
+    ui.server.local_probe = general::server::ProbeDot::Ok;
+    ui.server.offline_installed = Some(true);
+    ui.server.expanded = Some(general::server::ModelCard::Offline);
+}
+
+/// History pane showing an Offline TinyASR Hindi entry with the local Roman
+/// Hinglish script note and AI Cleanup off.
+pub(super) fn history_offline(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::History;
+    let now = now_ms();
+    let mut entries = vec![HistoryEntry {
+        cancelled: false,
+        id: 206,
+        timestamp_ms: now.saturating_sub(30_000),
+        kind: HistoryKind::Dictation,
+        application: Some("Notes".into()),
+        raw_text: "kal subah mujhe market jana hai".into(),
+        final_text: "kal subah mujhe market jana hai".into(),
+        processing: None,
+        audio_ms: 3_400,
+        inference_ms: 210,
+        total_ms: 360,
+        recording_bytes: 0,
+        model: Some(crate::offline_transcription::MODEL_LABEL.to_owned()),
+        error: None,
+        language: Some("hi".into()),
+        text_ms: None,
+        versions: Vec::new(),
+        cleanup: Some(CleanupRecord {
+            kind: CleanupOutcomeKind::Off,
+            provider: None,
+            error: None,
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
+        }),
+        transcription_breakdown: None,
+        vocabulary_terms: None,
+        script_converted: true,
+    }];
+    entries.extend(sample_entries());
+    ui.history.entries = entries;
+    ui.history.selected = Some(206);
+    ui.history.details_expanded = true;
 }
 
 pub(super) fn cleanup(ui: &mut Ui) {

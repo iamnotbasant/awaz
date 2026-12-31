@@ -497,6 +497,16 @@ pub(super) fn choose_gemini_live(ui: &mut Ui) {
     close(ui);
 }
 
+/// Picks Offline TinyASR Hindi: Dictation mode becomes Offline and the picker
+/// closes.
+pub(super) fn choose_offline(ui: &mut Ui) {
+    ui.picker.clear_deletion();
+    ui.update(|settings| {
+        settings.set_dictation_provider(crate::app_settings::DictationProvider::Offline);
+    });
+    close(ui);
+}
+
 /// Picks Whisper in the Online section: Dictation mode becomes Whisper and
 /// the picker closes.
 pub(super) fn choose_whisper(ui: &mut Ui) {
@@ -602,6 +612,14 @@ pub(super) fn online_section(ui: &Ui, p: Paint, pad: f32) -> El {
             tr("No download — dictation runs on Whisper (Groq)"),
             provider == crate::app_settings::DictationProvider::Whisper,
             choose_whisper,
+        ))
+        .child(row_entry(
+            "online-offline",
+            "online-offline-use",
+            tr("Offline — TinyASR Hindi"),
+            tr("On-device · Roman Hinglish · ~34 MB download"),
+            provider == crate::app_settings::DictationProvider::Offline,
+            choose_offline,
         ))
         .children(
             ui.settings

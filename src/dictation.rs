@@ -1325,7 +1325,7 @@ impl DictationCapture {
     /// 16 kHz audio recorded so far, from `start` in final-clip coordinates.
     /// The resampler's tail is only flushed by finishing, so the clip may end
     /// slightly later than what this has returned.
-    #[cfg(test)]
+    #[cfg_attr(not(any(test, target_os = "windows")), allow(dead_code))]
     pub fn recorded_from(&self, start: usize) -> &[f32] {
         let Some(recording) = &self.recording else {
             return &[];

@@ -17,7 +17,7 @@ use crate::desktop::events::{
 };
 use crate::dictation::service::{DictationQueue, Effect, MICROPHONE_LOST, ServiceDictations};
 use crate::dictation::{DictationCapture, Finish, POST_RELEASE_TAIL, ReleaseWait};
-use crate::transcription::engine::{PendingTranscript, TranscriptionEngine};
+use crate::transcription::engine::TranscriptionEngine;
 use crate::transcription::local_transcriber::LocalTranscriber;
 use crate::transcription::models::TranscriptionSelection;
 use crate::windows::input::WindowsHotkey;
@@ -31,7 +31,7 @@ mod realtime;
 mod shortcuts;
 
 use finish::submit_capture;
-use output::{process_dictation_job, process_paste_last};
+use output::{TranscriptSource, process_dictation_job, process_paste_last};
 use phase::{CapturePhase, Finishing};
 use shortcuts::{Shortcuts, next_action};
 
@@ -64,7 +64,7 @@ pub fn wake() {
 
 struct Job {
     context: crate::windows::context::PendingContext,
-    transcript: PendingTranscript,
+    transcript: TranscriptSource,
     audio_ms: u64,
     /// The language the model was asked for at submission.
     language: String,
@@ -295,6 +295,7 @@ pub fn run(
     // when its setting changes while idle.
     let mut silence_setting = silence_auto_stop;
     let mut silence = crate::dictation::silence_auto_stop::SilenceAutoStop::new(silence_setting);
+    let mut next_offline_session_id = 1_000_000_u64;
     let mut realtime_typing_enabled = realtime_typing;
     // Labs › Keep mic open after dictating: a finished capture's
     // microphone stays open for its window before release.
@@ -584,6 +585,7 @@ pub fn run(
                 stop_phrase,
                 return_to,
                 realtime_typing,
+                offline_session,
             }) = phase.take_finishing()
             else {
                 unreachable!("checked above");
@@ -603,6 +605,7 @@ pub fn run(
                 stop_phrase,
                 return_to,
                 realtime_typing,
+                offline_session,
             )?;
             if submitted.digital_silence
                 && reopen_silent_stream(
@@ -870,6 +873,7 @@ pub fn run(
                         stop_phrase: finish_phrase,
                         return_to: active.return_to,
                         realtime_typing: active.realtime_typing.take(),
+                        offline_session: active.offline_session.take(),
                         context: if capture.would_transcribe(occurred_at) {
                             crate::windows::context::begin_capture(
                                 !active.flavour.raw()
@@ -1105,6 +1109,11 @@ pub fn run(
                         service.partial(&partial);
                     }
                 }
+                if let Some(finish) = phase.finishing_mut()
+                    && let Some(offline) = finish.offline_session.as_mut()
+                {
+                    offline.push_16k(capture.recorded_from(offline.fed_samples()));
+                }
                 if let Some(active) = phase.recording_mut() {
                     if let Some(indicator) = &indicator {
                         indicator.meter(&samples);
@@ -1124,7 +1133,16 @@ pub fn run(
                         capture.begin_stream(&engine);
                         if !active.tried_realtime_typing {
                             active.tried_realtime_typing = true;
-                            if realtime_typing_enabled
+                            if crate::server_transcription::is_offline_dictation() {
+                                next_offline_session_id = next_offline_session_id.wrapping_add(1);
+                                (active.offline_session, active.realtime_typing) =
+                                    realtime::start_offline_pair(
+                                        next_offline_session_id,
+                                        realtime_typing_enabled,
+                                        active.return_to,
+                                        hotkey.activity.clone(),
+                                    );
+                            } else if realtime_typing_enabled
                                 && crate::server_transcription::is_server_dictation()
                                 && let Some(session_id) = capture.pause_chunk_session_id()
                                 && let Some(target_window) = active.return_to
@@ -1135,6 +1153,9 @@ pub fn run(
                                     hotkey.activity.clone(),
                                 );
                             }
+                        }
+                        if let Some(offline) = active.offline_session.as_mut() {
+                            offline.push_16k(capture.recorded_from(offline.fed_samples()));
                         }
                     }
                     if let Some(partial) = capture.report_live_text()

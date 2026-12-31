@@ -447,6 +447,15 @@ pub(crate) fn correct_sounds_like(transcript: &mut transcribe_cpp::Transcript) {
     correct(transcript, &corrections);
 }
 
+/// Replaces listed "sounds like" spellings in a plain text string (used after
+/// local offline Devanagari → Roman Hinglish transliteration).
+pub(crate) fn apply_sounds_like_text(text: &str) -> String {
+    let Some(corrections) = sounds_like_corrections() else {
+        return text.to_owned();
+    };
+    corrections.phrases.replace(text)
+}
+
 fn correct(transcript: &mut transcribe_cpp::Transcript, corrections: &SoundsLikeCorrections) {
     transcript.text = corrections.phrases.replace(&transcript.text);
     for segment in &mut transcript.segments {

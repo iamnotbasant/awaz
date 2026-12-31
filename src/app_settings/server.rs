@@ -21,11 +21,13 @@ pub enum DictationProvider {
     Custom = 5,
     /// Gemini 4 Live WebSocket dictation (`gemini-4-live`, direct, no Awaz server).
     GeminiLive = 6,
+    /// Offline Hindi dictation (Telegram TinyASR on-device + local Roman Hinglish).
+    Offline = 7,
 }
 
 impl DictationProvider {
     #[cfg(test)]
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Local,
         Self::Server,
         Self::Groq,
@@ -33,6 +35,7 @@ impl DictationProvider {
         Self::GeminiLive,
         Self::Whisper,
         Self::Custom,
+        Self::Offline,
     ];
 
     pub const fn is_remote(self) -> bool {

@@ -54,6 +54,7 @@ mod models;
 mod models_pane;
 mod modes;
 mod notes_writer;
+mod offline_model;
 mod onboarding;
 mod onboarding_kit;
 mod output;
@@ -1412,6 +1413,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed |= meetings::audio_source::poll(ui, clock);
     changed |= vocabulary::poll(ui);
     changed |= general::server::poll(ui);
+    changed |= offline_model::poll(ui);
     // Labs › Screenshots' folder chooser, on macOS.
     #[cfg(all(target_os = "macos", hex_capture))]
     {

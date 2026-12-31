@@ -1059,8 +1059,9 @@ pub(super) const KEYS: &[Key] = &[
             "gemini_live",
             "whisper",
             "custom",
+            "offline",
         ]),
-        "Dictation speech provider: local, server (Sarvam Saaras v4), groq (Whisper), gemini (Gemini API), gemini_live (Gemini 4 Live WebSocket), whisper (Groq Whisper), or custom (a user-added connector) (Windows)",
+        "Dictation speech provider: local, server (Sarvam Saaras v4), groq (Whisper), gemini (Gemini API), gemini_live (Gemini 4 Live WebSocket), whisper (Groq Whisper), custom (a user-added connector), or offline (TinyASR Hindi on-device) (Windows)",
     ),
     key(
         "server.address",

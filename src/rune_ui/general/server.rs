@@ -35,6 +35,7 @@ pub(in crate::rune_ui) enum ProbeDot {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::rune_ui) enum ModelCard {
     Local,
+    Offline,
     Server,
     Groq,
     Gemini,
@@ -95,6 +96,10 @@ pub(in crate::rune_ui) struct ServerPane {
     /// Whether the cleanup prompt field holds typing the saved settings
     /// don't have.
     pub(in crate::rune_ui) cleanup_prompt_dirty: bool,
+    /// Offline TinyASR Hindi model download state and fixture override.
+    pub(in crate::rune_ui) offline_download: super::super::offline_model::OfflineDownloadState,
+    pub(in crate::rune_ui) offline_installed: Option<bool>,
+    pub(in crate::rune_ui) offline_delete_armed: bool,
 }
 
 #[derive(Default)]
@@ -156,6 +161,9 @@ impl ServerPane {
                 }),
             ),
             cleanup_prompt_dirty: false,
+            offline_download: super::super::offline_model::OfflineDownloadState::Idle,
+            offline_installed: None,
+            offline_delete_armed: false,
         }
     }
 

@@ -41,6 +41,7 @@ pub(super) fn on_open(ui: &mut Ui) {
         Some(ModelCard::Gemini) => maybe_probe_gemini(ui),
         Some(ModelCard::GeminiLive) => maybe_probe_gemini_live(ui),
         Some(ModelCard::Whisper) => maybe_probe_groq(ui),
+        Some(ModelCard::Offline) => {}
         _ => match ui.settings.effective_dictation_provider() {
             DictationProvider::Server => maybe_probe_server(ui),
             DictationProvider::Groq => maybe_probe_groq(ui),
@@ -48,6 +49,7 @@ pub(super) fn on_open(ui: &mut Ui) {
             DictationProvider::GeminiLive => maybe_probe_gemini_live(ui),
             DictationProvider::Whisper => maybe_probe_groq(ui),
             DictationProvider::Local => {}
+            DictationProvider::Offline => {}
             DictationProvider::Custom => {}
         },
     }
@@ -108,6 +110,7 @@ pub(super) fn header_actions(_ui: &Ui, p: Paint) -> Vec<El> {
 pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let mut content = super::controls::page("content");
     content = content.child(local_card(ui, p));
+    content = content.child(super::offline_model::card(ui, p));
     content = content.child(server_card(ui, p, layer));
     if groq_visible(ui) {
         content = content.child(groq_card(ui, p, layer));
@@ -1061,7 +1064,7 @@ fn remove_builtin_card_row(ui: &Ui, p: Paint, card_kind: ModelCard, slug: &'stat
                                 s.server.provider = DictationProvider::Local;
                             }
                         }
-                        ModelCard::Local | ModelCard::Server => {}
+                        ModelCard::Local | ModelCard::Offline | ModelCard::Server => {}
                     });
                 } else {
                     ui.server.builtin_delete_armed = Some(card_kind);

@@ -282,6 +282,10 @@ pub(super) fn unused_note(ui: &Ui) -> Option<String> {
                 )
             })
         }
+        crate::app_settings::DictationProvider::Offline => Some(
+            tr("Offline TinyASR applies \"sounds like\" fixes after transliteration; AI Cleanup is off offline")
+                .to_owned(),
+        ),
         crate::app_settings::DictationProvider::Groq
         | crate::app_settings::DictationProvider::Whisper => Some(tr_fill(
             "{} doesn't use these terms; rewriting and search still do",
@@ -321,6 +325,7 @@ fn budget_note(ui: &Ui) -> Option<String> {
             | crate::app_settings::DictationProvider::GeminiLive => entries.len(),
             crate::app_settings::DictationProvider::Groq
             | crate::app_settings::DictationProvider::Whisper
+            | crate::app_settings::DictationProvider::Offline
             | crate::app_settings::DictationProvider::Custom => return None,
         };
         (read < entries.len()).then(|| {

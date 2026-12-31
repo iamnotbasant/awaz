@@ -26,7 +26,7 @@ SIZE_EXC = "scripts/file-size-exceptions.txt"
 
 SOURCE_RE = re.compile(r"\.(rs|tsx?|swift)$")
 SKIPPED_RE = re.compile(
-    r"(^|/)(node_modules|vendor|vendored|third_party|target|dist|build|\.build|out|"
+    r"(^|/)(node_modules|vendor|vendored|third_party|crates/tinyasr|target|dist|build|\.build|out|"
     r"generated|__generated__|gen|fixtures?|Pods|DerivedData)/|"
     r"\.d\.ts$|\.(generated|gen|g|pb)\.(rs|tsx?|swift)$|_generated\.rs$"
 )

@@ -1,6 +1,6 @@
 [package]
 name = "awaz"
-version = "1.5.3"
+version = "1.5.4"
 edition = "2024"
 default-run = "awaz"
 license = "MIT"
@@ -15,7 +15,7 @@ repository = "https://github.com/iamnotbasant/awaz"
 # defeat `exclude`.
 [workspace]
 members = ["crates/console", "crates/router"]
-exclude = ["crates/capture", "crates/capture-core"]
+exclude = ["crates/capture", "crates/capture-core", "crates/tinyasr"]
 
 [[test]]
 name = "keyboard_layout"
@@ -121,6 +121,8 @@ zeroize = "1.9.0"
 # `native-tls`, not `native-tls-no-default`: ureq 3.4 checks the former's
 # name and panics on any https request without it.
 ureq = { version = "3.4.2", default-features = false, features = ["native-tls", "json"] }
+# Offline Hindi dictation engine (Apache-2.0, zero-dependency pure Rust).
+tinyasr = { path = "crates/tinyasr" }
 # Gemini 4 Live WebSocket client (`gemini_live_transcription`). Uses `native-tls`
 # like `ureq` above so platform roots (SChannel, Security.framework, OpenSSL)
 # work across Windows, macOS, and Linux.

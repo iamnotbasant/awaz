@@ -236,9 +236,16 @@ pub(crate) fn is_server_dictation() -> bool {
     dictation_provider() == DictationProvider::Server
 }
 
+/// True only when dictation runs the on-device Offline TinyASR Hindi engine.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub(crate) fn is_offline_dictation() -> bool {
+    dictation_provider() == DictationProvider::Offline
+}
+
 pub(crate) fn remote_model_label() -> Option<String> {
     match dictation_provider() {
         DictationProvider::Local => None,
+        DictationProvider::Offline => Some(crate::offline_transcription::MODEL_LABEL.to_owned()),
         DictationProvider::Server if is_configured() => Some(MODEL_LABEL.to_owned()),
         DictationProvider::Groq if crate::groq_transcription::is_configured() => {
             Some(crate::groq_transcription::model_label().to_owned())
@@ -359,6 +366,9 @@ pub(crate) fn transcribe_remote_clip_samples_raw_with_vocab(
             crate::custom_transcription::transcribe_clip_samples_raw(&id, samples, language)
                 .map(|text| (text, None))
         }
+        DictationProvider::Offline => {
+            crate::offline_transcription::transcribe_clip_samples(samples).map(|text| (text, None))
+        }
         DictationProvider::Local => Err(NOT_CONFIGURED_ERROR.to_owned()),
     }
 }
@@ -367,6 +377,9 @@ pub(crate) fn transcribe_remote_clip_samples(
     samples: &[f32],
     language: &str,
 ) -> Result<String, String> {
+    if dictation_provider() == DictationProvider::Offline {
+        return crate::offline_transcription::transcribe_clip_samples(samples);
+    }
     transcribe_remote_clip_samples_raw(samples, language).map(maybe_polish_transcript)
 }
 
@@ -940,7 +953,28 @@ struct PolishResponse {
 /// Optionally polish the finished transcript using the selected AI Cleanup
 /// provider (Off / Gemini / Groq / Custom). Always fails open to raw text and
 /// returns the cleanup status record alongside raw + final text.
+///
+/// Offline mode NEVER runs AI Cleanup or cloud transliteration.
 pub(crate) fn maybe_polish_with_status(raw: String) -> PolishOutcome {
+    if dictation_provider() == DictationProvider::Offline {
+        let outcome = PolishOutcome {
+            text: raw.clone(),
+            raw,
+            record: crate::history::CleanupRecord {
+                kind: crate::history::CleanupOutcomeKind::Off,
+                provider: None,
+                error: None,
+                duration_ms: None,
+                word_changes: None,
+                prompt_label: None,
+                prompt_text: None,
+            },
+            vocabulary_terms: None,
+            script_converted: true,
+        };
+        record_last_cleanup(&outcome.record);
+        return outcome;
+    }
     let settings = current_settings();
     let creds = load_credentials();
     let outcome = maybe_polish_detailed(&settings, &creds, raw);

@@ -18,6 +18,16 @@ use crate::windows::paste::{CaptureWindow, Paste, WindowsPaster};
 
 use super::{Job, JobResult, OutputKind};
 
+/// Where a finished capture's transcript comes from: the shared engine, or
+/// the live Offline TinyASR session with the full clip as fallback.
+pub(super) enum TranscriptSource {
+    Engine(crate::transcription::engine::PendingTranscript),
+    OfflineLive {
+        session: crate::offline_transcription::engine::OfflineLiveSession,
+        fallback_clip: Vec<f32>,
+    },
+}
+
 struct WindowsOutputAdapter<'a> {
     paster: &'a mut Result<WindowsPaster>,
     terminal_paste: bool,
@@ -123,17 +133,40 @@ pub(super) fn process_dictation_job(
     let inference_started = Instant::now();
     let mut transcription_model = None;
     let mut transcription_vocab = None;
-    let transcription = job.transcript.wait().map(|transcribed| {
-        tracing::info!(
-            source = transcribed.source.label(),
-            finish_ms = transcribed.finish_ms,
-            audio_ms = job.audio_ms,
-            "transcribed Windows dictation"
-        );
-        transcription_model = transcribed.model;
-        transcription_vocab = transcribed.vocabulary_terms;
-        transcribed.text
-    });
+    let transcription = match job.transcript {
+        TranscriptSource::Engine(pending) => pending.wait().map(|transcribed| {
+            tracing::info!(
+                source = transcribed.source.label(),
+                finish_ms = transcribed.finish_ms,
+                audio_ms = job.audio_ms,
+                "transcribed Windows dictation"
+            );
+            transcription_model = transcribed.model;
+            transcription_vocab = transcribed.vocabulary_terms;
+            transcribed.text
+        }),
+        TranscriptSource::OfflineLive {
+            session,
+            fallback_clip,
+        } => {
+            let live_result = session.finish();
+            match live_result {
+                Ok(text) => {
+                    tracing::info!(
+                        source = "offline-live",
+                        audio_ms = job.audio_ms,
+                        "transcribed Windows offline dictation"
+                    );
+                    Ok(text)
+                }
+                Err(reason) if reason != CANCELLED_ERROR => {
+                    tracing::warn!(%reason, "offline live session fell back to full clip");
+                    crate::offline_transcription::transcribe_clip_samples(&fallback_clip)
+                }
+                Err(cancelled) => Err(cancelled),
+            }
+        }
+    };
     let inference_ms = inference_started.elapsed().as_millis() as u64;
     let mut context = job.context.finish();
     context.transcription_model = transcription_model;

@@ -21,11 +21,18 @@ use crate::app_settings::ServerScript;
 use super::{PreparedSegment, TRANSCRIPTION_FAILED_ERROR};
 
 type RealtimeSink = Sender<(u64, usize, Result<String, String>)>;
+type RealtimeSnapshotSink = Sender<(u64, String)>;
 
 static REALTIME_SINK: OnceLock<RwLock<Option<(u64, RealtimeSink)>>> = OnceLock::new();
+static REALTIME_SNAPSHOT_SINK: OnceLock<RwLock<Option<(u64, RealtimeSnapshotSink)>>> =
+    OnceLock::new();
 
 fn realtime_sink_lock() -> &'static RwLock<Option<(u64, RealtimeSink)>> {
     REALTIME_SINK.get_or_init(|| RwLock::new(None))
+}
+
+fn realtime_snapshot_sink_lock() -> &'static RwLock<Option<(u64, RealtimeSnapshotSink)>> {
+    REALTIME_SNAPSHOT_SINK.get_or_init(|| RwLock::new(None))
 }
 
 /// Registers a real-time typing receiver for `session` so finished segment
@@ -33,6 +40,16 @@ fn realtime_sink_lock() -> &'static RwLock<Option<(u64, RealtimeSink)>> {
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
 pub(crate) fn set_realtime_sink(session: u64, sink: RealtimeSink) {
     *realtime_sink_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner()) = Some((session, sink));
+}
+
+/// Registers a cumulative snapshot receiver for live streaming providers
+/// (Offline TinyASR) so word-level updates type through the same focus-guarded
+/// realtime-typing worker.
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+pub(crate) fn set_realtime_snapshot_sink(session: u64, sink: RealtimeSnapshotSink) {
+    *realtime_snapshot_sink_lock()
         .write()
         .unwrap_or_else(|error| error.into_inner()) = Some((session, sink));
 }
@@ -45,6 +62,26 @@ pub(crate) fn clear_realtime_sink(session: u64) {
         .unwrap_or_else(|error| error.into_inner());
     if guard.as_ref().is_some_and(|(id, _)| *id == session) {
         *guard = None;
+    }
+    let mut snap = realtime_snapshot_sink_lock()
+        .write()
+        .unwrap_or_else(|error| error.into_inner());
+    if snap.as_ref().is_some_and(|(id, _)| *id == session) {
+        *snap = None;
+    }
+}
+
+/// Publishes the full cumulative live transcript so far for `session` (used by
+/// Offline TinyASR streaming).
+pub(crate) fn notify_realtime_snapshot(session: u64, text: String) {
+    let sink = realtime_snapshot_sink_lock()
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .as_ref()
+        .filter(|(id, _)| *id == session)
+        .map(|(_, sender)| sender.clone());
+    if let Some(sender) = sink {
+        let _ = sender.send((session, text));
     }
 }
 
