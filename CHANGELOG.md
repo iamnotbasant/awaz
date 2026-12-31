@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.7
+
+Bite-style versioning: `1.5.4 + 3` changes = `1.5.7` (single digit per field, carry at 10; failed CI retries never consume a version).
+
+- **AI Cleanup status reflects live mode:** `AI Cleanup` and `General › AI Cleanup` now resolve status from the current toggle, selected provider, and active dictation mode (via shared `cleanup_will_run`) instead of only the last dictation record. Toggle OFF shows `Cleanup off`, toggle ON with no provider warns `No provider selected`, Offline mode states `Offline — cleanup off` (no cloud calls, pick an online model in Models) even after an online dictation, and online mode with a stale `Off` record shows `Cleanup on` while waiting for the next dictation; online cleanup execution and History records are unchanged.
+- **Offline local cleanup (deterministic, no cloud):** added a pure local post-transliteration cleanup pass after vocabulary `sounds_like` in Offline TinyASR mode (for both live snapshots and final text): English/Hinglish spelling fixes, vocabulary term casing and conservative fuzzy matching (length ≥ 6, edit distance ≤ 2, unique best match, respecting boost Off), conservative Hindi number words → digits, question-mark insertion, and sentence-start capitalization. Online/cloud cleanup is unchanged; ASR mishearings like a wrong place name or dropped phrase still need a vocabulary `sounds_like` spelling.
+- **Stable live typing (no jitter):** live typing during recording is now strictly append-only across both Offline TinyASR snapshots (via `StablePrefixTyper`: appends only words that survived one revision unchanged behind a 3-word tail holdback, never backspacing on divergence) and Sarvam pause segments (via `SegmentStream`: tracks logical chunk-joined text separately from screen text so seam revisions never delete or duplicate words); `finish()` still applies the single final correction once.
+
 ## 1.5.4
 
 Bite-style versioning: `1.5.3 + 1` change = `1.5.4` (single digit per field, carry at 10; failed CI retries never consume a version).

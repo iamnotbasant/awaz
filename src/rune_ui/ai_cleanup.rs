@@ -17,7 +17,7 @@ use super::lists::{Tone, status_pill, tone_tag};
 use super::models_pane::{current_usage, field_with_copy_row, open_external};
 use super::overlays::Menu;
 use super::{Pane, Ui, scroll_body};
-use crate::app_settings::CleanupProvider;
+use crate::app_settings::{CleanupProvider, DictationProvider};
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::history::{CleanupOutcomeKind, CleanupRecord};
 
@@ -27,18 +27,6 @@ const GROQ_CONSOLE_URL: &str = "https://console.groq.com/";
 /// The most recent cleanup outcome from the running session or retained History.
 pub(super) fn latest_cleanup_status(ui: &Ui) -> Option<CleanupRecord> {
     crate::server_transcription::last_cleanup().or_else(|| ui.history.latest_cleanup())
-}
-
-fn latest_or_off_record(ui: &Ui) -> CleanupRecord {
-    latest_cleanup_status(ui).unwrap_or(CleanupRecord {
-        kind: CleanupOutcomeKind::Off,
-        provider: None,
-        error: None,
-        duration_ms: None,
-        word_changes: None,
-        prompt_label: None,
-        prompt_text: None,
-    })
 }
 
 fn configured_provider_label(ui: &Ui) -> (&str, bool) {
@@ -116,52 +104,164 @@ pub(super) fn cleanup_badge_spec(record: &CleanupRecord) -> Option<CleanupBadgeS
     })
 }
 
+fn render_badge_spec(p: Paint, key: &str, spec: &CleanupBadgeSpec) -> El {
+    match spec.kind {
+        CleanupBadgeKind::Pill => status_pill(p, key, &spec.label, spec.tone),
+        CleanupBadgeKind::Tag => tone_tag(p, key, &spec.label, spec.tone),
+    }
+}
+
 /// Status pill/tag for a cleanup outcome, or `None` when suppressed (Gemini cleaned).
 pub(super) fn cleanup_badge(p: Paint, key: &str, record: &CleanupRecord) -> Option<El> {
     let spec = cleanup_badge_spec(record)?;
-    Some(match spec.kind {
-        CleanupBadgeKind::Pill => status_pill(p, key, &spec.label, spec.tone),
-        CleanupBadgeKind::Tag => tone_tag(p, key, &spec.label, spec.tone),
-    })
+    Some(render_badge_spec(p, key, &spec))
 }
 
-/// One-line AI cleanup provider + last outcome status row for General settings.
-pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
-    let (provider_label, enabled) = configured_provider_label(ui);
-    let record = latest_or_off_record(ui);
-    let description = match (&record.kind, &record.error) {
-        (CleanupOutcomeKind::Failed, Some(err)) => {
-            tr_fill("Last dictation fell back to raw text: {}", err)
-        }
-        (CleanupOutcomeKind::Cleaned, _) => {
-            tr_fill("Provider: {} · Last cleaned OK", provider_label)
-        }
-        _ if enabled => tr_fill("Provider: {} · Waiting for next dictation", provider_label),
-        _ => tr("Cleanup is currently off").to_owned(),
-    };
-    let dot_color = match record.kind {
-        CleanupOutcomeKind::Cleaned => p.success(),
-        CleanupOutcomeKind::Failed => p.warning(),
-        CleanupOutcomeKind::Off => {
-            if enabled {
-                p.accent()
-            } else {
-                p.muted()
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum CleanupStatusSurface {
+    Pane,
+    General,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum CleanupStatusTone {
+    Muted,
+    Warning,
+    Success,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct ResolvedCleanupStatus {
+    pub(super) description: String,
+    pub(super) badge: Option<CleanupBadgeSpec>,
+    pub(super) dot: CleanupStatusTone,
+}
+
+/// Resolves the live AI Cleanup status description, optional badge, and dot
+/// tone for both the AI Cleanup pane and General's summary row.
+///
+/// Reflects the current configuration first (toggle off, no provider selected,
+/// or offline dictation mode) before falling back to the last dictation's
+/// cleanup outcome.
+pub(super) fn resolve_cleanup_status(
+    cleanup_enabled: bool,
+    cleanup_provider: CleanupProvider,
+    provider_label: &str,
+    dictation_provider: DictationProvider,
+    latest_record: Option<&CleanupRecord>,
+    surface: CleanupStatusSurface,
+) -> ResolvedCleanupStatus {
+    if !cleanup_enabled {
+        return ResolvedCleanupStatus {
+            description: tr("Cleanup is currently off").to_owned(),
+            badge: Some(CleanupBadgeSpec {
+                label: tr("Cleanup off").to_owned(),
+                tone: Tone::Neutral,
+                kind: CleanupBadgeKind::Tag,
+            }),
+            dot: CleanupStatusTone::Muted,
+        };
+    }
+
+    if cleanup_provider == CleanupProvider::Off {
+        return ResolvedCleanupStatus {
+            description: tr("Tidy transcripts is on, but no provider is selected yet").to_owned(),
+            badge: Some(CleanupBadgeSpec {
+                label: tr("No provider selected").to_owned(),
+                tone: Tone::Warning,
+                kind: CleanupBadgeKind::Tag,
+            }),
+            dot: CleanupStatusTone::Warning,
+        };
+    }
+
+    if !crate::server_transcription::cleanup_will_run(
+        cleanup_enabled,
+        cleanup_provider,
+        dictation_provider,
+    ) {
+        return ResolvedCleanupStatus {
+            description: tr("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.").to_owned(),
+            badge: Some(CleanupBadgeSpec {
+                label: tr("Offline — cleanup off").to_owned(),
+                tone: Tone::Neutral,
+                kind: CleanupBadgeKind::Tag,
+            }),
+            dot: CleanupStatusTone::Muted,
+        };
+    }
+
+    match latest_record {
+        Some(record) if record.kind == CleanupOutcomeKind::Failed => {
+            let description = match &record.error {
+                Some(err) => tr_fill("Last dictation fell back to raw text: {}", err),
+                None => tr("Cleanup failed — raw text shown").to_owned(),
+            };
+            ResolvedCleanupStatus {
+                description,
+                badge: cleanup_badge_spec(record),
+                dot: CleanupStatusTone::Warning,
             }
         }
+        Some(record) if record.kind == CleanupOutcomeKind::Cleaned => {
+            let description = match surface {
+                CleanupStatusSurface::Pane => tr("Last dictation was cleaned").to_owned(),
+                CleanupStatusSurface::General => {
+                    tr_fill("Provider: {} · Last cleaned OK", provider_label)
+                }
+            };
+            ResolvedCleanupStatus {
+                description,
+                badge: cleanup_badge_spec(record),
+                dot: CleanupStatusTone::Success,
+            }
+        }
+        _ => ResolvedCleanupStatus {
+            description: tr_fill("Provider: {} · Waiting for next dictation", provider_label),
+            badge: Some(CleanupBadgeSpec {
+                label: tr("Cleanup on").to_owned(),
+                tone: Tone::Success,
+                kind: CleanupBadgeKind::Pill,
+            }),
+            dot: CleanupStatusTone::Success,
+        },
+    }
+}
+
+/// One-line AI cleanup provider + live status row for General settings.
+pub(super) fn general_status_row(ui: &Ui, p: Paint) -> CardRow {
+    let (provider_label, _) = configured_provider_label(ui);
+    let latest_record = latest_cleanup_status(ui);
+    let status = resolve_cleanup_status(
+        ui.settings.server.cleanup_enabled,
+        ui.settings.server.cleanup_provider,
+        provider_label,
+        ui.settings.effective_dictation_provider(),
+        latest_record.as_ref(),
+        CleanupStatusSurface::General,
+    );
+    let dot_color = match status.dot {
+        CleanupStatusTone::Muted => p.muted(),
+        CleanupStatusTone::Warning => p.warning(),
+        CleanupStatusTone::Success => p.success(),
     };
     icon_row(
         p,
         "general-ai-cleanup",
         &SPARKLES,
         tr("AI Cleanup"),
-        Some(description.as_str()),
+        Some(status.description.as_str()),
         rune::row()
             .key("general-ai-cleanup-control")
             .gap(8.0)
             .center_y()
             .child(super::controls::status_dot(dot_color))
-            .children(cleanup_badge(p, "general-ai-cleanup-badge", &record))
+            .children(
+                status
+                    .badge
+                    .as_ref()
+                    .map(|spec| render_badge_spec(p, "general-ai-cleanup-badge", spec)),
+            )
             .child(button(
                 p,
                 "general-ai-cleanup-open",
@@ -206,17 +306,16 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 .unwrap_or(0)
         }
     };
-    let (provider_label, enabled) = configured_provider_label(ui);
-    let status_record = latest_or_off_record(ui);
-    let status_description = match (&status_record.kind, &status_record.error) {
-        (CleanupOutcomeKind::Failed, Some(err)) => {
-            tr_fill("Last dictation fell back to raw text: {}", err)
-        }
-        (CleanupOutcomeKind::Failed, None) => tr("Cleanup failed — raw text shown").to_owned(),
-        (CleanupOutcomeKind::Cleaned, _) => tr("Last dictation was cleaned").to_owned(),
-        _ if enabled => tr_fill("Provider: {} · Waiting for next dictation", provider_label),
-        _ => tr("Cleanup is currently off").to_owned(),
-    };
+    let (provider_label, _) = configured_provider_label(ui);
+    let latest_record = latest_cleanup_status(ui);
+    let status = resolve_cleanup_status(
+        ui.settings.server.cleanup_enabled,
+        provider,
+        provider_label,
+        ui.settings.effective_dictation_provider(),
+        latest_record.as_ref(),
+        CleanupStatusSurface::Pane,
+    );
 
     let mut rows: Vec<CardRow> = vec![
         icon_toggle_row(
@@ -279,11 +378,16 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             p,
             "ai-cleanup-status-row",
             tr("Cleanup status"),
-            Some(status_description.as_str()),
+            Some(status.description.as_str()),
             rune::row()
                 .key("ai-cleanup-status-control")
                 .center_y()
-                .children(cleanup_badge(p, "ai-cleanup-status-badge", &status_record)),
+                .children(
+                    status
+                        .badge
+                        .as_ref()
+                        .map(|spec| render_badge_spec(p, "ai-cleanup-status-badge", spec)),
+                ),
         )
         .into(),
     ];
@@ -608,6 +712,232 @@ fn usage_section(ui: &Ui, p: Paint, provider: CleanupProvider) -> Option<El> {
                 ),
             );
             Some(section(p, "ai-cleanup-usage", tr("Usage"), vec![row]))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(
+        kind: CleanupOutcomeKind,
+        provider: Option<&str>,
+        error: Option<&str>,
+    ) -> CleanupRecord {
+        CleanupRecord {
+            kind,
+            provider: provider.map(str::to_owned),
+            error: error.map(str::to_owned),
+            duration_ms: None,
+            word_changes: None,
+            prompt_label: None,
+            prompt_text: None,
+        }
+    }
+
+    #[test]
+    fn resolver_case_a_toggle_off_always_shows_cleanup_off() {
+        crate::desktop::i18n::apply(Some("en"));
+        let cleaned = record(CleanupOutcomeKind::Cleaned, Some("Groq"), None);
+        for surface in [CleanupStatusSurface::Pane, CleanupStatusSurface::General] {
+            let status = resolve_cleanup_status(
+                false,
+                CleanupProvider::Gemini,
+                "Gemini",
+                DictationProvider::Server,
+                Some(&cleaned),
+                surface,
+            );
+            assert_eq!(status.description, "Cleanup is currently off");
+            assert_eq!(
+                status.badge,
+                Some(CleanupBadgeSpec {
+                    label: "Cleanup off".to_owned(),
+                    tone: Tone::Neutral,
+                    kind: CleanupBadgeKind::Tag,
+                })
+            );
+            assert_eq!(status.dot, CleanupStatusTone::Muted);
+        }
+    }
+
+    #[test]
+    fn resolver_case_b_toggle_on_without_provider_shows_warning() {
+        crate::desktop::i18n::apply(Some("en"));
+        let status = resolve_cleanup_status(
+            true,
+            CleanupProvider::Off,
+            "Off",
+            DictationProvider::Server,
+            None,
+            CleanupStatusSurface::Pane,
+        );
+        assert_eq!(
+            status.description,
+            "Tidy transcripts is on, but no provider is selected yet"
+        );
+        assert_eq!(
+            status.badge,
+            Some(CleanupBadgeSpec {
+                label: "No provider selected".to_owned(),
+                tone: Tone::Warning,
+                kind: CleanupBadgeKind::Tag,
+            })
+        );
+        assert_eq!(status.dot, CleanupStatusTone::Warning);
+    }
+
+    #[test]
+    fn resolver_case_c_offline_wins_over_cleaned_and_failed_records() {
+        crate::desktop::i18n::apply(Some("en"));
+        let cleaned = record(CleanupOutcomeKind::Cleaned, Some("Groq"), None);
+        let failed = record(CleanupOutcomeKind::Failed, Some("Gemini"), Some("timeout"));
+        for latest in [None, Some(&cleaned), Some(&failed)] {
+            for surface in [CleanupStatusSurface::Pane, CleanupStatusSurface::General] {
+                let status = resolve_cleanup_status(
+                    true,
+                    CleanupProvider::Gemini,
+                    "Gemini",
+                    DictationProvider::Offline,
+                    latest,
+                    surface,
+                );
+                assert_eq!(
+                    status.description,
+                    "Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts."
+                );
+                assert_eq!(
+                    status.badge,
+                    Some(CleanupBadgeSpec {
+                        label: "Offline — cleanup off".to_owned(),
+                        tone: Tone::Neutral,
+                        kind: CleanupBadgeKind::Tag,
+                    })
+                );
+                assert_eq!(status.dot, CleanupStatusTone::Muted);
+            }
+        }
+    }
+
+    #[test]
+    fn resolver_case_d_online_handles_failed_cleaned_and_waiting_states() {
+        crate::desktop::i18n::apply(Some("en"));
+
+        // Failed with error message.
+        let failed_err = record(CleanupOutcomeKind::Failed, Some("Gemini"), Some("HTTP 503"));
+        for surface in [CleanupStatusSurface::Pane, CleanupStatusSurface::General] {
+            let status = resolve_cleanup_status(
+                true,
+                CleanupProvider::Gemini,
+                "Gemini",
+                DictationProvider::Server,
+                Some(&failed_err),
+                surface,
+            );
+            assert_eq!(
+                status.description,
+                "Last dictation fell back to raw text: HTTP 503"
+            );
+            assert_eq!(
+                status.badge,
+                Some(CleanupBadgeSpec {
+                    label: "Cleanup failed — raw text shown".to_owned(),
+                    tone: Tone::Warning,
+                    kind: CleanupBadgeKind::Tag,
+                })
+            );
+            assert_eq!(status.dot, CleanupStatusTone::Warning);
+        }
+
+        // Failed without error message.
+        let failed_no_err = record(CleanupOutcomeKind::Failed, Some("Groq"), None);
+        let status = resolve_cleanup_status(
+            true,
+            CleanupProvider::Groq,
+            "Groq",
+            DictationProvider::Server,
+            Some(&failed_no_err),
+            CleanupStatusSurface::General,
+        );
+        assert_eq!(status.description, "Cleanup failed — raw text shown");
+        assert_eq!(status.dot, CleanupStatusTone::Warning);
+
+        // Cleaned with Gemini: badge stays suppressed, descriptions match each surface.
+        let gemini_cleaned = record(CleanupOutcomeKind::Cleaned, Some("Gemini"), None);
+        let pane_status = resolve_cleanup_status(
+            true,
+            CleanupProvider::Gemini,
+            "Gemini",
+            DictationProvider::Server,
+            Some(&gemini_cleaned),
+            CleanupStatusSurface::Pane,
+        );
+        assert_eq!(pane_status.description, "Last dictation was cleaned");
+        assert_eq!(pane_status.badge, None);
+        assert_eq!(pane_status.dot, CleanupStatusTone::Success);
+
+        let general_status = resolve_cleanup_status(
+            true,
+            CleanupProvider::Gemini,
+            "Gemini",
+            DictationProvider::Server,
+            Some(&gemini_cleaned),
+            CleanupStatusSurface::General,
+        );
+        assert_eq!(
+            general_status.description,
+            "Provider: Gemini · Last cleaned OK"
+        );
+        assert_eq!(general_status.badge, None);
+        assert_eq!(general_status.dot, CleanupStatusTone::Success);
+
+        // Cleaned with Groq: pill renders.
+        let groq_cleaned = record(CleanupOutcomeKind::Cleaned, Some("Groq"), None);
+        let status = resolve_cleanup_status(
+            true,
+            CleanupProvider::Groq,
+            "Groq",
+            DictationProvider::Server,
+            Some(&groq_cleaned),
+            CleanupStatusSurface::Pane,
+        );
+        assert_eq!(
+            status.badge,
+            Some(CleanupBadgeSpec {
+                label: "Cleaned with Groq".to_owned(),
+                tone: Tone::Success,
+                kind: CleanupBadgeKind::Pill,
+            })
+        );
+        assert_eq!(status.dot, CleanupStatusTone::Success);
+
+        // Online + ON + stale Off record (or None) -> Cleanup on pill, never Cleanup off.
+        let stale_off = record(CleanupOutcomeKind::Off, None, None);
+        for latest in [None, Some(&stale_off)] {
+            for surface in [CleanupStatusSurface::Pane, CleanupStatusSurface::General] {
+                let status = resolve_cleanup_status(
+                    true,
+                    CleanupProvider::Gemini,
+                    "Gemini",
+                    DictationProvider::Server,
+                    latest,
+                    surface,
+                );
+                assert_eq!(
+                    status.description,
+                    "Provider: Gemini · Waiting for next dictation"
+                );
+                assert_eq!(
+                    status.badge,
+                    Some(CleanupBadgeSpec {
+                        label: "Cleanup on".to_owned(),
+                        tone: Tone::Success,
+                        kind: CleanupBadgeKind::Pill,
+                    })
+                );
+                assert_eq!(status.dot, CleanupStatusTone::Success);
+            }
         }
     }
 }

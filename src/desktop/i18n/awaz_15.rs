@@ -34,6 +34,11 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Download (~34 MB)", ["Pobierz (~34 MB)", "下载（约 34 MB）", "ダウンロード（約 34 MB）", "Herunterladen (~34 MB)", "Descargar (~34 MB)", "Завантажити (~34 МБ)"]),
     ("Model files", ["Pliki modelu", "模型文件", "モデルファイル", "Modelldateien", "Archivos del modelo", "Файли моделі"]),
     ("Offline TinyASR applies \"sounds like\" fixes after transliteration; AI Cleanup is off offline", ["Offline TinyASR stosuje poprawki \"brzmi jak\" po transliteracji; czyszczenie AI jest wyłączone offline", "离线 TinyASR 会在转写后应用近音词修正；离线模式下 AI 清理已关闭", "オフライン TinyASR は音訳後に読み修正を適用します。オフラインでは AI 整理は無効です", "Offline-TinyASR wendet nach der Transliteration Aussprache-Korrekturen an; KI-Bereinigung ist offline aus", "TinyASR sin conexión aplica correcciones fonéticas tras la transliteración; la limpieza IA está desactivada sin conexión", "Офлайн TinyASR застосовує виправлення за звучанням після транслітерації; очищення ШІ вимкнено офлайн"]),
+    ("Tidy transcripts is on, but no provider is selected yet", ["Porządkowanie transkrypcji jest włączone, ale nie wybrano jeszcze dostawcy", "整理转录文本已开启，但尚未选择服务商", "文字起こしを整えるはオンですが、プロバイダーがまだ選択されていません", "Transkripte bereinigen ist an, aber es ist noch kein Anbieter ausgewählt", "Ordenar transcripciones está activado, pero aún no hay ningún proveedor seleccionado", "Упорядкування транскриптів увімкнено, але провайдера ще не вибрано"]),
+    ("No provider selected", ["Nie wybrano dostawcy", "未选择服务商", "プロバイダー未選択", "Kein Anbieter ausgewählt", "Ningún proveedor seleccionado", "Провайдера не вибрано"]),
+    ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", ["Tryb offline — czyszczenie AI pozostaje wyłączone (bez połączeń z chmurą). Wybierz model online w Models, aby porządkować transkrypcje.", "离线模式 — AI 清理保持关闭（不发起云端调用）。请在 Models 中选择在线模型以整理转录文本。", "オフラインモード — AI クリーンアップはオフのままです（クラウド通信なし）。文字起こしを整えるには Models でオンラインモデルを選択してください。", "Offline-Modus — KI-Bereinigung bleibt aus (keine Cloud-Aufrufe). Wähle in Models ein Online-Modell, um Transkripte zu bereinigen.", "Modo sin conexión — la limpieza IA permanece desactivada (sin llamadas a la nube). Elige un modelo en línea en Models para ordenar transcripciones.", "Офлайн-режим — очищення ШІ залишається вимкненим (без хмарних запитів). Виберіть онлайн-модель у Models, щоб упорядковувати транскрипти."]),
+    ("Offline — cleanup off", ["Offline — czyszczenie wyłączone", "离线 — 整理已关闭", "オフライン — クリーンアップオフ", "Offline — Bereinigung aus", "Sin conexión — limpieza desactivada", "Офлайн — очищення вимкнено"]),
+    ("Cleanup on", ["Czyszczenie włączone", "整理已开启", "クリーンアップオン", "Bereinigung an", "Limpieza activada", "Очищення увімкнено"]),
 ];
 
 #[rustfmt::skip]
@@ -68,6 +73,11 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Download (~34 MB)", "Baixar (~34 MB)"),
     ("Model files", "Arquivos do modelo"),
     ("Offline TinyASR applies \"sounds like\" fixes after transliteration; AI Cleanup is off offline", "O TinyASR offline aplica correções fonéticas após a transliteração; a limpeza IA fica desativada offline"),
+    ("Tidy transcripts is on, but no provider is selected yet", "Arrumar transcrições está ativado, mas nenhum provedor foi selecionado ainda"),
+    ("No provider selected", "Nenhum provedor selecionado"),
+    ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Modo offline — a limpeza IA permanece desativada (sem chamadas na nuvem). Escolha um modelo online em Models para arrumar transcrições."),
+    ("Offline — cleanup off", "Offline — limpeza desativada"),
+    ("Cleanup on", "Limpeza ativada"),
 ];
 
 #[rustfmt::skip]
@@ -102,6 +112,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Download (~34 MB)", "Télécharger (~34 Mo)"),
     ("Model files", "Fichiers du modèle"),
     ("Offline TinyASR applies \"sounds like\" fixes after transliteration; AI Cleanup is off offline", "TinyASR hors ligne applique les corrections phonétiques après la translittération ; le nettoyage IA est désactivé hors ligne"),
+    ("Tidy transcripts is on, but no provider is selected yet", "Nettoyer les transcriptions est activé, mais aucun fournisseur n'est encore sélectionné"),
+    ("No provider selected", "Aucun fournisseur sélectionné"),
+    ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Mode hors ligne — le nettoyage IA reste désactivé (aucun appel cloud). Choisissez un modèle en ligne dans Models pour nettoyer les transcriptions."),
+    ("Offline — cleanup off", "Hors ligne — nettoyage désactivé"),
+    ("Cleanup on", "Nettoyage activé"),
 ];
 
 #[rustfmt::skip]
@@ -136,6 +151,11 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Download (~34 MB)", "Скачать (~34 МБ)"),
     ("Model files", "Файлы модели"),
     ("Offline TinyASR applies \"sounds like\" fixes after transliteration; AI Cleanup is off offline", "Офлайн TinyASR применяет исправления по звучанию после транслитерации; очистка ИИ отключена офлайн"),
+    ("Tidy transcripts is on, but no provider is selected yet", "Очистка текста включена, но провайдер ещё не выбран"),
+    ("No provider selected", "Провайдер не выбран"),
+    ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Офлайн-режим — очистка ИИ остаётся выключенной (без обращений к облаку). Выберите онлайн-модель в Models, чтобы приводить текст в порядок."),
+    ("Offline — cleanup off", "Офлайн — очистка выкл."),
+    ("Cleanup on", "Очистка вкл."),
 ];
 
 #[rustfmt::skip]
@@ -170,6 +190,11 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Download (~34 MB)", "Letöltés (~34 MB)"),
     ("Model files", "Modellfájlok"),
     ("Offline TinyASR applies \"sounds like\" fixes after transliteration; AI Cleanup is off offline", "Az offline TinyASR a átírás után hangzásbeli javításokat alkalmaz; az AI-tisztítás offline ki van kapcsolva"),
+    ("Tidy transcripts is on, but no provider is selected yet", "Az átiratok rendezése be van kapcsolva, de még nincs szolgáltató kiválasztva"),
+    ("No provider selected", "Nincs szolgáltató kiválasztva"),
+    ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Offline mód — az AI-tisztítás kikapcsolva marad (nincsenek felhőhívások). Válasszon online modellt a Models részben az átiratok rendezéséhez."),
+    ("Offline — cleanup off", "Offline — tisztítás ki"),
+    ("Cleanup on", "Tisztítás bekapcsolva"),
 ];
 
 #[rustfmt::skip]
@@ -204,4 +229,9 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("Download (~34 MB)", "İndir (~34 MB)"),
     ("Model files", "Model dosyaları"),
     ("Offline TinyASR applies \"sounds like\" fixes after transliteration; AI Cleanup is off offline", "Çevrimdışı TinyASR, çeviri yazımdan sonra ses benzerliği düzeltmelerini uygular; YZ temizleme çevrimdışı kapalıdır"),
+    ("Tidy transcripts is on, but no provider is selected yet", "Metinleri düzenle açık, ancak henüz bir sağlayıcı seçilmedi"),
+    ("No provider selected", "Sağlayıcı seçilmedi"),
+    ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Çevrimdışı mod — YZ temizleme kapalı kalır (bulut çağrısı yok). Metinleri düzenlemek için Models bölümünden çevrimiçi bir model seçin."),
+    ("Offline — cleanup off", "Çevrimdışı — düzenleme kapalı"),
+    ("Cleanup on", "Düzenleme açık"),
 ];

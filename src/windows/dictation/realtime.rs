@@ -13,7 +13,7 @@ use std::thread;
 use color_eyre::eyre::Result;
 
 use crate::continuation::InputActivity;
-use crate::dictation::realtime_typing::{SegmentStream, diff_typed_to_final};
+use crate::dictation::realtime_typing::{SegmentStream, StablePrefixTyper, diff_typed_to_final};
 use crate::windows::paste::{
     CaptureWindow, WindowsPaster, any_command_modifier_down, is_shell_target_now,
     send_backspaces_and_type, wait_for_typing_modifiers,
@@ -52,8 +52,36 @@ pub(super) enum RealtimeFinish {
     Corrected,
 }
 
+enum TypingState {
+    Segments(SegmentStream),
+    Snapshots(StablePrefixTyper),
+}
+
+impl TypingState {
+    fn mark_aborted(&mut self) {
+        match self {
+            Self::Segments(stream) => stream.mark_aborted(),
+            Self::Snapshots(typer) => typer.mark_aborted(),
+        }
+    }
+
+    fn is_aborted(&self) -> bool {
+        match self {
+            Self::Segments(stream) => stream.is_aborted(),
+            Self::Snapshots(typer) => typer.is_aborted(),
+        }
+    }
+
+    fn typed_text(&self) -> &str {
+        match self {
+            Self::Segments(stream) => stream.typed_text(),
+            Self::Snapshots(typer) => typer.typed_text(),
+        }
+    }
+}
+
 struct SessionInner {
-    stream: SegmentStream,
+    state: TypingState,
     finished: bool,
     target_window: CaptureWindow,
     initial_revision: u64,
@@ -103,7 +131,7 @@ impl RealtimeTypingHandle {
         let terms =
             crate::server_transcription::bounded_keyterms(crate::dictation::vocabulary::terms());
         let inner = Arc::new(Mutex::new(SessionInner {
-            stream: SegmentStream::new(terms),
+            state: TypingState::Segments(SegmentStream::new(terms)),
             finished: false,
             target_window,
             initial_revision,
@@ -143,7 +171,7 @@ impl RealtimeTypingHandle {
             return None;
         }
         let inner = Arc::new(Mutex::new(SessionInner {
-            stream: SegmentStream::new(Vec::new()),
+            state: TypingState::Snapshots(StablePrefixTyper::new()),
             finished: false,
             target_window,
             initial_revision,
@@ -171,7 +199,7 @@ impl RealtimeTypingHandle {
         crate::server_transcription::streaming::clear_realtime_sink(self.session_id);
         let mut guard = self.inner.lock().unwrap_or_else(|error| error.into_inner());
         guard.finished = true;
-        guard.stream.mark_aborted();
+        guard.state.mark_aborted();
     }
 
     pub(super) fn finish(
@@ -187,8 +215,8 @@ impl RealtimeTypingHandle {
             let mut guard = self.inner.lock().unwrap_or_else(|error| error.into_inner());
             guard.finished = true;
             (
-                guard.stream.typed_text().to_owned(),
-                guard.stream.is_aborted(),
+                guard.state.typed_text().to_owned(),
+                guard.state.is_aborted(),
                 guard.target_window,
                 guard.initial_revision,
                 guard.activity.clone(),
@@ -242,26 +270,29 @@ fn run_worker(
             continue;
         }
         let mut guard = inner.lock().unwrap_or_else(|error| error.into_inner());
-        if guard.finished || guard.stream.is_aborted() {
+        if guard.finished || guard.state.is_aborted() {
             break;
         }
-        guard.stream.push_result(seq, result);
         let target_window = guard.target_window;
         let initial_revision = guard.initial_revision;
         let activity = guard.activity.clone();
-        while let Some((delta, next_full)) = guard.stream.next_ready() {
+        let TypingState::Segments(stream) = &mut guard.state else {
+            break;
+        };
+        stream.push_result(seq, result);
+        while let Some((delta, next_full)) = stream.next_ready() {
             if !is_incremental_focus_intact(target_window, &activity, initial_revision) {
-                guard.stream.mark_aborted();
+                stream.mark_aborted();
                 break;
             }
             let ok = send_backspaces_and_type(delta.backspaces, &delta.insert, &|| {
                 is_incremental_focus_intact(target_window, &activity, initial_revision)
             });
             if !ok {
-                guard.stream.mark_aborted();
+                stream.mark_aborted();
                 break;
             }
-            guard.stream.commit_typed(next_full);
+            stream.commit_typed(next_full);
         }
     }
 }
@@ -271,32 +302,34 @@ fn run_snapshot_worker(
     rx: mpsc::Receiver<(u64, String)>,
     inner: Arc<Mutex<SessionInner>>,
 ) {
-    while let Ok((sess, next_full)) = rx.recv() {
+    while let Ok((sess, snapshot)) = rx.recv() {
         if sess != session_id {
             continue;
         }
         let mut guard = inner.lock().unwrap_or_else(|error| error.into_inner());
-        if guard.finished || guard.stream.is_aborted() {
+        if guard.finished || guard.state.is_aborted() {
             break;
-        }
-        let delta = diff_typed_to_final(guard.stream.typed_text(), &next_full);
-        if delta.backspaces == 0 && delta.insert.is_empty() {
-            continue;
         }
         let target_window = guard.target_window;
         let initial_revision = guard.initial_revision;
         let activity = guard.activity.clone();
+        let TypingState::Snapshots(typer) = &mut guard.state else {
+            break;
+        };
+        let Some((delta, next_full)) = typer.push_snapshot(&snapshot) else {
+            continue;
+        };
         if !is_incremental_focus_intact(target_window, &activity, initial_revision) {
-            guard.stream.mark_aborted();
+            typer.mark_aborted();
             break;
         }
         let ok = send_backspaces_and_type(delta.backspaces, &delta.insert, &|| {
             is_incremental_focus_intact(target_window, &activity, initial_revision)
         });
         if !ok {
-            guard.stream.mark_aborted();
+            typer.mark_aborted();
             break;
         }
-        guard.stream.commit_typed(next_full);
+        typer.commit_typed(next_full);
     }
 }

@@ -950,13 +950,34 @@ struct PolishResponse {
     usage_metadata: Option<GeminiUsageMetadata>,
 }
 
+/// Single source of truth for whether post-dictation AI Cleanup will run for
+/// the next dictation given the current toggle, cleanup provider, and active
+/// dictation provider.
+pub(crate) fn cleanup_will_run(
+    cleanup_enabled: bool,
+    cleanup_provider: CleanupProvider,
+    dictation_provider: DictationProvider,
+) -> bool {
+    cleanup_enabled
+        && cleanup_provider != CleanupProvider::Off
+        && dictation_provider != DictationProvider::Offline
+}
+
 /// Optionally polish the finished transcript using the selected AI Cleanup
 /// provider (Off / Gemini / Groq / Custom). Always fails open to raw text and
 /// returns the cleanup status record alongside raw + final text.
 ///
 /// Offline mode NEVER runs AI Cleanup or cloud transliteration.
 pub(crate) fn maybe_polish_with_status(raw: String) -> PolishOutcome {
-    if dictation_provider() == DictationProvider::Offline {
+    let settings = current_settings();
+    let active_dictation = dictation_provider();
+    if active_dictation == DictationProvider::Offline
+        && !cleanup_will_run(
+            settings.cleanup_enabled,
+            settings.cleanup_provider,
+            active_dictation,
+        )
+    {
         let outcome = PolishOutcome {
             text: raw.clone(),
             raw,
@@ -975,7 +996,6 @@ pub(crate) fn maybe_polish_with_status(raw: String) -> PolishOutcome {
         record_last_cleanup(&outcome.record);
         return outcome;
     }
-    let settings = current_settings();
     let creds = load_credentials();
     let outcome = maybe_polish_detailed(&settings, &creds, raw);
     record_last_cleanup(&outcome.record);

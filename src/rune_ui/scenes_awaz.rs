@@ -199,13 +199,24 @@ pub(super) fn history_offline(ui: &mut Ui) {
 pub(super) fn cleanup(ui: &mut Ui) {
     base_awaz_ui(ui);
     ui.pane = Pane::AiCleanup;
+    ui.settings
+        .set_dictation_provider(DictationProvider::GeminiLive);
     ui.settings.server.cleanup_enabled = true;
     ui.settings.server.cleanup_provider = CleanupProvider::Gemini;
+    for entry in &mut ui.history.entries {
+        entry.cleanup = None;
+    }
     ui.server.gemini_api_key = rune::TextEdit::new("AIza_masked_fixture");
     // Unedited: the editor shows the smart default prompt (1.4.8 §2).
     ui.settings.server.cleanup_prompt = None;
     ui.server.cleanup_prompt =
         rune::TextEdit::new(crate::custom_transcription::CLEANUP_SYSTEM_PROMPT);
+}
+
+pub(super) fn cleanup_offline(ui: &mut Ui) {
+    cleanup(ui);
+    ui.settings
+        .set_dictation_provider(DictationProvider::Offline);
 }
 
 pub(super) fn history(ui: &mut Ui) {

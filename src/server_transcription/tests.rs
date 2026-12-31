@@ -551,6 +551,132 @@ fn build_cleanup_prompt_preserves_edited_base_and_appends_vocab_and_hinglish_rul
 }
 
 #[test]
+fn cleanup_will_run_covers_full_toggle_provider_and_dictation_matrix() {
+    let cases = [
+        (
+            false,
+            CleanupProvider::Off,
+            DictationProvider::Offline,
+            false,
+        ),
+        (
+            false,
+            CleanupProvider::Off,
+            DictationProvider::Server,
+            false,
+        ),
+        (
+            false,
+            CleanupProvider::Gemini,
+            DictationProvider::Offline,
+            false,
+        ),
+        (
+            false,
+            CleanupProvider::Gemini,
+            DictationProvider::Server,
+            false,
+        ),
+        (
+            true,
+            CleanupProvider::Off,
+            DictationProvider::Offline,
+            false,
+        ),
+        (true, CleanupProvider::Off, DictationProvider::Server, false),
+        (
+            true,
+            CleanupProvider::Gemini,
+            DictationProvider::Offline,
+            false,
+        ),
+        (
+            true,
+            CleanupProvider::Gemini,
+            DictationProvider::Server,
+            true,
+        ),
+    ];
+    for (enabled, cleanup, dictation, expected) in cases {
+        assert_eq!(
+            cleanup_will_run(enabled, cleanup, dictation),
+            expected,
+            "enabled={enabled}, cleanup={cleanup:?}, dictation={dictation:?}"
+        );
+    }
+}
+
+#[test]
+fn maybe_polish_detailed_records_cleaned_when_enabled_and_off_otherwise() {
+    let creds = ServerCredentials::default();
+
+    // Enabled + Gemini invokes the provider and records Cleaned.
+    let enabled = ServerSettings {
+        cleanup_enabled: true,
+        cleanup_provider: CleanupProvider::Gemini,
+        ..ServerSettings::default()
+    };
+    let mut called = 0usize;
+    let cleaned = maybe_polish_detailed_with(
+        &enabled,
+        &creds,
+        "hello world".to_owned(),
+        &[],
+        |provider, text, _| {
+            called += 1;
+            assert_eq!(provider, CleanupProvider::Gemini);
+            assert_eq!(text, "hello world");
+            Ok("Hello world.".to_owned())
+        },
+    );
+    assert_eq!(called, 1);
+    assert_eq!(cleaned.text, "Hello world.");
+    assert_eq!(
+        cleaned.record.kind,
+        crate::history::CleanupOutcomeKind::Cleaned
+    );
+    assert_eq!(cleaned.record.provider.as_deref(), Some("Gemini"));
+
+    // Disabled + Gemini skips the provider and records Off.
+    let disabled = ServerSettings {
+        cleanup_enabled: false,
+        cleanup_provider: CleanupProvider::Gemini,
+        ..ServerSettings::default()
+    };
+    let off_disabled = maybe_polish_detailed_with(
+        &disabled,
+        &creds,
+        "hello world".to_owned(),
+        &[],
+        |_, _, _| panic!("disabled cleanup must not call provider for Roman text"),
+    );
+    assert_eq!(off_disabled.text, "hello world");
+    assert_eq!(
+        off_disabled.record.kind,
+        crate::history::CleanupOutcomeKind::Off
+    );
+
+    // Enabled + provider Off skips the provider and records Off.
+    let provider_off = ServerSettings {
+        cleanup_enabled: true,
+        cleanup_provider: CleanupProvider::Off,
+        ..ServerSettings::default()
+    };
+    let off_provider = maybe_polish_detailed_with(
+        &provider_off,
+        &creds,
+        "hello world".to_owned(),
+        &[],
+        |_, _, _| panic!("provider Off must not call provider for Roman text"),
+    );
+    assert_eq!(off_provider.text, "hello world");
+    assert_eq!(
+        off_provider.record.kind,
+        crate::history::CleanupOutcomeKind::Off
+    );
+}
+
+#[test]
 fn devanagari_transliteration_runs_independently_of_cleanup_toggle() {
     let vocab = vec!["Basant Kumar".to_owned()];
 

@@ -119,7 +119,15 @@ impl TranscriptAccumulator {
             return String::new();
         }
         let roman = to_roman_hinglish(&raw);
-        crate::dictation::vocabulary::apply_sounds_like_text(&roman)
+        let with_sounds_like = crate::dictation::vocabulary::apply_sounds_like_text(&roman);
+        let vocab_terms = if crate::dictation::vocabulary::boost()
+            == crate::dictation::vocabulary::VocabularyBoost::Off
+        {
+            Vec::new()
+        } else {
+            crate::dictation::vocabulary::terms()
+        };
+        super::local_cleanup::clean(&with_sounds_like, &vocab_terms)
     }
 }
 

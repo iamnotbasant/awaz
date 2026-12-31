@@ -8,6 +8,7 @@
 
 pub(crate) mod download;
 pub(crate) mod engine;
+pub(crate) mod local_cleanup;
 pub(crate) mod transliterate;
 
 /// Label written into History and shown on the Models card for Offline mode.

@@ -1259,6 +1259,7 @@ pub(super) const SCENES: &[Scene] = &[
     ("awaz-models", scenes_awaz::models),
     ("awaz-models-offline", scenes_awaz::models_offline),
     ("awaz-cleanup", scenes_awaz::cleanup),
+    ("awaz-cleanup-offline", scenes_awaz::cleanup_offline),
     ("awaz-history", scenes_awaz::history),
     ("awaz-history-offline", scenes_awaz::history_offline),
     ("awaz-history-export", scenes_awaz::history_export),

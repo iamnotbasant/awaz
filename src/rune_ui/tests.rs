@@ -1133,9 +1133,38 @@ fn gemini_cleaned_suppresses_pills_while_other_providers_off_and_failed_render()
         settle(rt);
     };
 
-    // 1. AI Cleanup pane: latest entry (#103) is Cleaned by Gemini -> row shows, badge & pill text suppressed.
+    // 1. AI Cleanup pane: awaz-cleanup starts online + ON + Gemini with no stale record -> waiting/on state.
     let mut rt = runtime("awaz-cleanup", true, PANE_SIZE);
     assert!(rt.find("ai-cleanup-status-row").is_some());
+    assert!(rt.find("ai-cleanup-status-badge").is_some());
+    assert!(
+        texts_under(&rt, "ai-cleanup-status-badge")
+            .iter()
+            .any(|t| t == "Cleanup on"),
+        "awaz-cleanup must render 'Cleanup on' pill: {:?}",
+        texts(&rt)
+    );
+    assert!(
+        texts_under(&rt, "ai-cleanup-status-row")
+            .iter()
+            .any(|t| t == "Provider: Gemini · Waiting for next dictation"),
+        "awaz-cleanup must render waiting description: {:?}",
+        texts(&rt)
+    );
+
+    // Cleaned by Gemini -> row shows, badge & pill text suppressed.
+    set_latest_cleanup(
+        &mut rt,
+        CleanupRecord {
+            kind: CleanupOutcomeKind::Cleaned,
+            provider: Some("Gemini".into()),
+            error: None,
+            duration_ms: Some(1_200),
+            word_changes: Some(3),
+            prompt_label: None,
+            prompt_text: None,
+        },
+    );
     assert!(
         rt.find("ai-cleanup-status-badge").is_none(),
         "Gemini cleaned must suppress ai-cleanup-status-badge"
@@ -1166,7 +1195,7 @@ fn gemini_cleaned_suppresses_pills_while_other_providers_off_and_failed_render()
             .any(|t| t == "Cleaned with Groq")
     );
 
-    // Cleanup off -> tag renders.
+    // Stale Cleanup off record while toggle is ON + Gemini + online -> Cleanup on pill (never Cleanup off).
     set_latest_cleanup(
         &mut rt,
         CleanupRecord {
@@ -1183,7 +1212,7 @@ fn gemini_cleaned_suppresses_pills_while_other_providers_off_and_failed_render()
     assert!(
         texts_under(&rt, "ai-cleanup-status-badge")
             .iter()
-            .any(|t| t == "Cleanup off")
+            .any(|t| t == "Cleanup on")
     );
 
     // Cleanup failed (even when provider is Gemini) -> failed tag renders.
@@ -1206,8 +1235,27 @@ fn gemini_cleaned_suppresses_pills_while_other_providers_off_and_failed_render()
             .any(|t| t == "Cleanup failed — raw text shown")
     );
 
-    // 2. General pane status row: Gemini cleaned suppresses general-ai-cleanup-badge; Groq/Off/Failed render.
-    let mut rt = runtime("awaz-floating-mic", true, GOLDEN_SIZE);
+    // Offline scene: offline wins and shows the neutral offline tag.
+    let rt_offline = runtime("awaz-cleanup-offline", true, PANE_SIZE);
+    assert!(rt_offline.find("ai-cleanup-status-badge").is_some());
+    assert!(
+        texts_under(&rt_offline, "ai-cleanup-status-badge")
+            .iter()
+            .any(|t| t == "Offline — cleanup off"),
+        "awaz-cleanup-offline must render offline badge: {:?}",
+        texts(&rt_offline)
+    );
+    assert!(
+        texts_under(&rt_offline, "ai-cleanup-status-row")
+            .iter()
+            .any(|t| t.contains("Offline mode — AI Cleanup stays off")),
+        "awaz-cleanup-offline must render offline description: {:?}",
+        texts(&rt_offline)
+    );
+
+    // 2. General pane status row: with cleanup enabled + Gemini (awaz-storage), Gemini cleaned
+    // suppresses general-ai-cleanup-badge; Groq/Failed render.
+    let mut rt = runtime("awaz-storage", true, GOLDEN_SIZE);
     assert!(rt.find("general-ai-cleanup").is_some());
     assert!(
         rt.find("general-ai-cleanup-badge").is_none(),

@@ -1,12 +1,23 @@
-//! Incremental real-time typing state for streaming Server-mode dictations.
+//! Incremental real-time typing state for streaming dictations.
 //!
-//! Sealed pause segments arrive from background Sarvam calls in arbitrary
-//! order. [`SegmentStream`] buffers out-of-order arrivals, emits sequential
-//! [`TextEditDelta`] edits in seal order using the same chunk-join rules as the
-//! final transcript, and [`diff_typed_to_final`] computes the minimal safe
-//! backspace + retype edit once AI Cleanup produces the final text.
+//! Live typing during recording is strictly **append-only**: once text is on
+//! screen it is never deleted or rewritten until the single final correction
+//! computed by [`diff_typed_to_final`] at finish.
+//!
+//! - [`SegmentStream`] buffers out-of-order Sarvam pause segments, tracks the
+//!   logical chunk-joined transcript separately from the screen text so chunk
+//!   seams never trigger live backspaces or duplicate words, and emits ordered
+//!   append-only [`TextEditDelta`] updates in seal order.
+//! - [`StablePrefixTyper`] consumes cumulative offline snapshots (e.g. TinyASR)
+//!   and only appends words that survived one revision unchanged and sit behind
+//!   a [`LIVE_HOLDBACK_WORDS`] tail holdback.
 
 use std::collections::BTreeMap;
+
+/// Trailing words kept untyped during live cumulative-snapshot typing so
+/// revisions inside the active tail (ASR updates or local cleanup) settle
+/// before appearing on screen.
+pub(crate) const LIVE_HOLDBACK_WORDS: usize = 3;
 
 /// An incremental or final edit to apply to the focused app: send
 /// `backspaces` Backspace presses, then type `insert`.
@@ -62,11 +73,117 @@ fn safe_common_prefix_bytes(a: &str, b: &str) -> usize {
     }
 }
 
+/// Returns the byte length of the prefix of `s` leaving the last
+/// `holdback_words` whitespace-delimited words untyped, trimmed of trailing
+/// whitespace so successive appends carry their own leading separator without
+/// leaving a dangling or doubled space.
+fn holdback_prefix_bytes(s: &str, holdback_words: usize) -> usize {
+    if holdback_words == 0 {
+        return s.trim_end().len();
+    }
+    let mut word_starts: Vec<usize> = Vec::new();
+    let mut in_word = false;
+    for (idx, ch) in s.char_indices() {
+        if ch.is_whitespace() {
+            in_word = false;
+        } else if !in_word {
+            word_starts.push(idx);
+            in_word = true;
+        }
+    }
+    if word_starts.len() <= holdback_words {
+        return 0;
+    }
+    let cutoff = word_starts[word_starts.len() - holdback_words];
+    s[..cutoff].trim_end().len()
+}
+
+/// Append-only live typer for cumulative offline snapshots (TinyASR + local
+/// cleanup).
+///
+/// A snapshot prefix is eligible to type only when it both:
+/// 1. lies within the safe word-boundary common prefix of the previous and
+///    current snapshots (survived one revision unchanged), and
+/// 2. leaves the last [`LIVE_HOLDBACK_WORDS`] words untyped.
+///
+/// Typed text is trimmed of trailing whitespace so the next append supplies its
+/// own leading space or attaches punctuation cleanly without doubled/dangling
+/// spaces.
+pub(crate) struct StablePrefixTyper {
+    typed_text: String,
+    prev_snapshot: Option<String>,
+    aborted: bool,
+}
+
+impl StablePrefixTyper {
+    pub(crate) fn new() -> Self {
+        Self {
+            typed_text: String::new(),
+            prev_snapshot: None,
+            aborted: false,
+        }
+    }
+
+    /// Consumes a cumulative snapshot and returns an append-only delta
+    /// (`backspaces == 0`) plus the updated full `typed_text` to commit via
+    /// [`Self::commit_typed`] after OS typing succeeds, or `None` when nothing
+    /// new is stable yet.
+    pub(crate) fn push_snapshot(&mut self, snapshot: &str) -> Option<(TextEditDelta, String)> {
+        if self.aborted {
+            return None;
+        }
+        let Some(prev) = self.prev_snapshot.replace(snapshot.to_owned()) else {
+            return None;
+        };
+        let common_bytes = safe_common_prefix_bytes(&prev, snapshot);
+        let holdback_bytes = holdback_prefix_bytes(snapshot, LIVE_HOLDBACK_WORDS);
+        let stable = snapshot[..common_bytes.min(holdback_bytes)].trim_end();
+        // Never backspace during live typing. If already-typed text was revised
+        // (rare because typed words survived one revision and stayed outside the
+        // holdback window), pause this round without deleting or duplicating;
+        // later snapshots may realign, and finish() fixes any residue once.
+        let remainder = stable.strip_prefix(&self.typed_text)?;
+        if remainder.is_empty() {
+            return None;
+        }
+        Some((
+            TextEditDelta {
+                backspaces: 0,
+                insert: remainder.to_owned(),
+            },
+            stable.to_owned(),
+        ))
+    }
+
+    pub(crate) fn commit_typed(&mut self, next_full: String) {
+        self.typed_text = next_full;
+    }
+
+    pub(crate) fn mark_aborted(&mut self) {
+        self.aborted = true;
+    }
+
+    pub(crate) fn is_aborted(&self) -> bool {
+        self.aborted
+    }
+
+    pub(crate) fn typed_text(&self) -> &str {
+        &self.typed_text
+    }
+}
+
 /// Buffers out-of-order segment transcripts for one capture and emits ordered
-/// [`TextEditDelta`] updates as contiguous segments become available.
+/// append-only [`TextEditDelta`] updates as contiguous segments become
+/// available.
+///
+/// Tracks the logical chunk-joined transcript separately from the exact text
+/// typed on screen so a join revision (such as stripping a dangling period at a
+/// seam) never sends live backspaces or duplicates words on later segments.
 pub(crate) struct SegmentStream {
     next_seq: usize,
     pending: BTreeMap<usize, Result<String, String>>,
+    logical_text: String,
+    pending_logical: Option<String>,
     typed_text: String,
     aborted: bool,
     terms: Vec<String>,
@@ -77,6 +194,8 @@ impl SegmentStream {
         Self {
             next_seq: 0,
             pending: BTreeMap::new(),
+            logical_text: String::new(),
+            pending_logical: None,
             typed_text: String::new(),
             aborted: false,
             terms,
@@ -89,43 +208,58 @@ impl SegmentStream {
         }
     }
 
-    /// Returns the next contiguous delta ready to type, along with the full
-    /// `typed_text` value to pass to [`Self::commit_typed`] once the OS key
-    /// events actually succeeded.
+    /// Returns the next contiguous append-only delta (`backspaces == 0`) ready
+    /// to type, along with the updated full screen `typed_text` value to pass
+    /// to [`Self::commit_typed`] once the OS key events actually succeeded.
     pub(crate) fn next_ready(&mut self) -> Option<(TextEditDelta, String)> {
         while !self.aborted {
             let item = self.pending.remove(&self.next_seq)?;
             self.next_seq += 1;
             let Ok(piece) = item else {
-                self.aborted = true;
-                self.pending.clear();
+                self.mark_aborted();
                 return None;
             };
             let trimmed = piece.trim();
             if trimmed.is_empty() {
                 continue;
             }
-            let next_full = if self.typed_text.is_empty() {
+            let next_logical = if self.logical_text.is_empty() {
                 trimmed.to_owned()
             } else {
                 crate::transcription::engine::join_chunk_transcripts(
-                    &[self.typed_text.clone(), trimmed.to_owned()],
+                    &[self.logical_text.clone(), trimmed.to_owned()],
                     &self.terms,
                 )
             };
-            let delta = diff_typed_to_final(&self.typed_text, &next_full);
-            return Some((delta, next_full));
+            // Diff against `logical_text` (not screen `typed_text`) to extract
+            // only this segment's new contribution after any seam rewrite.
+            let diff = diff_typed_to_final(&self.logical_text, &next_logical);
+            if diff.insert.is_empty() {
+                self.logical_text = next_logical;
+                continue;
+            }
+            let delta = TextEditDelta {
+                backspaces: 0,
+                insert: diff.insert,
+            };
+            let next_typed = format!("{}{}", self.typed_text, delta.insert);
+            self.pending_logical = Some(next_logical);
+            return Some((delta, next_typed));
         }
         None
     }
 
-    pub(crate) fn commit_typed(&mut self, next_full: String) {
-        self.typed_text = next_full;
+    pub(crate) fn commit_typed(&mut self, next_typed: String) {
+        self.typed_text = next_typed;
+        if let Some(logical) = self.pending_logical.take() {
+            self.logical_text = logical;
+        }
     }
 
     pub(crate) fn mark_aborted(&mut self) {
         self.aborted = true;
         self.pending.clear();
+        self.pending_logical = None;
     }
 
     pub(crate) fn is_aborted(&self) -> bool {
@@ -140,6 +274,15 @@ impl SegmentStream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn apply_delta(screen: &mut String, delta: &TextEditDelta) {
+        let mut chars: Vec<char> = screen.chars().collect();
+        let keep = chars.len().saturating_sub(delta.backspaces);
+        chars.truncate(keep);
+        screen.clear();
+        screen.extend(chars);
+        screen.push_str(&delta.insert);
+    }
 
     #[test]
     fn diff_reuses_common_word_prefix_and_handles_appends() {
@@ -229,5 +372,233 @@ mod tests {
         assert!(stream.next_ready().is_none());
         assert!(stream.is_aborted());
         assert_eq!(stream.typed_text(), "First part.");
+    }
+
+    #[test]
+    fn segment_stream_join_revision_is_append_only_and_tracks_screen_text() {
+        let mut stream = SegmentStream::new(Vec::new());
+        let mut screen = String::new();
+
+        // Segment 0 ends with a dangling period that joining with segment 1 strips.
+        stream.push_result(0, Ok("we should do.".into()));
+        let (d0, t0) = stream.next_ready().expect("seg 0");
+        assert_eq!(d0.backspaces, 0);
+        assert_eq!(d0.insert, "we should do.");
+        apply_delta(&mut screen, &d0);
+        stream.commit_typed(t0);
+
+        stream.push_result(1, Ok("Onboarding audits.".into()));
+        let (d1, t1) = stream.next_ready().expect("seg 1");
+        assert_eq!(d1.backspaces, 0);
+        assert_eq!(d1.insert, " onboarding audits.");
+        apply_delta(&mut screen, &d1);
+        stream.commit_typed(t1);
+        assert_eq!(screen, "we should do. onboarding audits.");
+        assert_eq!(stream.typed_text(), screen);
+
+        // Segment 2 must join against logical text and never duplicate segment 1.
+        stream.push_result(2, Ok("And review.".into()));
+        let (d2, t2) = stream.next_ready().expect("seg 2");
+        assert_eq!(d2.backspaces, 0);
+        assert_eq!(d2.insert, " And review.");
+        apply_delta(&mut screen, &d2);
+        stream.commit_typed(t2);
+        assert_eq!(screen, "we should do. onboarding audits. And review.");
+        assert_eq!(stream.typed_text(), screen);
+
+        // Final correction fixes the retained dangling period once.
+        let final_text = "we should do onboarding audits. And review.";
+        let final_delta = diff_typed_to_final(stream.typed_text(), final_text);
+        apply_delta(&mut screen, &final_delta);
+        assert_eq!(screen, final_text);
+    }
+
+    #[test]
+    fn stable_prefix_enforces_holdback_and_one_revision_survival() {
+        let mut typer = StablePrefixTyper::new();
+
+        // First snapshot >3 words only primes `prev_snapshot`.
+        assert!(typer.push_snapshot("one two three four").is_none());
+        assert_eq!(typer.typed_text(), "");
+
+        // Same snapshot a second time: first word survived and sits >3 words behind tail.
+        let (d1, t1) = typer
+            .push_snapshot("one two three four")
+            .expect("first stable word");
+        assert_eq!(d1.backspaces, 0);
+        assert_eq!(d1.insert, "one");
+        assert_eq!(t1, "one");
+        assert!(!t1.ends_with(' '));
+        typer.commit_typed(t1);
+
+        // Repeating the identical snapshot emits nothing.
+        assert!(typer.push_snapshot("one two three four").is_none());
+
+        // Short snapshots (<= LIVE_HOLDBACK_WORDS) never type anything.
+        let mut short = StablePrefixTyper::new();
+        assert!(short.push_snapshot("one").is_none());
+        assert!(short.push_snapshot("one two").is_none());
+        assert!(short.push_snapshot("one two three").is_none());
+        assert!(short.push_snapshot("one two three").is_none());
+        assert_eq!(short.typed_text(), "");
+    }
+
+    #[test]
+    fn stable_prefix_absorbs_revising_shrinking_and_regrowing_partials() {
+        let mut typer = StablePrefixTyper::new();
+        let mut screen = String::new();
+        let snapshots = [
+            "aaj subah hum",
+            "aaj subah hum park",
+            "aaj subah hum park ga",
+            "aaj subah hum park gaye aur",
+            "aaj subah hum park gaye",
+            "aaj subah hum park gaye aur chai",
+            "aaj subah hum park gaye aur chai piya",
+            "aaj subah hum park gaye aur chai piya tha",
+        ];
+
+        for snap in snapshots {
+            if let Some((delta, next_full)) = typer.push_snapshot(snap) {
+                assert_eq!(delta.backspaces, 0);
+                assert!(next_full.starts_with(typer.typed_text()));
+                assert!(!next_full.ends_with(' '));
+                apply_delta(&mut screen, &delta);
+                typer.commit_typed(next_full);
+                assert_eq!(typer.typed_text(), screen);
+            }
+        }
+
+        let last = snapshots[snapshots.len() - 1];
+        assert!(!typer.typed_text().is_empty());
+        assert!(last.starts_with(typer.typed_text()));
+        assert_eq!(typer.typed_text(), "aaj subah hum park gaye aur");
+
+        let final_text = "Aaj subah hum park gaye aur chai piya tha.";
+        let final_delta = diff_typed_to_final(typer.typed_text(), final_text);
+        apply_delta(&mut screen, &final_delta);
+        assert_eq!(screen, final_text);
+    }
+
+    #[test]
+    fn stable_prefix_absorbs_local_cleanup_revisions_in_holdback() {
+        // Simulates change 2 (offline local cleanup) revising capitalization,
+        // vocabulary casing, and number words inside the held-back tail.
+        let mut typer = StablePrefixTyper::new();
+        let mut screen = String::new();
+        let snapshots = [
+            "mera naam basant",
+            "Mera naam Basant Kumar hai aur",
+            "Mera naam Basant Kumar hai aur mujhe",
+            "Mera naam Basant Kumar hai aur mujhe teen sau",
+            "Mera naam Basant Kumar hai aur mujhe 300 rupaye",
+            "Mera naam Basant Kumar hai aur mujhe 300 rupaye chahiye aaj",
+            "Mera naam Basant Kumar hai aur mujhe 300 rupaye chahiye aaj hi",
+        ];
+
+        for snap in snapshots {
+            if let Some((delta, next_full)) = typer.push_snapshot(snap) {
+                assert_eq!(delta.backspaces, 0);
+                apply_delta(&mut screen, &delta);
+                typer.commit_typed(next_full);
+                assert_eq!(typer.typed_text(), screen);
+                assert!(snap.starts_with(typer.typed_text()));
+            }
+        }
+
+        assert_eq!(
+            typer.typed_text(),
+            "Mera naam Basant Kumar hai aur mujhe 300 rupaye"
+        );
+        let final_text = "Mera naam Basant Kumar hai aur mujhe 300 rupaye chahiye aaj hi.";
+        let final_delta = diff_typed_to_final(typer.typed_text(), final_text);
+        apply_delta(&mut screen, &final_delta);
+        assert_eq!(screen, final_text);
+    }
+
+    #[test]
+    fn stable_prefix_stalls_without_backspaces_on_divergence_and_can_realign() {
+        let mut typer = StablePrefixTyper::new();
+        let mut screen = String::new();
+
+        assert!(typer.push_snapshot("mera naam basant hai yaar").is_none());
+        let (d0, t0) = typer
+            .push_snapshot("mera naam basant hai yaar")
+            .expect("initial stable prefix");
+        assert_eq!(d0.backspaces, 0);
+        assert_eq!(d0.insert, "mera naam");
+        apply_delta(&mut screen, &d0);
+        typer.commit_typed(t0);
+
+        // Already-typed text is revised ("mera" -> "Mera"): never backspace or duplicate.
+        assert!(
+            typer
+                .push_snapshot("Mera naam Basant hai yaar aaj")
+                .is_none()
+        );
+        assert!(
+            typer
+                .push_snapshot("Mera naam Basant hai yaar aaj kal")
+                .is_none()
+        );
+        assert_eq!(screen, "mera naam");
+        assert_eq!(typer.typed_text(), "mera naam");
+
+        // If later snapshots realign to the typed prefix, appending resumes cleanly.
+        assert!(
+            typer
+                .push_snapshot("mera naam basant hai yaar aaj")
+                .is_none()
+        );
+        let (d1, t1) = typer
+            .push_snapshot("mera naam basant hai yaar aaj")
+            .expect("realigned append");
+        assert_eq!(d1.backspaces, 0);
+        assert_eq!(d1.insert, " basant");
+        apply_delta(&mut screen, &d1);
+        typer.commit_typed(t1);
+        assert_eq!(screen, "mera naam basant");
+
+        // Aborted typer emits nothing further.
+        typer.mark_aborted();
+        assert!(typer.is_aborted());
+        assert!(
+            typer
+                .push_snapshot("mera naam basant hai yaar aaj kal")
+                .is_none()
+        );
+        assert!(
+            typer
+                .push_snapshot("mera naam basant hai yaar aaj kal")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn stable_prefix_handles_punctuation_and_unicode_without_splitting() {
+        let mut typer = StablePrefixTyper::new();
+        assert!(typer.push_snapshot("one two three four five").is_none());
+        let (d0, t0) = typer.push_snapshot("one two three four five").unwrap();
+        assert_eq!(d0.insert, "one two");
+        typer.commit_typed(t0);
+
+        // Comma added right after the last typed word attaches with no dangling space.
+        assert!(typer.push_snapshot("one two, three four five").is_none());
+        let (d1, t1) = typer.push_snapshot("one two, three four five six").unwrap();
+        assert_eq!(d1.backspaces, 0);
+        assert_eq!(d1.insert, ", three");
+        typer.commit_typed(t1);
+        assert_eq!(typer.typed_text(), "one two, three");
+
+        // Devanagari combining cluster stays intact at word boundaries.
+        let mut hi = StablePrefixTyper::new();
+        assert!(hi.push_snapshot("किताब अच्छी है और वह").is_none());
+        let (hd0, ht0) = hi.push_snapshot("किताब अच्छी है और वह").unwrap();
+        assert_eq!(hd0.backspaces, 0);
+        assert_eq!(hd0.insert, "किताब अच्छी");
+        hi.commit_typed(ht0);
+        // Partial syllable change inside the word does not split it.
+        assert!(hi.push_snapshot("किताब अच्छा है और वह").is_none());
+        assert_eq!(hi.typed_text(), "किताब अच्छी");
     }
 }
