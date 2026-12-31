@@ -34,6 +34,11 @@ fn is_source_ext(path: &str) -> bool {
 }
 
 fn is_skipped(path: &str) -> bool {
+    // Vendored upstream TinyASR source (crates/tinyasr/NOTICE): file-size
+    // rules apply to Awaz code, not to the vendored crate.
+    if path.starts_with("crates/tinyasr/") {
+        return true;
+    }
     if path.ends_with(".d.ts") || path.ends_with("_generated.rs") {
         return true;
     }
