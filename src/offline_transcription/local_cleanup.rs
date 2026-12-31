@@ -631,6 +631,10 @@ mod tests {
             "Premiere Pro mein video editing ki"
         );
         assert_eq!(
+            clean("ophlain mode mein taimlain slo thi", &[]),
+            "Offline mode mein timeline slow thi"
+        );
+        assert_eq!(
             clean(
                 "mobail intarnet kampyutar softveyar apdet daunlod aplod skrin kibord maus",
                 &[]

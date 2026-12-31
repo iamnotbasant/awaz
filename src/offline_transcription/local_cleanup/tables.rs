@@ -30,6 +30,9 @@ pub(super) const WORD_FIXES: &[(&str, &str)] = &[
     ("mainne", "maine"),
     ("shuroo", "shuru"),
     ("pahle", "pehle"),
+    // Devanagari forms (ऑफलाइन / स्लो) transliterate to these.
+    ("ophlain", "offline"),
+    ("slo", "slow"),
     ("vala", "wala"),
     ("vali", "wali"),
     ("vale", "wale"),
