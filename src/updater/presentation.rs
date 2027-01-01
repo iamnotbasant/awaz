@@ -65,6 +65,7 @@ const fn held_by_meeting(status: &DesktopUpdateStatus) -> bool {
         | DesktopUpdateStatus::Current
         | DesktopUpdateStatus::Failed
         | DesktopUpdateStatus::Downloading
+        | DesktopUpdateStatus::Installing
         | DesktopUpdateStatus::SourceBuild
         | DesktopUpdateStatus::PackageManager
         | DesktopUpdateStatus::PackageUpdate { .. } => false,
@@ -110,6 +111,7 @@ pub(crate) fn offer(status: &DesktopUpdateStatus) -> Option<UpdateOffer> {
         | DesktopUpdateStatus::Current
         | DesktopUpdateStatus::Failed
         | DesktopUpdateStatus::Downloading
+        | DesktopUpdateStatus::Installing
         | DesktopUpdateStatus::SourceBuild
         | DesktopUpdateStatus::PackageManager
         | DesktopUpdateStatus::PackageUpdate { .. } => None,

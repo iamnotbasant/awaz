@@ -32,13 +32,37 @@ pub(super) fn start_offline_pair(
 ) {
     let offline_session =
         crate::offline_transcription::engine::OfflineLiveSession::start(session_id);
-    let realtime_typing = if realtime_typing_enabled && offline_session.is_some() {
+    let realtime_typing = if crate::dictation::realtime_typing::live_typing_starts(
+        realtime_typing_enabled,
+        target_window.is_some(),
+    ) && offline_session.is_some()
+    {
         target_window
             .and_then(|target| RealtimeTypingHandle::start_offline(session_id, target, activity))
     } else {
         None
     };
     (offline_session, realtime_typing)
+}
+
+/// Starts the online Server-mode realtime-typing handle when enabled and both
+/// a pause-chunk session ID and target window are available.
+pub(super) fn start_server_if_enabled(
+    realtime_typing_enabled: bool,
+    session_id: Option<u64>,
+    target_window: Option<CaptureWindow>,
+    activity: InputActivity,
+) -> Option<RealtimeTypingHandle> {
+    if !crate::dictation::realtime_typing::live_typing_starts(
+        realtime_typing_enabled,
+        target_window.is_some(),
+    ) {
+        return None;
+    }
+    let (Some(session_id), Some(target_window)) = (session_id, target_window) else {
+        return None;
+    };
+    RealtimeTypingHandle::start(session_id, target_window, activity)
 }
 
 pub(super) enum RealtimeFinish {

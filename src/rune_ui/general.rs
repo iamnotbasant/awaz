@@ -963,7 +963,6 @@ pub(super) fn output(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         layer,
     ));
     rows.push(awaz::floating_mic_row(ui, p));
-    rows.push(awaz::realtime_typing_row(ui, p));
     if ui.platform.caps.terminal_paste {
         rows.push(
             icon_toggle_row(

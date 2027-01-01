@@ -156,6 +156,8 @@ impl Backend {
                 update_status: desktop.update_status,
                 update_notes: desktop.update_notes,
                 update_blocked: None,
+                update_percent: None,
+                update_error: None,
                 editing,
             },
             settings,

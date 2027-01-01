@@ -92,7 +92,7 @@ Source: "..\..\resources\windows\awaz.ico"; DestDir: "{app}\uninstall"; DestName
 Name: "{userprograms}\Awaz"; Filename: "{app}\versions\{#AppVersion}\awaz.exe"; Parameters: "app"; WorkingDir: "{%USERPROFILE|{app}}"; Comment: "Awaz managed install"
 
 [Run]
-Filename: "{app}\versions\{#AppVersion}\awaz.exe"; Parameters: "app"; Description: "Open Awaz"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\versions\{#AppVersion}\awaz.exe"; Parameters: "app"; Description: "Open Awaz"; Flags: postinstall nowait; Check: RelaunchAfterInstall
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\versions"
@@ -103,6 +103,11 @@ Type: files; Name: "{app}\current-version.partial"
 Type: files; Name: "{app}\install.json"
 
 [Code]
+function RelaunchAfterInstall(): Boolean;
+begin
+  Result := (not WizardSilent()) or (ExpandConstant('{param:RELAUNCH|0}') = '1');
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := True;

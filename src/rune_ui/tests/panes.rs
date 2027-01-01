@@ -130,6 +130,10 @@ fn settings_rows_follow_each_os() {
     assert!(!present(&windows, "learn-from-corrections"));
 
     let mut out = runtime("output", true, PANE_SIZE);
+    assert!(present(&out, "realtime-typing"));
+    assert!(out.state.settings.realtime_typing);
+    tap(&mut out, "realtime-typing");
+    assert!(!out.state.settings.realtime_typing);
     assert!(present(&out, "clean-up-what-i-say"));
     assert!(out.state.settings.clean_up_what_i_say);
     tap(&mut out, "clean-up-what-i-say");

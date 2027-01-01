@@ -4,7 +4,9 @@
 
 use rune::{El, col, row, text};
 
-use super::controls::{ButtonKind, CardRow, Paint, button, card, icon_row, section, status_dot};
+use super::controls::{
+    ButtonKind, CardRow, METRICS, Paint, button, card, icon_row, section, status_dot,
+};
 use super::host::Request;
 use super::icons::{DOWNLOAD, REFRESH, SPARKLES};
 use super::lists::{Tone, section_label, status_pill, tone_tag};
@@ -96,37 +98,58 @@ pub(super) fn available_update_info(ui: &Ui) -> Option<(String, String)> {
 pub(super) fn pane(ui: &Ui, p: Paint) -> El {
     let mut content = controls_page();
     let current_version = env!("CARGO_PKG_VERSION");
-    let status = ui
-        .view
-        .as_ref()
+    let view = ui.view.as_ref();
+    let status = view
         .map(|v| &v.update_status)
         .unwrap_or(&DesktopUpdateStatus::Current);
-    let checking = matches!(
+    let update_percent = view.and_then(|v| v.update_percent).unwrap_or(0);
+    let update_error = view.and_then(|v| v.update_error.as_deref());
+    let busy = matches!(
         status,
-        DesktopUpdateStatus::Checking | DesktopUpdateStatus::Downloading
+        DesktopUpdateStatus::Checking
+            | DesktopUpdateStatus::Downloading
+            | DesktopUpdateStatus::Installing
     ) || ui.update_asked;
+    let available_url = available_update_info(ui).map(|(_, url)| url);
 
     let (headline, badge, dot_color, primary_action) = match status {
         DesktopUpdateStatus::Available => {
-            let (new_ver, url) = available_update_info(ui)
+            let (new_ver, _) = available_update_info(ui)
                 .unwrap_or_else(|| (tr("New release").to_owned(), RELEASES_URL.to_owned()));
             let msg = tr_fill("{} available — see what's new below or download", &new_ver);
             let badge = status_pill(p, "update-available-pill", &new_ver, Tone::Success);
-            let open_dl = button(
+            let update_btn = button(
                 p,
-                "updates-download",
-                tr("Download"),
+                "updates-install",
+                tr("Update now"),
                 ButtonKind::Primary,
-                move |ui: &mut Ui, _| {
-                    if ui.live()
-                        && let Err(error) = crate::desktop::opencode_catalog::open_url(&url)
-                    {
-                        ui.error = Some(format!("{error:#}"));
-                    }
+                |ui: &mut Ui, _| {
+                    ui.send(Request::Desktop(DesktopAction::InstallUpdate));
                 },
             );
-            (msg, badge, p.success(), Some(open_dl))
+            (msg, badge, p.success(), Some(update_btn))
         }
+        DesktopUpdateStatus::Downloading => {
+            let pct_text = update_percent.to_string();
+            let badge_text = format!("{pct_text}%");
+            (
+                tr_fill("Downloading update… {}%", &pct_text),
+                tone_tag(p, "update-downloading-pill", &badge_text, Tone::Neutral),
+                p.accent(),
+                None,
+            )
+        }
+        DesktopUpdateStatus::Installing => (
+            tr("Installing update… Awaz will reopen").to_owned(),
+            tone_tag(
+                p,
+                "update-installing-pill",
+                tr("Installing…"),
+                Tone::Neutral,
+            ),
+            p.accent(),
+            None,
+        ),
         DesktopUpdateStatus::Checking => (
             tr("Checking GitHub Releases…").to_owned(),
             tone_tag(p, "update-checking-pill", tr("Checking"), Tone::Neutral),
@@ -153,11 +176,16 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
         ),
     };
 
+    let busy_label = match status {
+        DesktopUpdateStatus::Downloading => tr("Downloading…"),
+        DesktopUpdateStatus::Installing => tr("Installing…"),
+        _ => tr("Checking…"),
+    };
     let check_btn = super::controls::button_enabled(
         p,
         "updates-check-now",
-        if checking {
-            tr("Checking…")
+        if busy {
+            busy_label
         } else {
             tr("Check for updates")
         },
@@ -166,7 +194,7 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
         } else {
             ButtonKind::Primary
         },
-        !checking,
+        !busy,
         |ui: &mut Ui, _| {
             ui.update_asked = true;
             ui.send(Request::Desktop(DesktopAction::CheckForUpdates));
@@ -178,12 +206,12 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
         .gap(8.0)
         .center_y()
         .child(badge);
-    if let Some(dl_btn) = primary_action {
-        action_row = action_row.child(dl_btn);
+    if let Some(install_btn) = primary_action {
+        action_row = action_row.child(install_btn);
     }
     action_row = action_row.child(check_btn);
 
-    let status_rows: Vec<CardRow> = vec![
+    let mut status_rows: Vec<CardRow> = vec![
         icon_row(
             p,
             "updates-status-row",
@@ -198,6 +226,35 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
                 .child(action_row),
         )
         .into(),
+    ];
+    if let Some(error) = update_error {
+        status_rows.push(
+            row()
+                .key("updates-error-row")
+                .gap(8.0)
+                .items_start()
+                .px(METRICS.row_px)
+                .py(8.0)
+                .child(status_dot(p.warning()))
+                .child(
+                    text(error.to_owned())
+                        .font(p.k.ty.small)
+                        .color(p.warning())
+                        .grow(1.0)
+                        .wrap(),
+                )
+                .into(),
+        );
+    }
+    let (releases_key, releases_label, releases_url) = match available_url {
+        Some(url) => ("updates-download", tr("Download from GitHub"), url),
+        None => (
+            "updates-open-releases",
+            tr("Open releases"),
+            RELEASES_URL.to_owned(),
+        ),
+    };
+    status_rows.push(
         icon_row(
             p,
             "updates-whats-new-link",
@@ -213,6 +270,8 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
             ),
         )
         .into(),
+    );
+    status_rows.push(
         icon_row(
             p,
             "updates-releases-page",
@@ -221,12 +280,13 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
             Some("github.com/iamnotbasant/awaz/releases"),
             button(
                 p,
-                "updates-open-releases",
-                tr("Open releases"),
+                releases_key,
+                releases_label,
                 ButtonKind::Secondary,
-                |ui: &mut Ui, _| {
+                move |ui: &mut Ui, _| {
                     if ui.live()
-                        && let Err(error) = crate::desktop::opencode_catalog::open_url(RELEASES_URL)
+                        && let Err(error) =
+                            crate::desktop::opencode_catalog::open_url(&releases_url)
                     {
                         ui.error = Some(format!("{error:#}"));
                     }
@@ -234,7 +294,7 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
             ),
         )
         .into(),
-    ];
+    );
     content = content.child(section(p, "updates-status", tr("Updates"), status_rows));
 
     let releases = parse_changelog(BUNDLED_CHANGELOG);

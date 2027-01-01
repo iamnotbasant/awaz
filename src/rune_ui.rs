@@ -498,6 +498,10 @@ struct ServiceView {
     update_notes: Option<crate::desktop::host::UpdateNotes>,
     /// Why this Hex can't update itself, beside Download update (Windows).
     update_blocked: Option<&'static str>,
+    /// Download progress (0..=100) while an in-app update downloads/installs.
+    update_percent: Option<u8>,
+    /// Last error from an in-app update attempt, if any.
+    update_error: Option<String>,
     /// The service is recording or saving a shortcut.
     editing: bool,
 }

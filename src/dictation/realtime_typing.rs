@@ -14,10 +14,16 @@
 
 use std::collections::BTreeMap;
 
-/// Trailing words kept untyped during live cumulative-snapshot typing so
+/// Trailing word kept untyped during live cumulative-snapshot typing so
 /// revisions inside the active tail (ASR updates or local cleanup) settle
 /// before appearing on screen.
-pub(crate) const LIVE_HOLDBACK_WORDS: usize = 3;
+pub(crate) const LIVE_HOLDBACK_WORDS: usize = 1;
+
+/// Whether live real-time typing should start for a capture: only when the
+/// user enabled `realtime_typing` and a target window was captured.
+pub(crate) fn live_typing_starts(enabled: bool, has_target: bool) -> bool {
+    enabled && has_target
+}
 
 /// An incremental or final edit to apply to the focused app: send
 /// `backspaces` Backspace presses, then type `insert`.
@@ -104,7 +110,7 @@ fn holdback_prefix_bytes(s: &str, holdback_words: usize) -> usize {
 /// A snapshot prefix is eligible to type only when it both:
 /// 1. lies within the safe word-boundary common prefix of the previous and
 ///    current snapshots (survived one revision unchanged), and
-/// 2. leaves the last [`LIVE_HOLDBACK_WORDS`] words untyped.
+/// 2. leaves the last [`LIVE_HOLDBACK_WORDS`] word untyped.
 ///
 /// Typed text is trimmed of trailing whitespace so the next append supplies its
 /// own leading space or attaches punctuation cleanly without doubled/dangling
@@ -137,7 +143,7 @@ impl StablePrefixTyper {
         let holdback_bytes = holdback_prefix_bytes(snapshot, LIVE_HOLDBACK_WORDS);
         let stable = snapshot[..common_bytes.min(holdback_bytes)].trim_end();
         // Never backspace during live typing. If already-typed text was revised
-        // (rare because typed words survived one revision and stayed outside the
+        // (for example, local cleanup revising words that already passed the
         // holdback window), pause this round without deleting or duplicating;
         // later snapshots may realign, and finish() fixes any residue once.
         let remainder = stable.strip_prefix(&self.typed_text)?;
@@ -412,17 +418,23 @@ mod tests {
     }
 
     #[test]
+    fn live_typing_starts_requires_setting_and_target() {
+        assert!(!live_typing_starts(false, true));
+        assert!(!live_typing_starts(false, false));
+        assert!(!live_typing_starts(true, false));
+        assert!(live_typing_starts(true, true));
+    }
+
+    #[test]
     fn stable_prefix_enforces_holdback_and_one_revision_survival() {
         let mut typer = StablePrefixTyper::new();
 
-        // First snapshot >3 words only primes `prev_snapshot`.
-        assert!(typer.push_snapshot("one two three four").is_none());
+        // First snapshot >1 word only primes `prev_snapshot`.
+        assert!(typer.push_snapshot("one two").is_none());
         assert_eq!(typer.typed_text(), "");
 
-        // Same snapshot a second time: first word survived and sits >3 words behind tail.
-        let (d1, t1) = typer
-            .push_snapshot("one two three four")
-            .expect("first stable word");
+        // Same snapshot a second time: first word survived and sits behind the 1-word holdback.
+        let (d1, t1) = typer.push_snapshot("one two").expect("first stable word");
         assert_eq!(d1.backspaces, 0);
         assert_eq!(d1.insert, "one");
         assert_eq!(t1, "one");
@@ -430,15 +442,19 @@ mod tests {
         typer.commit_typed(t1);
 
         // Repeating the identical snapshot emits nothing.
-        assert!(typer.push_snapshot("one two three four").is_none());
+        assert!(typer.push_snapshot("one two").is_none());
 
         // Short snapshots (<= LIVE_HOLDBACK_WORDS) never type anything.
         let mut short = StablePrefixTyper::new();
         assert!(short.push_snapshot("one").is_none());
-        assert!(short.push_snapshot("one two").is_none());
-        assert!(short.push_snapshot("one two three").is_none());
-        assert!(short.push_snapshot("one two three").is_none());
+        assert!(short.push_snapshot("one").is_none());
         assert_eq!(short.typed_text(), "");
+
+        // A word that changed before surviving one revision is not typed.
+        let mut revised = StablePrefixTyper::new();
+        assert!(revised.push_snapshot("one two").is_none());
+        assert!(revised.push_snapshot("won two").is_none());
+        assert_eq!(revised.typed_text(), "");
     }
 
     #[test]
@@ -464,13 +480,14 @@ mod tests {
                 apply_delta(&mut screen, &delta);
                 typer.commit_typed(next_full);
                 assert_eq!(typer.typed_text(), screen);
+                assert!(snap.starts_with(typer.typed_text()));
             }
         }
 
         let last = snapshots[snapshots.len() - 1];
         assert!(!typer.typed_text().is_empty());
         assert!(last.starts_with(typer.typed_text()));
-        assert_eq!(typer.typed_text(), "aaj subah hum park gaye aur");
+        assert_eq!(typer.typed_text(), "aaj subah hum park gaye aur chai piya");
 
         let final_text = "Aaj subah hum park gaye aur chai piya tha.";
         let final_delta = diff_typed_to_final(typer.typed_text(), final_text);
@@ -480,8 +497,9 @@ mod tests {
 
     #[test]
     fn stable_prefix_absorbs_local_cleanup_revisions_in_holdback() {
-        // Simulates change 2 (offline local cleanup) revising capitalization,
-        // vocabulary casing, and number words inside the held-back tail.
+        // Simulates offline local cleanup revising capitalization, vocabulary
+        // casing, and number words while still inside the 1-word holdback or
+        // before surviving one revision.
         let mut typer = StablePrefixTyper::new();
         let mut screen = String::new();
         let snapshots = [
@@ -506,9 +524,86 @@ mod tests {
 
         assert_eq!(
             typer.typed_text(),
-            "Mera naam Basant Kumar hai aur mujhe 300 rupaye"
+            "Mera naam Basant Kumar hai aur mujhe 300 rupaye chahiye aaj"
         );
         let final_text = "Mera naam Basant Kumar hai aur mujhe 300 rupaye chahiye aaj hi.";
+        let final_delta = diff_typed_to_final(typer.typed_text(), final_text);
+        apply_delta(&mut screen, &final_delta);
+        assert_eq!(screen, final_text);
+    }
+
+    #[test]
+    fn stable_prefix_stalls_on_cleanup_revision_outside_holdback_and_finish_fixes_it() {
+        // With a 1-word holdback, "teen sau" can be typed before local cleanup
+        // turns it into "300". Live typing must stall without backspaces and
+        // the final correction must rewrite it to the cleaned final text.
+        let mut typer = StablePrefixTyper::new();
+        let mut screen = String::new();
+
+        assert!(typer.push_snapshot("mujhe teen sau rupaye").is_none());
+        let (d0, t0) = typer
+            .push_snapshot("mujhe teen sau rupaye")
+            .expect("teen sau typed before cleanup");
+        assert_eq!(d0.backspaces, 0);
+        assert_eq!(d0.insert, "mujhe teen sau");
+        apply_delta(&mut screen, &d0);
+        typer.commit_typed(t0);
+
+        // Local cleanup now rewrites the already-typed "teen sau" to "300".
+        for snap in [
+            "mujhe 300 rupaye",
+            "mujhe 300 rupaye chahiye",
+            "mujhe 300 rupaye chahiye aaj",
+        ] {
+            assert!(typer.push_snapshot(snap).is_none());
+            assert_eq!(screen, "mujhe teen sau");
+            assert_eq!(typer.typed_text(), "mujhe teen sau");
+        }
+
+        let final_text = "Mujhe 300 rupaye chahiye aaj.";
+        let final_delta = diff_typed_to_final(typer.typed_text(), final_text);
+        apply_delta(&mut screen, &final_delta);
+        assert_eq!(screen, final_text);
+    }
+
+    #[test]
+    fn stable_prefix_tail_jitter_is_monotonic_and_append_only() {
+        let mut typer = StablePrefixTyper::new();
+        let mut screen = String::new();
+        let mut seen_prefixes = vec![String::new()];
+        let snapshots = [
+            "kal subah",
+            "kal subha",
+            "kal subah hum",
+            "kal subah hum ja",
+            "kal subah hum jaayenge",
+            "kal subah hum jayenge",
+            "kal subah hum jayenge office",
+            "kal subah hum jayenge, office",
+            "kal subah hum jayenge, office me",
+            "kal subah hum jayenge, office mein",
+            "kal subah hum jayenge, office mein meeting",
+        ];
+
+        for snap in snapshots {
+            let before = typer.typed_text().to_owned();
+            if let Some((delta, next_full)) = typer.push_snapshot(snap) {
+                assert_eq!(delta.backspaces, 0);
+                assert!(next_full.len() >= before.len());
+                assert!(next_full.starts_with(&before));
+                apply_delta(&mut screen, &delta);
+                typer.commit_typed(next_full);
+                assert_eq!(typer.typed_text(), screen);
+                seen_prefixes.push(typer.typed_text().to_owned());
+            }
+            let current = typer.typed_text();
+            assert!(
+                snap.starts_with(current) || seen_prefixes.iter().any(|p| p == current),
+                "typed text {current:?} is neither a prefix of {snap:?} nor a stalled prior prefix"
+            );
+        }
+
+        let final_text = "Kal subah hum jayenge, office mein meeting hai.";
         let final_delta = diff_typed_to_final(typer.typed_text(), final_text);
         apply_delta(&mut screen, &final_delta);
         assert_eq!(screen, final_text);
@@ -524,7 +619,7 @@ mod tests {
             .push_snapshot("mera naam basant hai yaar")
             .expect("initial stable prefix");
         assert_eq!(d0.backspaces, 0);
-        assert_eq!(d0.insert, "mera naam");
+        assert_eq!(d0.insert, "mera naam basant hai");
         apply_delta(&mut screen, &d0);
         typer.commit_typed(t0);
 
@@ -539,8 +634,8 @@ mod tests {
                 .push_snapshot("Mera naam Basant hai yaar aaj kal")
                 .is_none()
         );
-        assert_eq!(screen, "mera naam");
-        assert_eq!(typer.typed_text(), "mera naam");
+        assert_eq!(screen, "mera naam basant hai");
+        assert_eq!(typer.typed_text(), "mera naam basant hai");
 
         // If later snapshots realign to the typed prefix, appending resumes cleanly.
         assert!(
@@ -552,10 +647,10 @@ mod tests {
             .push_snapshot("mera naam basant hai yaar aaj")
             .expect("realigned append");
         assert_eq!(d1.backspaces, 0);
-        assert_eq!(d1.insert, " basant");
+        assert_eq!(d1.insert, " yaar");
         apply_delta(&mut screen, &d1);
         typer.commit_typed(t1);
-        assert_eq!(screen, "mera naam basant");
+        assert_eq!(screen, "mera naam basant hai yaar");
 
         // Aborted typer emits nothing further.
         typer.mark_aborted();
@@ -577,26 +672,35 @@ mod tests {
         let mut typer = StablePrefixTyper::new();
         assert!(typer.push_snapshot("one two three four five").is_none());
         let (d0, t0) = typer.push_snapshot("one two three four five").unwrap();
-        assert_eq!(d0.insert, "one two");
+        assert_eq!(d0.insert, "one two three four");
         typer.commit_typed(t0);
 
         // Comma added right after the last typed word attaches with no dangling space.
-        assert!(typer.push_snapshot("one two, three four five").is_none());
-        let (d1, t1) = typer.push_snapshot("one two, three four five six").unwrap();
+        assert!(typer.push_snapshot("one two three four, five").is_none());
+        let (d1, t1) = typer.push_snapshot("one two three four, five six").unwrap();
         assert_eq!(d1.backspaces, 0);
-        assert_eq!(d1.insert, ", three");
+        assert_eq!(d1.insert, ", five");
         typer.commit_typed(t1);
-        assert_eq!(typer.typed_text(), "one two, three");
+        assert_eq!(typer.typed_text(), "one two three four, five");
 
         // Devanagari combining cluster stays intact at word boundaries.
         let mut hi = StablePrefixTyper::new();
         assert!(hi.push_snapshot("किताब अच्छी है और वह").is_none());
         let (hd0, ht0) = hi.push_snapshot("किताब अच्छी है और वह").unwrap();
         assert_eq!(hd0.backspaces, 0);
-        assert_eq!(hd0.insert, "किताब अच्छी");
+        assert_eq!(hd0.insert, "किताब अच्छी है और");
         hi.commit_typed(ht0);
-        // Partial syllable change inside the word does not split it.
+        // Partial syllable change inside an already-typed word stalls without deleting.
         assert!(hi.push_snapshot("किताब अच्छा है और वह").is_none());
-        assert_eq!(hi.typed_text(), "किताब अच्छी");
+        assert_eq!(hi.typed_text(), "किताब अच्छी है और");
+
+        // Partial syllable change inside an untyped word does not split it.
+        let mut hi2 = StablePrefixTyper::new();
+        assert!(hi2.push_snapshot("किताब अच्छी है").is_none());
+        let (hd1, ht1) = hi2.push_snapshot("किताब अच्छा है").unwrap();
+        assert_eq!(hd1.backspaces, 0);
+        assert_eq!(hd1.insert, "किताब");
+        hi2.commit_typed(ht1);
+        assert_eq!(hi2.typed_text(), "किताब");
     }
 }

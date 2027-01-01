@@ -136,6 +136,8 @@ impl Backend {
                 update_status: published.update_status.clone(),
                 update_notes: published.update_notes.clone(),
                 update_blocked: published.update_blocked,
+                update_percent: published.update_percent,
+                update_error: published.update_error.clone(),
                 editing: false,
             },
             settings: published.settings.clone(),

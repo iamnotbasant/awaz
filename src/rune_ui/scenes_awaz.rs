@@ -365,6 +365,31 @@ pub(super) fn updates(ui: &mut Ui) {
     }
 }
 
+pub(super) fn updates_downloading(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    ui.pane = Pane::Updates;
+    if let Some(view) = &mut ui.view {
+        view.update_status = DesktopUpdateStatus::Downloading;
+        view.update_percent = Some(42);
+        view.update_notes = Some(crate::desktop::host::UpdateNotes {
+            items: vec![
+                "In-app installer download with progress".into(),
+                "SHA-256 verification before install".into(),
+            ],
+            url: "https://github.com/iamnotbasant/awaz/releases/latest".into(),
+            version: Some("1.5.9".into()),
+        });
+    }
+}
+
+/// Output pane showing the Real-time typing toggle enabled.
+pub(super) fn output(ui: &mut Ui) {
+    base_awaz_ui(ui);
+    output::fixture(ui);
+    ui.pane = Pane::Output;
+    ui.settings.realtime_typing = true;
+}
+
 pub(super) fn statistics(ui: &mut Ui) {
     base_awaz_ui(ui);
     ui.pane = Pane::Statistics;

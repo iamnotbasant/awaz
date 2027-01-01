@@ -1456,6 +1456,7 @@ impl LinuxDesktopHost {
             }
             DesktopAction::CheckForUpdates
             | DesktopAction::OpenUpdate
+            | DesktopAction::InstallUpdate
             | DesktopAction::RestartIntoUpdate
             | DesktopAction::ConfirmUpdateSwitch
             | DesktopAction::WindowFocused => {

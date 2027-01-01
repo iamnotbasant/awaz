@@ -607,7 +607,9 @@ pub struct StatusReport {
 pub fn update_label(status: &crate::desktop::host::DesktopUpdateStatus) -> &'static str {
     use crate::desktop::host::DesktopUpdateStatus;
     match status {
-        DesktopUpdateStatus::Checking | DesktopUpdateStatus::Downloading => "checking",
+        DesktopUpdateStatus::Checking
+        | DesktopUpdateStatus::Downloading
+        | DesktopUpdateStatus::Installing => "checking",
         DesktopUpdateStatus::Available
         | DesktopUpdateStatus::ReadyToRestart
         | DesktopUpdateStatus::SwitchAvailable { .. }

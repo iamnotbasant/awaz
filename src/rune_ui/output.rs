@@ -204,7 +204,8 @@ pub(super) fn pane(ui: &Ui, p: Paint, reduced: bool, layer: &mut Vec<El>) -> El 
     let processing = &ui.settings.dictation_processing;
     let mut content = page("output-content")
         .children(trust_card(ui, p))
-        .child(agent_card(ui, p, reduced));
+        .child(agent_card(ui, p, reduced))
+        .child(realtime_typing(ui, p));
     // Labs › Dictation style writes every dictation after the corrections
     // and any rewrite, before the transformations below.
     if ui.settings.labs.dictation_style {
@@ -394,6 +395,29 @@ fn every_dictation(ui: &Ui, p: Paint, mode: &DictationMode) -> El {
         tr("Every dictation"),
         tr("Runs top to bottom"),
         rows,
+    )
+}
+
+/// Real-time typing: types words into the focused app while speaking in both
+/// online and offline modes; when off, waits until finish and pastes the full
+/// corrected text at once.
+fn realtime_typing(ui: &Ui, p: Paint) -> El {
+    card(
+        p,
+        "realtime-typing-output",
+        vec![toggle_row(
+            p,
+            "realtime-typing",
+            tr("Real-time typing"),
+            tr(
+                "Type words into the focused app while you speak, online and offline. Off: nothing is typed until you finish, then the full corrected text appears at once",
+            ),
+            ui.settings.realtime_typing,
+            |ui: &mut Ui| {
+                let on = !ui.settings.realtime_typing;
+                ui.update(|settings| settings.realtime_typing = on);
+            },
+        )],
     )
 }
 

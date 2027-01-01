@@ -414,6 +414,7 @@ impl WindowsDesktopHost {
             DesktopAction::ClearError => self.error = None,
             DesktopAction::CheckForUpdates
             | DesktopAction::OpenUpdate
+            | DesktopAction::InstallUpdate
             | DesktopAction::RestartIntoUpdate
             | DesktopAction::ConfirmUpdateSwitch
             | DesktopAction::WindowFocused => {
@@ -1078,6 +1079,8 @@ impl WindowsDesktopHost {
             update_status: self.updater.status(),
             update_notes: self.updater.notes(),
             update_blocked: self.updater.blocked(),
+            update_percent: self.updater.download_percent(),
+            update_error: self.updater.update_error(),
             settings: self.settings.clone(),
             state: self.activity.state.filter(|_| self.is_running()),
         }

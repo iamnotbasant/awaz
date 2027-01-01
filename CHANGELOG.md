@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.9
+
+Bite-style versioning: `1.5.7 + 2` changes = `1.5.9` (single digit per field, carry at 10; failed CI retries never consume a version).
+
+- **Inbuilt updater (no more GitHub redirect):** when the Updates page shows a newer release, **Update now** downloads the correct `AwazSetup-<version>-windows-<x64|arm64>.exe` inside the app with progress %, verifies its exact size and SHA-256 (GitHub release asset digest; a mismatch deletes the file, shows a clear error, and never installs), then runs the installer silently and Awaz reopens on the new version (installer `/RELAUNCH=1`). Auto-check is unchanged and nothing downloads or installs without your click; **Download from GitHub** stays as the fallback if the in-app update fails. *(Caveat: the download → silent install → reopen path could not be exercised on the build VM; verify on the Windows laptop with the next release, since 1.5.7 still sends Update clicks to GitHub.)*
+- **Live typing feels live, can be switched off, correction first:** the offline live-typing holdback drops from 3 words to 1 (a word types once it survives one snapshot revision and is no longer the active tail word; live typing stays strictly append-only, never backspacing), so words appear almost as you speak in Offline mode while Online segments keep typing as they return. The **Real-time typing** toggle moves from General to **Output** with a clear subtitle: OFF types nothing while you speak and the full corrected text appears at once when you finish, in both online and offline modes. Correction stays first: whatever live typing put on screen, the final text is always the corrected one (AI/local cleanup and vocabulary included), applied in one final correction; if a cleanup revision lands outside the 1-word holdback, live typing stalls without jitter and the final correction fixes it. *(Caveat: typing feel needs an on-device check on the Windows laptop.)*
+
 ## 1.5.7
 
 Bite-style versioning: `1.5.4 + 3` changes = `1.5.7` (single digit per field, carry at 10; failed CI retries never consume a version).

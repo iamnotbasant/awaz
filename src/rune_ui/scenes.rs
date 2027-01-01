@@ -1267,6 +1267,8 @@ pub(super) const SCENES: &[Scene] = &[
     ("awaz-floating-mic", scenes_awaz::floating_mic),
     ("awaz-storage", scenes_awaz::storage),
     ("awaz-updates", scenes_awaz::updates),
+    ("awaz-updates-downloading", scenes_awaz::updates_downloading),
+    ("awaz-output", scenes_awaz::output),
     ("awaz-statistics", scenes_awaz::statistics),
     ("awaz-profile", scenes_awaz::profile),
     ("awaz-vocabulary", scenes_awaz::vocabulary),
@@ -1462,6 +1464,8 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
         update_status: DesktopUpdateStatus::Current,
         update_notes: None,
         update_blocked: None,
+        update_percent: None,
+        update_error: None,
         editing: false,
     });
     ui

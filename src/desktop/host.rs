@@ -170,6 +170,7 @@ pub(crate) enum DesktopUpdateStatus {
     Current,
     Failed,
     Downloading,
+    Installing,
     /// Another release exists that this install cannot apply itself; the
     /// window links to its download.
     Available,
@@ -219,6 +220,8 @@ pub(crate) enum DesktopAction {
     ClearError,
     /// Opens the download an install cannot apply itself.
     OpenUpdate,
+    /// Downloads, verifies, and launches the in-app installer on Windows.
+    InstallUpdate,
     RestartIntoUpdate,
     /// Installs the other channel's release the Update channel setting chose.
     ConfirmUpdateSwitch,

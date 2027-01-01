@@ -1142,14 +1142,11 @@ pub fn run(
                                         active.return_to,
                                         hotkey.activity.clone(),
                                     );
-                            } else if realtime_typing_enabled
-                                && crate::server_transcription::is_server_dictation()
-                                && let Some(session_id) = capture.pause_chunk_session_id()
-                                && let Some(target_window) = active.return_to
-                            {
-                                active.realtime_typing = realtime::RealtimeTypingHandle::start(
-                                    session_id,
-                                    target_window,
+                            } else if crate::server_transcription::is_server_dictation() {
+                                active.realtime_typing = realtime::start_server_if_enabled(
+                                    realtime_typing_enabled,
+                                    capture.pause_chunk_session_id(),
+                                    active.return_to,
                                     hotkey.activity.clone(),
                                 );
                             }

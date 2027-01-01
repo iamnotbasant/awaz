@@ -14,6 +14,7 @@
 //! manifest's SHA-256, and (macOS, Windows) the code signature are the
 //! integrity checks.
 
+mod github;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub mod legacy;
 pub(crate) mod notes;
@@ -162,6 +163,9 @@ enum Phase {
     },
     Available(Available),
     Downloading,
+    /// Verified installer was launched silently; waiting for it to close and
+    /// reopen Awaz.
+    Installing,
     /// `Core::staged` waits for Restart to update.
     Staged,
     /// Switched over (by Restart to update or quit); terminal so no later
@@ -172,8 +176,12 @@ enum Phase {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Available {
-    /// A newer release this install cannot apply itself.
-    Download { url: String },
+    /// A newer release available for download (with an optional Windows
+    /// installer asset for in-app updates).
+    Download {
+        url: String,
+        asset: Option<github::ReleaseAsset>,
+    },
     /// The setting names another channel, whose current release waits for
     /// the user to confirm the switch.
     Switch {
@@ -194,6 +202,10 @@ struct Core {
     staged: Option<StagedUpdate>,
     /// What the staged dev build changed, when the dev notes said.
     notes: Option<UpdateNotes>,
+    /// Download progress (0..=100) while an in-app installer downloads/installs.
+    download_percent: Option<u8>,
+    /// Last error from an in-app update download/verification/launch attempt.
+    update_error: Option<String>,
     /// The channel and start of the latest check.
     last_check: Option<(String, std::time::Instant)>,
     restart: Restart,
@@ -220,6 +232,8 @@ impl Core {
             phase,
             staged: None,
             notes: None,
+            download_percent: None,
+            update_error: None,
             last_check: None,
             restart: Restart::Idle,
             check_requested: false,
@@ -252,6 +266,7 @@ impl Core {
             Phase::Idle => DesktopUpdateStatus::Current,
             Phase::Error => DesktopUpdateStatus::Failed,
             Phase::Downloading => DesktopUpdateStatus::Downloading,
+            Phase::Installing => DesktopUpdateStatus::Installing,
             Phase::Available(Available::Download { .. }) => DesktopUpdateStatus::Available,
             Phase::Available(Available::Switch {
                 channel, version, ..
@@ -270,7 +285,10 @@ impl Core {
     fn notes(&self, packaged: bool) -> Option<UpdateNotes> {
         matches!(
             self.status(packaged),
-            DesktopUpdateStatus::ReadyToRestart | DesktopUpdateStatus::Available
+            DesktopUpdateStatus::ReadyToRestart
+                | DesktopUpdateStatus::Available
+                | DesktopUpdateStatus::Downloading
+                | DesktopUpdateStatus::Installing
         )
         .then(|| self.notes.clone())
         .flatten()
@@ -282,12 +300,13 @@ impl Core {
     #[allow(dead_code)]
     fn request_check(&mut self) -> bool {
         match &self.phase {
-            Phase::Disabled(_) | Phase::Applied => return false,
+            Phase::Disabled(_) | Phase::Applied | Phase::Installing => return false,
             Phase::Staged | Phase::Downloading | Phase::Checking { .. } => {}
             Phase::Idle | Phase::Error | Phase::Available(_) => {
                 self.phase = Phase::Checking {
                     confirmed_switch: None,
                 };
+                self.update_error = None;
             }
         }
         self.check_requested = true;
@@ -344,12 +363,16 @@ impl Core {
         let restarting = matches!(self.restart, Restart::Requested);
         let staged = self.staged.clone();
         let confirmed_switch = match &mut self.phase {
-            Phase::Checking { confirmed_switch } => confirmed_switch.take(),
-            Phase::Disabled(_) | Phase::Applied => None,
+            Phase::Checking { confirmed_switch } => {
+                self.update_error = None;
+                confirmed_switch.take()
+            }
+            Phase::Disabled(_) | Phase::Applied | Phase::Downloading | Phase::Installing => None,
             _ => {
                 self.phase = Phase::Checking {
                     confirmed_switch: None,
                 };
+                self.update_error = None;
                 None
             }
         };
@@ -392,7 +415,10 @@ impl Core {
         if matches!(self.restart, Restart::Requested) {
             return;
         }
-        if !matches!(self.phase, Phase::Applied | Phase::Disabled(_)) {
+        if !matches!(
+            self.phase,
+            Phase::Applied | Phase::Disabled(_) | Phase::Downloading | Phase::Installing
+        ) {
             self.phase = next;
         }
     }
@@ -638,18 +664,30 @@ impl Updater {
         lock(&self.shared.core).notes(self.shared.packaged)
     }
 
+    /// Download progress (0..=100) during an in-app update.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub fn download_percent(&self) -> Option<u8> {
+        lock(&self.shared.core).download_percent
+    }
+
+    /// Last error from an in-app update attempt, if any.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub fn update_error(&self) -> Option<String> {
+        lock(&self.shared.core).update_error.clone()
+    }
+
     pub fn status(&self) -> DesktopUpdateStatus {
         lock(&self.shared.core).status(self.shared.packaged)
     }
 
-    /// Carries out an update control: check now, open the download, or
-    /// restart into the staged update. A restart finishes on the worker;
-    /// [`Self::take_restart`] says when Hex must quit.
+    /// Carries out an update control: check now, open the download, download
+    /// and install an in-app update, or restart into the staged update.
     pub fn act(&self, action: &DesktopAction) -> Result<()> {
         match action {
             DesktopAction::CheckForUpdates => self.check_now(),
             DesktopAction::WindowFocused => self.window_focused(),
             DesktopAction::OpenUpdate => self.open_download(),
+            DesktopAction::InstallUpdate => self.install_update(),
             DesktopAction::ConfirmUpdateSwitch => self.confirm_switch(),
             DesktopAction::RestartIntoUpdate => self.request_restart(restart_hold())?,
             _ => {}
@@ -693,11 +731,59 @@ impl Updater {
     /// Opens the download an install that cannot update itself needs.
     fn open_download(&self) {
         let url = match &lock(&self.shared.core).phase {
-            Phase::Available(Available::Download { url }) => url.clone(),
+            Phase::Available(Available::Download { url, .. }) => url.clone(),
             _ => return,
         };
         if let Err(error) = crate::desktop::opencode_catalog::open_url(&url) {
             tracing::warn!(%error, "could not open the Awaz download");
+        }
+    }
+
+    /// Downloads, verifies, and silently launches the Windows installer for the
+    /// currently available release. Only acts when an installer asset is on offer.
+    pub fn install_update(&self) {
+        let (url, asset) = {
+            let mut core = lock(&self.shared.core);
+            match &core.phase {
+                Phase::Available(Available::Download {
+                    url,
+                    asset: Some(asset),
+                }) => {
+                    let url = url.clone();
+                    let asset = asset.clone();
+                    core.phase = Phase::Downloading;
+                    core.download_percent = Some(0);
+                    core.update_error = None;
+                    (url, asset)
+                }
+                Phase::Available(Available::Download { asset: None, .. }) => {
+                    // No installer asset for this install (non-Windows, or the
+                    // release has none): say so instead of a dead click, and
+                    // leave the GitHub fallback button as the way through.
+                    core.update_error = Some(
+                        "In-app update is not available for this install. \
+                         Use Download from GitHub instead."
+                            .into(),
+                    );
+                    return;
+                }
+                _ => return,
+            }
+        };
+        let shared = Arc::clone(&self.shared);
+        let worker_url = url.clone();
+        let worker_asset = asset.clone();
+        if let Err(error) = std::thread::Builder::new()
+            .name("awaz-updater-install".into())
+            .spawn(move || run_install_worker(shared, worker_url, worker_asset))
+        {
+            let mut core = lock(&self.shared.core);
+            core.phase = Phase::Available(Available::Download {
+                url,
+                asset: Some(asset),
+            });
+            core.download_percent = None;
+            core.update_error = Some(format!("Could not start update download: {error}"));
         }
     }
 
@@ -714,17 +800,6 @@ impl Updater {
 /// must stay quiet, such as benchmarks (docs/perf.md).
 fn updates_off_by_env() -> bool {
     std::env::var("HEX_DISABLE_UPDATES").as_deref() == Ok("1")
-}
-
-const GITHUB_RELEASES_API: &str = "https://api.github.com/repos/iamnotbasant/awaz/releases/latest";
-const GITHUB_RELEASES_PAGE: &str = "https://github.com/iamnotbasant/awaz/releases";
-
-#[derive(serde::Deserialize)]
-struct GitHubRelease {
-    tag_name: String,
-    html_url: String,
-    #[serde(default)]
-    body: Option<String>,
 }
 
 /// Parses `v1.2.7` / `1.2.7` / `1.2.7-beta` into `(major, minor, patch)`.
@@ -760,31 +835,56 @@ fn extract_release_items(body: &str) -> Vec<String> {
         .collect()
 }
 
-fn fetch_github_release(user_agent: &str) -> Result<Option<GitHubRelease>> {
-    let agent = crate::net::agent(GITHUB_RELEASES_API, |cfg| {
-        cfg.timeout_global(Some(Duration::from_secs(15)))
-            .http_status_as_error(false)
-    });
-    let mut response = agent
-        .get(GITHUB_RELEASES_API)
-        .header("User-Agent", user_agent)
-        .header("Accept", "application/vnd.github+json")
-        .call()
-        .map_err(|error| eyre!("{}", crate::net::unreachable(GITHUB_RELEASES_API, &error)))?;
-    let status = response.status().as_u16();
-    if status == 404 {
-        return Ok(None);
+fn run_install_worker(shared: Arc<Shared>, url: String, asset: github::ReleaseAsset) {
+    let restore =
+        |shared: &Shared, url: String, asset: github::ReleaseAsset, error: Option<String>| {
+            let mut core = lock(&shared.core);
+            core.phase = Phase::Available(Available::Download {
+                url,
+                asset: Some(asset),
+            });
+            core.download_percent = None;
+            core.update_error = error;
+        };
+
+    let dir = match updates_dir() {
+        Ok(dir) => dir.join("github"),
+        Err(error) => {
+            restore(&shared, url, asset, Some(format!("{error:#}")));
+            return;
+        }
+    };
+    let user_agent = transport::user_agent("stable", crate::VERSION);
+    let progress_shared = Arc::clone(&shared);
+    let installer =
+        match github::download_and_verify(&asset, &user_agent, &dir, &shared.canceled, |percent| {
+            let mut core = lock(&progress_shared.core);
+            if matches!(core.phase, Phase::Downloading) {
+                core.download_percent = Some(percent);
+            }
+        }) {
+            Ok(path) => path,
+            Err(error) => {
+                let message =
+                    (!shared.canceled.load(Ordering::Acquire)).then(|| format!("{error:#}"));
+                if let Some(message) = &message {
+                    tracing::warn!(error = %message, "in-app update download/verification failed");
+                }
+                restore(&shared, url, asset, message);
+                return;
+            }
+        };
+
+    {
+        let mut core = lock(&shared.core);
+        core.download_percent = Some(100);
+        core.phase = Phase::Installing;
     }
-    if status != 200 {
-        return Err(eyre!("GitHub releases returned HTTP {status}"));
+    if let Err(error) = github::spawn_installer(&installer) {
+        let message = format!("{error:#}");
+        tracing::warn!(error = %message, "could not launch downloaded Awaz installer");
+        restore(&shared, url, asset, Some(message));
     }
-    let body = response
-        .body_mut()
-        .read_to_string()
-        .wrap_err("could not read GitHub release response")?;
-    let release: GitHubRelease =
-        serde_json::from_str(&body).wrap_err("could not parse GitHub release response")?;
-    Ok(Some(release))
 }
 
 fn run_github(shared: &Shared) {
@@ -793,56 +893,87 @@ fn run_github(shared: &Shared) {
         return;
     }
     loop {
-        let _start = lock(&shared.core).begin_check();
         let user_agent = transport::user_agent("stable", crate::VERSION);
-        lock(&shared.core).last_check = Some(("stable".into(), std::time::Instant::now()));
-        let result = fetch_github_release(&user_agent);
+        {
+            let mut core = lock(&shared.core);
+            core.begin_check();
+            if matches!(
+                core.phase,
+                Phase::Applied | Phase::Disabled(_) | Phase::Downloading | Phase::Installing
+            ) {
+                drop(core);
+                if wait(shared, CHECK_INTERVAL) {
+                    return;
+                }
+                continue;
+            }
+            core.last_check = Some(("stable".into(), std::time::Instant::now()));
+        }
+        let result = github::fetch_github_release(&user_agent);
         let delay = {
             let mut core = lock(&shared.core);
-            let (next, delay) = match result {
-                Ok(Some(release)) if is_newer_version(&release.tag_name, crate::VERSION) => {
-                    failures = 0;
-                    let clean_version = release
-                        .tag_name
-                        .trim()
-                        .trim_start_matches(['v', 'V'])
-                        .to_owned();
-                    let url = if release.html_url.trim().is_empty() {
-                        GITHUB_RELEASES_PAGE.to_owned()
-                    } else {
-                        release.html_url
-                    };
-                    let items = release
-                        .body
-                        .as_deref()
-                        .map(extract_release_items)
-                        .unwrap_or_default();
-                    core.notes = Some(UpdateNotes {
-                        items,
-                        url: url.clone(),
-                        version: Some(clean_version),
-                    });
-                    (
-                        Phase::Available(Available::Download { url }),
-                        CHECK_INTERVAL,
-                    )
-                }
-                Ok(_) => {
-                    failures = 0;
-                    core.notes = None;
-                    (Phase::Idle, CHECK_INTERVAL)
-                }
-                Err(error) => {
-                    tracing::warn!(error = %format!("{error:#}"), "GitHub update check failed");
-                    failures = (failures + 1).min(6);
-                    (
-                        Phase::Error,
-                        (Duration::from_secs(60) * 2u32.pow(failures)).min(MAX_BACKOFF),
-                    )
-                }
-            };
-            core.finish_check(next);
-            delay
+            if matches!(
+                core.phase,
+                Phase::Applied | Phase::Disabled(_) | Phase::Downloading | Phase::Installing
+            ) {
+                CHECK_INTERVAL
+            } else {
+                let (next, delay) = match result {
+                    Ok(Some(release)) if is_newer_version(&release.tag_name, crate::VERSION) => {
+                        failures = 0;
+                        core.update_error = None;
+                        let clean_version = release
+                            .tag_name
+                            .trim()
+                            .trim_start_matches(['v', 'V'])
+                            .to_owned();
+                        let url = if release.html_url.trim().is_empty() {
+                            github::GITHUB_RELEASES_PAGE.to_owned()
+                        } else {
+                            release.html_url
+                        };
+                        let asset = if cfg!(target_os = "windows") {
+                            github::pick_installer_asset(
+                                &release.assets,
+                                &clean_version,
+                                std::env::consts::ARCH,
+                            )
+                        } else {
+                            None
+                        };
+                        let items = release
+                            .body
+                            .as_deref()
+                            .map(extract_release_items)
+                            .unwrap_or_default();
+                        core.notes = Some(UpdateNotes {
+                            items,
+                            url: url.clone(),
+                            version: Some(clean_version),
+                        });
+                        (
+                            Phase::Available(Available::Download { url, asset }),
+                            CHECK_INTERVAL,
+                        )
+                    }
+                    Ok(_) => {
+                        failures = 0;
+                        core.notes = None;
+                        core.update_error = None;
+                        (Phase::Idle, CHECK_INTERVAL)
+                    }
+                    Err(error) => {
+                        tracing::warn!(error = %format!("{error:#}"), "GitHub update check failed");
+                        failures = (failures + 1).min(6);
+                        (
+                            Phase::Error,
+                            (Duration::from_secs(60) * 2u32.pow(failures)).min(MAX_BACKOFF),
+                        )
+                    }
+                };
+                core.finish_check(next);
+                delay
+            }
         };
         if wait(shared, delay) {
             return;
@@ -1037,6 +1168,7 @@ fn check(
             Some(command) => Available::Command { command },
             None => Available::Download {
                 url: notes_url.unwrap_or_default(),
+                asset: None,
             },
         })),
         Decision::Install {
@@ -1065,7 +1197,7 @@ fn check(
                             .or(manifest.release.notes_url)
                     })
                     .unwrap_or_default();
-                return Ok(Phase::Available(Available::Download { url }));
+                return Ok(Phase::Available(Available::Download { url, asset: None }));
             }
             let url = protocol::resolve_url(&manifest_url, &target.url)
                 .ok_or_else(|| eyre!("the update URL {} is not usable", target.url))?;
@@ -1903,6 +2035,51 @@ mod tests {
         assert_eq!(updater.status(), DesktopUpdateStatus::Unavailable);
         assert!(updater.notes().is_none());
         assert!(updater.blocked().is_none());
+        assert!(updater.download_percent().is_none());
+        assert!(updater.update_error().is_none());
         updater.stop();
+    }
+
+    #[test]
+    fn downloading_and_installing_are_not_clobbered_by_checks_and_keep_notes() {
+        let updater = Updater::idle_checking();
+        let notes = UpdateNotes {
+            items: vec!["Fix".into()],
+            url: "https://github.com/iamnotbasant/awaz/releases/latest".into(),
+            version: Some("1.5.8".into()),
+        };
+        {
+            let mut core = lock(&updater.shared.core);
+            core.notes = Some(notes.clone());
+            core.phase = Phase::Downloading;
+            core.download_percent = Some(42);
+            core.update_error = Some("stale".into());
+        }
+        assert_eq!(updater.download_percent(), Some(42));
+        assert_eq!(updater.notes().as_ref(), Some(&notes));
+        // A check finishing must not clobber Downloading.
+        lock(&updater.shared.core).finish_check(Phase::Idle);
+        assert_eq!(updater.status(), DesktopUpdateStatus::Downloading);
+        assert_eq!(updater.update_error().as_deref(), Some("stale"));
+
+        // Installing ignores request_check and finish_check and preserves notes.
+        {
+            let mut core = lock(&updater.shared.core);
+            core.phase = Phase::Installing;
+            core.download_percent = Some(100);
+            assert!(!core.request_check());
+            core.finish_check(Phase::Idle);
+        }
+        assert_eq!(updater.status(), DesktopUpdateStatus::Installing);
+        assert_eq!(updater.download_percent(), Some(100));
+        assert_eq!(updater.notes().as_ref(), Some(&notes));
+
+        // Transitioning to a new check when Idle clears update_error.
+        {
+            let mut core = lock(&updater.shared.core);
+            core.phase = Phase::Idle;
+            assert!(core.request_check());
+            assert!(core.update_error.is_none());
+        }
     }
 }

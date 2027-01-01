@@ -102,6 +102,7 @@ impl Backend {
             Request::Desktop(
                 action @ (DesktopAction::CheckForUpdates
                 | DesktopAction::OpenUpdate
+                | DesktopAction::InstallUpdate
                 | DesktopAction::RestartIntoUpdate
                 | DesktopAction::ConfirmUpdateSwitch
                 | DesktopAction::WindowFocused),
@@ -155,6 +156,8 @@ impl Backend {
                 update_status: published.update_status.clone(),
                 update_notes: published.update_notes.clone(),
                 update_blocked: None,
+                update_percent: None,
+                update_error: None,
                 editing: false,
             },
             settings: published.settings.clone(),

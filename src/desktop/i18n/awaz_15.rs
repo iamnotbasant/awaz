@@ -39,6 +39,11 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", ["Tryb offline — czyszczenie AI pozostaje wyłączone (bez połączeń z chmurą). Wybierz model online w Models, aby porządkować transkrypcje.", "离线模式 — AI 清理保持关闭（不发起云端调用）。请在 Models 中选择在线模型以整理转录文本。", "オフラインモード — AI クリーンアップはオフのままです（クラウド通信なし）。文字起こしを整えるには Models でオンラインモデルを選択してください。", "Offline-Modus — KI-Bereinigung bleibt aus (keine Cloud-Aufrufe). Wähle in Models ein Online-Modell, um Transkripte zu bereinigen.", "Modo sin conexión — la limpieza IA permanece desactivada (sin llamadas a la nube). Elige un modelo en línea en Models para ordenar transcripciones.", "Офлайн-режим — очищення ШІ залишається вимкненим (без хмарних запитів). Виберіть онлайн-модель у Models, щоб упорядковувати транскрипти."]),
     ("Offline — cleanup off", ["Offline — czyszczenie wyłączone", "离线 — 整理已关闭", "オフライン — クリーンアップオフ", "Offline — Bereinigung aus", "Sin conexión — limpieza desactivada", "Офлайн — очищення вимкнено"]),
     ("Cleanup on", ["Czyszczenie włączone", "整理已开启", "クリーンアップオン", "Bereinigung an", "Limpieza activada", "Очищення увімкнено"]),
+    ("Update now", ["Zaktualizuj teraz", "立即更新", "今すぐ更新", "Jetzt aktualisieren", "Actualizar ahora", "Оновити зараз"]),
+    ("Download from GitHub", ["Pobierz z GitHub", "从 GitHub 下载", "GitHub からダウンロード", "Von GitHub herunterladen", "Descargar desde GitHub", "Завантажити з GitHub"]),
+    ("Downloading update… {}%", ["Pobieranie aktualizacji… {}%", "正在下载更新… {}%", "アップデートをダウンロード中… {}%", "Update wird heruntergeladen… {}%", "Descargando actualización… {}%", "Завантаження оновлення… {}%"]),
+    ("Installing update… Awaz will reopen", ["Instalowanie aktualizacji… Awaz uruchomi się ponownie", "正在安装更新… Awaz 将重新打开", "アップデートをインストール中… Awaz が再起動します", "Update wird installiert… Awaz wird neu geöffnet", "Instalando actualización… Awaz se volverá a abrir", "Встановлення оновлення… Awaz відкриється знову"]),
+    ("Type words into the focused app while you speak, online and offline. Off: nothing is typed until you finish, then the full corrected text appears at once", ["Wpisuj słowa do aktywnej aplikacji podczas mówienia, online i offline. Wyłączone: nic nie jest wpisywane aż do zakończenia, potem pojawia się od razu pełny poprawiony tekst", "说话时将词语输入当前聚焦的应用，支持在线和离线。关闭：结束前不输入任何内容，完成后一次性显示完整修正后的文本", "話している間にフォーカス中のアプリへ単語を入力します（オンライン・オフライン対応）。オフ: 完了するまで何も入力せず、修正済みの全文をまとめて表示します", "Tippt Wörter während des Sprechens in die fokussierte App, online und offline. Aus: Es wird erst am Ende getippt, dann erscheint der vollständige korrigierte Text auf einmal", "Escribe palabras en la app enfocada mientras hablas, con y sin conexión. Desactivado: no se escribe nada hasta terminar y luego aparece el texto corregido completo de una vez", "Вводить слова у сфокусований застосунок під час мовлення, онлайн і офлайн. Вимкнено: нічого не вводиться до завершення, а потім одразу з’являється повний виправлений текст"]),
 ];
 
 #[rustfmt::skip]
@@ -78,6 +83,11 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Modo offline — a limpeza IA permanece desativada (sem chamadas na nuvem). Escolha um modelo online em Models para arrumar transcrições."),
     ("Offline — cleanup off", "Offline — limpeza desativada"),
     ("Cleanup on", "Limpeza ativada"),
+    ("Update now", "Atualizar agora"),
+    ("Download from GitHub", "Baixar do GitHub"),
+    ("Downloading update… {}%", "Baixando atualização… {}%"),
+    ("Installing update… Awaz will reopen", "Instalando atualização… o Awaz será reaberto"),
+    ("Type words into the focused app while you speak, online and offline. Off: nothing is typed until you finish, then the full corrected text appears at once", "Digita palavras no app em foco enquanto você fala, online e offline. Desativado: nada é digitado até terminar, e o texto corrigido completo aparece de uma vez"),
 ];
 
 #[rustfmt::skip]
@@ -117,6 +127,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Mode hors ligne — le nettoyage IA reste désactivé (aucun appel cloud). Choisissez un modèle en ligne dans Models pour nettoyer les transcriptions."),
     ("Offline — cleanup off", "Hors ligne — nettoyage désactivé"),
     ("Cleanup on", "Nettoyage activé"),
+    ("Update now", "Mettre à jour maintenant"),
+    ("Download from GitHub", "Télécharger depuis GitHub"),
+    ("Downloading update… {}%", "Téléchargement de la mise à jour… {}%"),
+    ("Installing update… Awaz will reopen", "Installation de la mise à jour… Awaz va se rouvrir"),
+    ("Type words into the focused app while you speak, online and offline. Off: nothing is typed until you finish, then the full corrected text appears at once", "Saisit les mots dans l'app active pendant que vous parlez, en ligne et hors ligne. Désactivé : rien n'est saisi avant la fin, puis tout le texte corrigé apparaît d'un coup"),
 ];
 
 #[rustfmt::skip]
@@ -156,6 +171,11 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Офлайн-режим — очистка ИИ остаётся выключенной (без обращений к облаку). Выберите онлайн-модель в Models, чтобы приводить текст в порядок."),
     ("Offline — cleanup off", "Офлайн — очистка выкл."),
     ("Cleanup on", "Очистка вкл."),
+    ("Update now", "Обновить сейчас"),
+    ("Download from GitHub", "Скачать с GitHub"),
+    ("Downloading update… {}%", "Загрузка обновления… {}%"),
+    ("Installing update… Awaz will reopen", "Установка обновления… Awaz перезапустится"),
+    ("Type words into the focused app while you speak, online and offline. Off: nothing is typed until you finish, then the full corrected text appears at once", "Вводит слова в активное приложение во время речи, онлайн и офлайн. Выкл.: ничего не вводится до завершения, затем сразу появляется весь исправленный текст"),
 ];
 
 #[rustfmt::skip]
@@ -195,6 +215,11 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Offline mód — az AI-tisztítás kikapcsolva marad (nincsenek felhőhívások). Válasszon online modellt a Models részben az átiratok rendezéséhez."),
     ("Offline — cleanup off", "Offline — tisztítás ki"),
     ("Cleanup on", "Tisztítás bekapcsolva"),
+    ("Update now", "Frissítés most"),
+    ("Download from GitHub", "Letöltés a GitHubról"),
+    ("Downloading update… {}%", "Frissítés letöltése… {}%"),
+    ("Installing update… Awaz will reopen", "Frissítés telepítése… az Awaz újra megnyílik"),
+    ("Type words into the focused app while you speak, online and offline. Off: nothing is typed until you finish, then the full corrected text appears at once", "Beszéd közben beírja a szavakat a fókuszált alkalmazásba, online és offline is. Kikapcsolva: a befejezésig nem ír semmit, majd egyszerre jelenik meg a teljes javított szöveg"),
 ];
 
 #[rustfmt::skip]
@@ -234,4 +259,9 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("Offline mode — AI Cleanup stays off (no cloud calls). Pick an online model in Models to tidy transcripts.", "Çevrimdışı mod — YZ temizleme kapalı kalır (bulut çağrısı yok). Metinleri düzenlemek için Models bölümünden çevrimiçi bir model seçin."),
     ("Offline — cleanup off", "Çevrimdışı — düzenleme kapalı"),
     ("Cleanup on", "Düzenleme açık"),
+    ("Update now", "Şimdi güncelle"),
+    ("Download from GitHub", "GitHub'dan indir"),
+    ("Downloading update… {}%", "Güncelleme indiriliyor… {}%"),
+    ("Installing update… Awaz will reopen", "Güncelleme yükleniyor… Awaz yeniden açılacak"),
+    ("Type words into the focused app while you speak, online and offline. Off: nothing is typed until you finish, then the full corrected text appears at once", "Konuşurken kelimeleri odaktaki uygulamaya yazar, çevrimiçi ve çevrimdışı. Kapalı: bitirene kadar hiçbir şey yazılmaz, ardından düzeltilmiş tam metin tek seferde görünür"),
 ];
